@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — 2026-11-30
+
+- Release carries the site bundle.
+
 ## 0.1.0 — 2026-11-26
 
 The first release. Inkwell sends a fixed PDF for ordered electronic signatures and keeps the executed file, certificate and audit trail in your own Cloudflare account.
