@@ -90,38 +90,23 @@ submission detail JSON plus separately supplied signed/audit PDF bytes. No API
 keys or provider calls are needed. Imported records remain provider evidence;
 Inkwell never invents historical signing verification.
 
-## Backup, restore and erasure
+## Export, back up and restore
 
-**Archive → Download full archive** saves document bytes, fields, audit history,
-import originals/journals and erasure tombstones. Browser transfers are limited
-to 24 MiB; the CLI supports larger installations. Restore into a fresh installation
-using **Inkwell archive JSON**, confirm the file, then **Restore archive**.
-Authentication, sessions, API tokens, verification codes and pending mail jobs
-are not transferred; the destination keeps its own owner and private settings.
-Existing signer invitations can request new codes after restore at their saved
-origin. A changed origin needs new envelopes; do not repurpose an old link.
+Use **Archive → Export document records** for ordinary files (PDFs, audit and
+custody JSON, a CSV index and fingerprints). Owners and admins can export
+native envelopes. The owner can also export imported custody.
 
-The owner can permanently erase a native prepared, completed or voided envelope
-from its detail screen by typing `ERASE`. Void active envelopes first. Export
-again after erasure and keep that newest archive as the erasure journal. On a
-fresh destination, attach it as **Later erasure archive** when attempting to
-restore an older backup. Old backups cannot know about later deletion without
-that journal; keep it separately. Import undo reverses native imported records
-but intentionally keeps its source custody and journal.
+Use **Archive → Whole installation archive** as owner for a restorable browser
+backup (NDJSON). For local installations, you can also stop dev and use
+`rer export --output exports/inkwell.rer`. The browser and CLI have matching
+restore commands. See [backup and restore](docs/backup-and-restore.md) for the
+formats, empty-destination steps, excluded settings and erasure journal.
 
-The CLI uses the same Base archive policy, in its streaming `.rer` format:
+## Upgrade an adapted copy
 
-```sh
-rer dev --stop
-rer export --output exports/inkwell.rer
-# In a fresh, configured destination:
-rer import --input /private/path/inkwell.rer --yes
-# When restoring against a later erasure journal:
-rer import --input /private/path/older.rer --journal /private/path/newer.rer --yes
-```
-
-Browser `.json` and CLI `.rer` are different wrappers around Base's archive
-stream. Use the matching restore door. Private archives contain personal data.
+Use the [upgrade guide](docs/upgrading.md) to merge a tagged release, rehearse
+with a private backup and verify your business settings and access before
+updating the installation.
 
 ## Deploy to your Cloudflare account
 
