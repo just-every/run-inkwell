@@ -1,8 +1,22 @@
-import type { ToolDefinition } from '../../modules/agent-door/index.ts'
+import type { ResourceDefinition, ToolDefinition } from '../../modules/agent-door/index.ts'
 import { envelopeAccess } from '../members'
 import { verifyEnvelope } from '../envelopes'
 import type { Env, Envelope } from '../model'
 import { nativeActor, visibleEnvelope } from './native.ts'
+import { agreementUri, agreementUriPrefix } from './agreement-events'
+
+export function agreementResource(env: Env): ResourceDefinition {
+  return {
+    uriTemplate: agreementUriPrefix + '{id}', name: 'Agreement status',
+    description: 'Current status and revision of a visible agreement.', mimeType: 'application/json',
+    scope: 'agreements:read', classes: ['standard'],
+    classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+    async read(uri, ctx) {
+      const { id, version, status } = await visibleEnvelope(env, ctx, uri.slice(agreementUriPrefix.length))
+      return { json: { id, version, status } }
+    },
+  }
+}
 
 const inputSchema = { type: 'object' as const, properties: { id: { type: 'string', minLength: 1 } }, required: ['id'], additionalProperties: false }
 export function inspectionTools(env: Env): ToolDefinition[] {
@@ -32,7 +46,8 @@ export function inspectionTools(env: Env): ToolDefinition[] {
       async run(args, ctx) {
         const e = await visibleEnvelope(env, ctx, args.id)
         return { result: { id: e.id, version: e.version, title: e.title, status: e.status, originalSha256: e.originalSha256,
-          events: e.events.map(({ action, at, actor, detail }) => ({ action, at, actor, ...(detail.preparedBy ? { preparedBy: detail.preparedBy } : {}) })) } }
+          events: e.events.map(({ action, at, actor, detail }) => ({ action, at, actor, ...(detail.preparedBy ? { preparedBy: detail.preparedBy } : {}) })) },
+          resources: [{ uri: agreementUri(e.id), name: 'Agreement status' }] }
       },
     },
     {

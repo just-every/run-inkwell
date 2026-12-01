@@ -2,10 +2,13 @@ import type { AgentEvent, EventActor, Principal, Runtime, ToolDefinition } from 
 import { templateMatches } from './registry.ts'
 import { businessRole, matchingRefs } from './people.ts'
 
+export const eventWrite = (db: D1Database, event: AgentEvent) =>
+  db.prepare('INSERT INTO agent_door_events(id,uri,event) VALUES(?,?,?)').bind(event.id, event.uri, JSON.stringify(event))
+
 export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; uri: string; actor: EventActor; data?: Record<string, unknown> }>) {
   const events: AgentEvent[] = drafts.map(event => ({ ...event.data, id: crypto.randomUUID(), type: event.type, uri: event.uri, actor: event.actor, at: new Date(rt.now()).toISOString() }))
   if (!events.length) return
-  await rt.options.db.batch(events.map(event => rt.options.db.prepare('INSERT INTO agent_door_events(id,uri,event) VALUES(?,?,?)').bind(event.id, event.uri, JSON.stringify(event))))
+  await rt.options.db.batch(events.map(event => eventWrite(rt.options.db, event)))
   for (const event of events) await rt.options.onEvent?.(event)
 }
 export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent): Promise<boolean> {

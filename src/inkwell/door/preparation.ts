@@ -5,6 +5,7 @@ import { canonical, sha256, type Env } from '../model'
 import { previousCommand } from '../storage'
 import { apiCommandActor } from '../api-command'
 import { nativeActor, nativeCall, nativeEnv, requireRole } from './native.ts'
+import { agreementUri } from './agreement-events'
 
 /** This is the existing native preparation action. It never approves or releases. */
 export function preparationTool(env: Env): ToolDefinition {
@@ -31,7 +32,7 @@ export function preparationTool(env: Env): ToolDefinition {
         const fingerprint = await sha256(canonical(actor.agentId ? { ...input, commandId } : input))
         const prior = await previousCommand(scoped.DB, apiCommandActor(actor), commandId, fingerprint)
         const result = prior ?? await prepareEnvelope(scoped, { actor, commandId, fingerprint, preparedBy: { ...ctx.actor, approvers: ctx.approvers } }, input)
-        return { result }
+        return { result, ...(ctx.scopes.includes('agreements:read') ? { resources: [{ uri: agreementUri(result.id), name: 'Agreement status' }] } : {}) }
       })
     },
   }

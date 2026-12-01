@@ -17,11 +17,12 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
   for (const uri of Array.isArray(requested?.resourceSubscriptions) ? requested.resourceSubscriptions : []) {
     if (typeof uri !== 'string' || uris.includes(uri)) continue
     const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, uri))
-    if (resource && (!resource.scope || principal.scopes.includes(resource.scope))) {
+    if (resource && principal.scopes.includes('events:read') && (!resource.scope || principal.scopes.includes(resource.scope))) {
       try { if (await resource.read(uri, { ...principal, db: rt.options.db })) uris.push(uri) } catch { /* Visibility refusals do not reveal existence. */ }
     }
   }
   const filter = { ...(requested?.toolsListChanged === true ? { toolsListChanged: true } : {}), ...(uris.length ? { resourceSubscriptions: uris } : {}) }
+  const subscribed = JSON.stringify(uris)
   const meta = { 'io.modelcontextprotocol/subscriptionId': rpc.id }
   const position = (await rt.options.db.prepare('SELECT COALESCE(MAX(sequence),0) AS seq FROM agent_door_events').first<{ seq: number }>())!.seq
   const listed = async () => {
@@ -33,7 +34,7 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (value: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`))
-      const notify = (method: string, params: object) => send({ jsonrpc: '2.0', method, params: { ...params, _meta: meta } })
+      const notify = (method: string, params: object, eventId?: string) => send({ jsonrpc: '2.0', method, params: { ...params, _meta: { ...meta, ...(eventId ? { 'com.runeditrun/eventId': eventId } : {}) } } })
       const close = () => {
         if (stopped) return
         stopped = true
@@ -50,11 +51,14 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
           if (!person || policyRefusal(rt, state, ['standard']) || rt.now() - started >= subscriptionLifetimeMs) return close()
           const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: person.agent.specialist ?? null, agent: person.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
           if (decision.result === 'blocked' || decision.result === 'approval') return close()
-          const rows = (await rt.options.db.prepare('SELECT sequence,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT 200').bind(cursor).all<{ sequence: number; event: string }>()).results
-          for (const row of rows) {
-            cursor = row.sequence
-            const event: AgentEvent = JSON.parse(row.event)
-            if (uris.includes(event.uri) && await person.scopes.includes('events:read') && await eventVisible(rt, person, event)) notify('notifications/resources/updated', { uri: event.uri })
+          if (uris.length && person.scopes.includes('events:read')) {
+            const rows = (await rt.options.db.prepare('SELECT sequence,event FROM agent_door_events WHERE sequence>? AND uri IN (SELECT value FROM json_each(?)) ORDER BY sequence LIMIT 200')
+              .bind(cursor, subscribed).all<{ sequence: number; event: string }>()).results
+            for (const row of rows) {
+              cursor = row.sequence
+              const event: AgentEvent = JSON.parse(row.event)
+              if (await eventVisible(rt, person, event)) notify('notifications/resources/updated', { uri: event.uri }, event.id)
+            }
           }
           if (filter.toolsListChanged) {
             const next = await listed()

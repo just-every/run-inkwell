@@ -1,6 +1,6 @@
 import { remoteReadControl } from './remote-import-rate'
 import { appendEvent, canonical, id, insist, now, sha256, text, type Actor, type Envelope, type Env } from './model'
-import { atomic, roleGuard, type Guard } from './storage'
+import { atomic, envelopeInsertWrites, roleGuard, type Guard } from './storage'
 import { blobWrites, fromBase64 } from './blobs'
 import { parsePdf, validateFields } from './pdf'
 import { importedTemplateDefinition, type Template } from './templates'
@@ -69,7 +69,7 @@ export async function applyRemoteImport(env:Env,actor:Actor,input:Record<string,
    const e=p.envelope,at=now()
    e.createdAt=at;e.expiresAt=at;e.source={...(e.source as Record<string,unknown>),importedAt:at};e.events=[]
    await appendEvent(e,'envelope.imported',actor.id,{source:e.source,owner:e.createdBy,originalSha256:e.originalSha256,certificateSha256:e.certificateSha256},at)
-   writes.push(env.DB.prepare('INSERT INTO iw_envelopes VALUES(?,?,?)').bind(e.id,e.version,JSON.stringify(e)),...e.events.map((v,i)=>env.DB.prepare('INSERT INTO iw_events VALUES(?,?,?,?)').bind(e.id,i,v.hash,JSON.stringify(v))),...blobWrites(env.DB,e.id,'original',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'signed',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'certificate',fromBase64(p.audit)))
+   writes.push(...envelopeInsertWrites(env.DB,e,actor),...blobWrites(env.DB,e.id,'original',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'signed',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'certificate',fromBase64(p.audit)))
   } else {
    const t=p.template!,bytes=fromBase64(p.pdf)
    t.createdAt=now();if(t.source)t.source.importedAt=t.createdAt
