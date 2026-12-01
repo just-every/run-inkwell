@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 75 done, 42 partial, 13 missing; 130 total.
+Inventory: 76 done, 42 partial, 12 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Inventory: 75 done, 42 partial, 13 missing; 130 total.
 | `ADMIN-005` | partial | `tests/account-audit.test.mjs`, `tests/delivery.test.mjs`, `tests/web-forms.test.mjs`, `tests/api-keys.test.mjs`, `tests/send-policies.test.mjs`, `tests/web-forms.test.mjs`, `tests/embedding-cases.mjs` | [Contract status](../CONTRACT.md#status) |
 | `ADMIN-006` | partial | `tests/delivery.test.mjs`, `tests/journeys/sms.mjs` | [Contract status](../CONTRACT.md#status) |
 | `ADMIN-008` | partial | `src/inkwell/api-key-permissions.ts`, `migrations/core/0051_api_key_permissions.sql`, `tests/api-keys.test.mjs` | [Contract status](../CONTRACT.md#status) |
-| `ADMIN-009` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `ADMIN-009` | done | `tests/journeys/two-factor.mjs`, `tests/compliance.test.mjs`, `src/auth.server.ts`, `src/modules/operator-auth-two-factor/index.mjs` | [Contract status](../CONTRACT.md#status) |
 | `ADMIN-007` | partial | `src/base/setup.ts`, `src/base/setup-state.ts` | [Contract status](../CONTRACT.md#status) |
 | `API-001` | partial | `src/inkwell/api.ts`, `src/inkwell/api-keys.ts`, `src/inkwell/api-openapi.ts`, `src/inkwell/api-limits.ts`, `src/inkwell/api-key-warnings.ts`, `migrations/core/0050_api_key_warnings.sql`, `migrations/core/0049_api_limits.sql`, `tests/journeys/api-capacity.mjs`, `migrations/core/0038_api_keys.sql`, `tests/api-keys.test.mjs`, `tests/api.test.mjs`, `docs/api.md` | [Contract status](../CONTRACT.md#status) |
 | `API-002` | missing |  | [Contract status](../CONTRACT.md#status) |

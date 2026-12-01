@@ -144,7 +144,12 @@ function authLines(envelope: Envelope, signer: number, t: Translation) {
       : ''
     return `${at}: ${method}, ${t('verified', 'verificado')}${attempts}${client(e, t)}`
   })
-  return [...provider, ...standard]
+  const inApp = forSigner(envelope, signer, ['signer.provider_opened']).filter(e => e.detail.signIn)
+    .map(e => t(
+      `Opened in Inkwell by member ${e.detail.operator}, signed in by ${e.detail.signIn} at ${stamp(e.at)}${client(e, t)}`,
+      `Abierto en Inkwell por el miembro ${e.detail.operator}, con sesión iniciada por ${e.detail.signIn} el ${stamp(e.at)}${client(e, t)}`,
+    ))
+  return [...inApp, ...provider, ...standard]
 }
 function accessLine(envelope: Envelope, signer: number, t: Translation) {
   const at = forSigner(envelope, signer, ['signer.access_code_verified'])[0]?.at, rejected = forSigner(envelope, signer, ['signer.access_code_rejected']).length

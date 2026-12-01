@@ -17,7 +17,7 @@ async function owner(request: Request, env: Bindings): Promise<Actor> {
  insist(session, 'Sign in to manage the archive.', 401)
  insist(session.operator.role === 'owner', 'Only the owner can manage archives or erase documents.', 403)
  if (request.method !== 'GET') insist(request.headers.get('origin') === env.AUTH_ORIGIN, 'The request origin was refused.', 403)
- return { id: session.operator.id, name: session.operator.displayName, email: session.operator.email, role: 'owner', version: session.operator.version, sessionId: session.id }
+ return { id: session.operator.id, name: session.operator.displayName, email: session.operator.email, role: 'owner', version: session.operator.version, sessionId: session.id, sessionSecondFactor: session.secondFactor }
 }
 function guardedDatabase(db: D1Database, actor: Actor): D1Database {
  return { prepare: db.prepare.bind(db), async batch(statements: D1PreparedStatement[]) {

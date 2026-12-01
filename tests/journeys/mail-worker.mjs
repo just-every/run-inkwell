@@ -11,8 +11,9 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
 import { chromium } from '@playwright/test'
 
-export async function startInkwellWithMail({ inbound = false, sms = false, smsPrice, turnstile = false, pdfPrint = false, bindings = {}, networkEdge } = {}) {
-  const { port, origin, release } = await reserveWorkerPort()
+export async function startInkwellWithMail({ inbound = false, sms = false, smsPrice, turnstile = false, pdfPrint = false, localhost = false, bindings = {}, networkEdge } = {}) {
+  const { port, origin: loopback, release } = await reserveWorkerPort()
+  const origin = localhost ? `http://localhost:${port}` : loopback
   const setupToken = randomBytes(32).toString('hex'), secret = randomBytes(24)
   const inboundMessages = new Map(), inboundSecret = Buffer.from('synthetic-inkwell-4').toString('base64')
   const persist = await mkdtemp(join(tmpdir(), 'inkwell-mail-journey-')), captured = [], smsCaptured = [], logs = []

@@ -12,7 +12,7 @@ Owners and admins export native envelopes. Imported archives retain their existi
 
 Only the owner builds or restores a whole-installation archive. Under **Whole installation archive**, choose **Build installation archive**. Progress is saved after each bounded part. **Pause transfer**, a network interruption or leaving the page preserves the cursor; return and choose **Resume building archive**. When it is ready, choose **Download installation archive** for the streamed NDJSON file. Interrupted downloads support byte-range resume. **Discard archive job** removes the saved transfer.
 
-The archive holds document custody, fields, certificates, audit history, templates, imported records and journals, and the erasure journal. It omits installation authentication, keys, codes, sessions, member permissions, settings and unsent mail. The destination keeps its own owner, sign-in and settings. Restoring custody does not grant interactive access to a comment thread outside its chosen audience.
+The archive holds document custody, fields, certificates, document audit history, templates, imported records and journals, and the erasure journal. Certificates retain any recorded two-factor sign-in evidence. The destination keeps its own owner, sign-in and settings. The archive omits installation authentication, two-factor enrollments and recovery codes, account audit history, keys, sessions, member permissions, settings and unsent mail. Restoring custody does not grant interactive access to a comment thread outside its chosen audience.
 
 ## Restore into an empty Inkwell
 
