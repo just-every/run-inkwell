@@ -39,14 +39,14 @@ function Page({ language, page, index, fields, values, activeField, onPlace, edi
   const t = localized(language)
   const canvas = useRef<HTMLCanvasElement>(null)
   const container = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(600)
+  const [width, setWidth] = useState(0)
   const [visible, setVisible] = useState(false)
   const [error, setError] = useState('')
   const [rendered, setRendered] = useState(false)
   useEffect(() => { if (!container.current) return; const observer = new ResizeObserver(entries => setWidth(Math.max(100, entries[0].contentRect.width))); observer.observe(container.current); return () => observer.disconnect() }, [])
   useEffect(() => { if (!container.current) return; const observer = new IntersectionObserver(entries => setVisible(entries[0].isIntersecting), { rootMargin: '600px' }); observer.observe(container.current); return () => observer.disconnect() }, [])
   useEffect(() => {
-    if (!canvas.current) return
+    if (!canvas.current || !width) return
     if (!visible) { canvas.current.width = 1; canvas.current.height = 1; return }
     const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width })
     // SIGNX-001: drawn at the screen's pixel density (up to 3x) so text stays sharp on a phone.
@@ -54,10 +54,10 @@ function Page({ language, page, index, fields, values, activeField, onPlace, edi
     const target = canvas.current; target.width = Math.ceil(viewport.width * ratio); target.height = Math.ceil(viewport.height * ratio)
     const task = page.render({ canvas: target, viewport, transform: [ratio, 0, 0, ratio, 0, 0] })
     // SIGNX-001: the first page drawn marks the signer's time to first page.
-    task.promise.then(() => { setRendered(true); if (!performance.getEntriesByName('iw-first-page').length) performance.mark('iw-first-page') }, () => {})
+    task.promise.then(() => { setRendered(true); if (index === 0 && !performance.getEntriesByName('iw-first-page').length) performance.mark('iw-first-page') }, () => {})
     task.promise.catch((reason: Error) => { if (reason.name !== 'RenderingCancelledException') setError('Could not render this PDF page.') })
     return () => task.cancel()
-  }, [page, width, visible])
+  }, [page, index, width, visible])
   // SIGNX-001: the page holding the field the signer is on scrolls it into view, also when the page arrives after Next.
   useEffect(() => { if (activeField && fields?.some(field => field.id === activeField && field.page === index)) container.current?.querySelector(`[data-field-id="${CSS.escape(activeField)}"]`)?.scrollIntoView({ block: 'center' }) }, [activeField])
   const aspect = page.getViewport({ scale: 1 })
@@ -75,24 +75,29 @@ export function PdfViewer(props: Props) {
   const [pages, setPages] = useState<PDFPageProxy[]>([])
   const [error, setError] = useState('')
   useEffect(() => {
-    let disposed = false; let loadingTask: PDFDocumentLoadingTask | undefined
+    const controller = new AbortController()
+    let loadingTask: PDFDocumentLoadingTask | undefined
     setPages([]); setError('')
     void (async () => {
+      // Inkwell's PDF endpoints return complete files. Start that request while the renderer initializes.
+      const bytes = typeof source === 'string' ? fetch(source, { credentials: 'include', signal: controller.signal }).then(response => {
+        if (!response.ok) throw new Error(`PDF request failed (${response.status})`)
+        return response.arrayBuffer()
+      }).then(buffer => new Uint8Array(buffer)) : source.slice()
       // A source replacement must finish releasing the shared worker before reusing its port.
-      await destroying.current
-      const pdfjs = await preloadPdf()
-      if (disposed) return
-      loadingTask = pdfjs.getDocument(typeof source === 'string' ? { url: source, withCredentials: true } : { data: source.slice() })
+      const [pdfjs, data] = await Promise.all([preloadPdf(), bytes, destroying.current])
+      if (controller.signal.aborted) return
+      loadingTask = pdfjs.getDocument({ data })
       const document = await loadingTask.promise
-      if (disposed) return
+      if (controller.signal.aborted) return
       // Search the same recipient-scoped PDF being drawn, on demand, without a second document request.
       let passages: Promise<PdfPassage[]> | undefined
       onTextReader?.({ source, read: () => passages ??= readPdfPassages(document).catch(error => { passages = undefined; throw error }) })
       // SIGNX-001: each page shows as soon as it loads; Page draws only those near the screen.
       props.onPages?.(document.numPages)
-      for (let index = 1; index <= document.numPages; index++) { const page = await document.getPage(index); if (disposed) return; setPages(current => [...current, page]) }
-    })().catch(() => { if (!disposed) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
-    return () => { disposed = true; onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
+      for (let index = 1; index <= document.numPages; index++) { const page = await document.getPage(index); if (controller.signal.aborted) return; setPages(current => [...current, page]) }
+    })().catch(() => { if (!controller.signal.aborted) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
+    return () => { controller.abort(); onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
   }, [source, onTextReader])
   return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
