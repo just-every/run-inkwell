@@ -26,15 +26,16 @@ export function copyWrite(env: Env, envelope: Envelope, party: number, recipient
 export function invitationWrite(env: Env, envelope: Envelope, signer: number, token: string, member?: number) { const group=envelope.signers[signer].group; return mailWrite(env.DB,envelope,signer,'invitation',`${party(envelope,signer,member).name},\n\n${[envelope.message,envelope.signers[signer].message].filter(Boolean).map(m=>m+'\n\n').join('')}Please ${envelope.signers[signer].role==='approver'?'review and approve':envelope.signers[signer].role==='form_filler'?'complete your assigned fields for':envelope.signers[signer].role==='specify_recipients'?'name the granted later recipients for':envelope.signers[signer].role==='editor'?'edit the granted later recipients for':['needs_to_view','certified_delivery'].includes(envelope.signers[signer].role??'')?'open the documents for':envelope.signers[signer].role==='witness'?`witness ${envelope.signers[envelope.signers[signer].witnessFor!].name}’s completed signature on`:'review and sign'} ${envelope.title}${group?` for the signing group ${group.name}. Any one member of the group signs for it; once one has signed, the others no longer need to`:''}.\n${new URL('/sign/'+token,env.AUTH_ORIGIN).href}\n\nThis invitation expires ${envelope.expiresAt}. You will verify ${envelope.signers[signer].sms?'a code sent to your mobile number':'your email'} and explicitly confirm your ${envelope.signers[signer].role==='approver'?'approval':envelope.signers[signer].role==='form_filler'?'completed fields':envelope.signers[signer].role && !['signer','witness'].includes(envelope.signers[signer].role!)?'assigned action':'signature'}.`,member) }
 const escape = (value: string) => value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 export function htmlBody(body: string, label: string, brand?: SigningBrand) {
-  const linkStyle = brand ? ` style="display:inline-block;padding:12px 20px;background-color:${brand.primaryColor};color:${ink(brand.primaryColor)};border-radius:8px;"` : ''
+  const linkStyle = brand ? ` style="display:inline-block;padding:12px 20px;background-color:${escape(brand.primaryColor)};color:${ink(brand.primaryColor)};border-radius:8px;"` : ''
   const content = body.split('\n').map(line => /^https?:\/\/[^\s]+$/.test(line)
     ? `<p><a href="${escape(line)}"${linkStyle}>${label}</a></p>`
     : `<p>${escape(line) || '&nbsp;'}</p>`).join('')
   if (!brand) return content
   const footer = escape(brand.footer).replace(/\r\n?|\n/g, '<br>')
-  return `<div style="border-top:6px solid ${brand.secondaryColor};padding:16px;font-family:Arial,sans-serif;">
+  const secondary = escape(brand.secondaryColor)
+  return `<div style="border-top:6px solid ${secondary};padding:16px;font-family:Arial,sans-serif;">
     <p><img src="${escape(brand.logoUrl)}" alt="" width="48" height="48" style="object-fit:contain;vertical-align:middle;"> <strong>${escape(brand.name)}</strong></p>
-    ${content}<p style="border-top:1px solid ${brand.secondaryColor};padding-top:12px;">${footer}</p>
+    ${content}<p style="border-top:1px solid ${secondary};padding-top:12px;">${footer}</p>
   </div>`
 }
 /** Durable jobs are claimed once. Uncertain provider responses never trigger blind retries. DELIV-001: each message keeps

@@ -9,7 +9,7 @@ const emptyBrand: BrandFields = {
   senderName: '', replyTo: '', sendingDomain: '', footer: '',
 }
 
-export async function signingBrands() {
+async function signingBrands() {
   return (await request<{ brands: SigningBrand[] }>('/api/inkwell/signing-brands')).brands
 }
 
