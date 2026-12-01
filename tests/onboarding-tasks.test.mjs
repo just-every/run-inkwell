@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 const activityPath = '/api/inkwell/onboarding-tasks'
 
@@ -41,7 +41,8 @@ async function fixture(h, count = 1, viewOnly = false) {
   return { id, title, rulePath, save, list, assignee, inputs, send }
 }
 
-test('AGENT-005: only the owner authorizes an onboarding task, and verified final signing and replay produce exactly one task and receipt', async () => {
+const verifiedSigning = testVariants(test, "AGENT-005: only verified signing triggers the task")
+verifiedSigning('AGENT-005: only the owner authorizes an onboarding task, and verified final signing and replay produce exactly one task and receipt', async () => {
   const h = await harness({ now: Date.parse('2026-12-04T23:30:00Z') })
   try {
     const f = await fixture(h, 2)
@@ -91,7 +92,8 @@ test('AGENT-005: only the owner authorizes an onboarding task, and verified fina
   } finally { await h.close() }
 })
 
-test('AGENT-005: revoking an in-flight rule leaves a visible refusal and creates no task, even after enabling a replacement', async () => {
+const pendingHandoffs = testVariants(test, "AGENT-005: pending tasks remain tied to the rule and confirmation")
+pendingHandoffs('AGENT-005: revoking an in-flight rule leaves a visible refusal and creates no task, even after enabling a replacement', async () => {
   const h = await harness()
   try {
     const f = await fixture(h)
@@ -128,7 +130,7 @@ test('AGENT-005: revoking an in-flight rule leaves a visible refusal and creates
   } finally { await h.close() }
 })
 
-test('AGENT-005: verified view-only completion does not assign a post-signing task', async () => {
+verifiedSigning('AGENT-005: verified view-only completion does not assign a post-signing task', async () => {
   const h = await harness()
   try {
     const f = await fixture(h, 1, true)
@@ -143,7 +145,7 @@ test('AGENT-005: verified view-only completion does not assign a post-signing ta
   } finally { await h.close() }
 })
 
-test('AGENT-005: scheduled approval recovery keeps each signing handoff tied to its own confirmation', async () => {
+pendingHandoffs('AGENT-005: scheduled approval recovery keeps each signing handoff tied to its own confirmation', async () => {
   const h = await harness()
   try {
     const f = await fixture(h)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness, untar } from './harness.mjs'
+import { harness, untar, testVariants } from './harness.mjs'
 const secret=Buffer.from('synthetic-inkwell-31')
 const bindings={MAIL_INBOUND_DOMAIN:'replies.harbour.example',MAIL_INBOUND_SECRET:'whsec_'+secret.toString('base64'),MAIL_INBOUND_API_KEY:'synthetic-inkwell-32'}
 async function pdf(){const p=await PDFDocument.create();p.addPage([612,792]).drawText('Synthetic vendor NDA');return Buffer.from(await p.save())}
@@ -131,7 +131,8 @@ test('AGENT-001: a mapped deal and email prepare a sourced draft that only a hum
  } finally { await h.close() }
 })
 
-test('Missing information: approved specific questions merge title and W-9 with authenticated sources; material terms are flagged and private custody survives restore',async()=>{
+const missingInformation = testVariants(test, "Missing information: approved questions and authenticated replies")
+missingInformation('Missing information: approved specific questions merge title and W-9 with authenticated sources; material terms are flagged and private custody survives restore',async()=>{
  const {promise:submitted,resolve:recordSubmission}=Promise.withResolvers()
  const {promise:providerAcknowledged,resolve:acknowledge}=Promise.withResolvers()
  const h=await harness({bindings,networkEdge:async request=>{
@@ -193,7 +194,7 @@ test('Missing information: approved specific questions merge title and W-9 with 
  }finally{acknowledge();await h.close()}
 })
 
-test('Missing information: only a live question blocks a new approval, and replies apply to the approved draft',async()=>{
+missingInformation('Missing information: only a live question blocks a new approval, and replies apply to the approved draft',async()=>{
  const h=await harness({bindings}),original=await pdf()
  try{
   const email='client@clients.example',draft={title:'Original draft',filename:'nda.pdf',pdfBase64:original.toString('base64'),

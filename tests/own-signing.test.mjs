@@ -1,3 +1,5 @@
+import { createPortability } from '@runeditrun/rer/modules/portability'
+import archivePolicy from '../src/inkwell/archive-policy.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PDFDocument } from 'pdf-lib'
@@ -45,20 +47,28 @@ test('PORT-001: a backup made before two-factor sign-in restores untouched docum
     })).result
     const documentPath = `/api/inkwell/envelopes/${id}/artifacts/original`
     const original = await source.send(documentPath, undefined, source.owner)
-    // Restore the archive catalogue as it was through migration 0089. Base
-    // omits the two-factor tables and session columns along with other auth data.
-    await source.db.batch([
-      source.db.prepare('DROP TRIGGER iw_audit_two_factor_policy'),
-      source.db.prepare('DROP TRIGGER iw_audit_two_factor_verified'),
-      source.db.prepare('DROP VIEW iw_session_sign_in'),
-      source.db.prepare('DROP INDEX oa_two_factor_challenge_expiry'),
-    ])
-    const archived = await source.send('/api/inkwell/archive', undefined, source.owner)
-    assert.equal(archived.status, 200)
-    const destination = await harness({ mailProvider: null, bindings: { OWNER_EMAIL: 'owner@destination.example' } })
+    // Export using the actual pre-wave migration prefix, including its native
+    // ledger. Copy only custody that was already supported by that release.
+    const legacy = await harness({ migrationLedger: true, migrationThrough: '0089_agent_door_relay.sql' })
+    let archive
+    try {
+      for (const [table, column] of [['iw_envelopes', 'id'], ['iw_blobs', 'envelope_id'], ['iw_events', 'envelope_id']]) {
+        const {results} = await source.db.prepare(`SELECT * FROM ${table} WHERE ${column}=?`).bind(id).all()
+        for (const row of results) {
+          const fields = Object.keys(row)
+          await legacy.db.prepare(`INSERT INTO ${table}(${fields.join(',')}) VALUES(${fields.map(() => '?').join(',')})`)
+            .bind(...Object.values(row).map(value => Array.isArray(value) ? new Uint8Array(value) : value)).run()
+        }
+      }
+      const service = await createPortability({ db: legacy.db, policy: archivePolicy })
+      const job = await service.exports.create()
+      while ((await service.exports.advance(job)).phase === 'building') {}
+      archive = { format:'inkwell-archive', ndjson:await new Response(await service.exports.download(job)).text() }
+    } finally { await legacy.close() }
+    const destination = await harness({ migrationLedger: true, mailProvider: null, bindings: { OWNER_EMAIL: 'owner@destination.example' } })
     try {
       assert.equal((await destination.send('/auth/session', undefined, source.owner)).status, 401)
-      await destination.post('/api/inkwell/archive/restore', { archive: archived.value })
+      await destination.post('/api/inkwell/archive/restore', { archive })
       const restored = await destination.send(documentPath, undefined, destination.owner)
       assert.equal(restored.status, 200)
       assert.deepEqual(restored.bytes, original.bytes)

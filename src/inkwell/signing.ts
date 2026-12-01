@@ -1,5 +1,5 @@
 import { brandAppearance } from './brands'
-import { handoffHold, verifyCompletedRevision } from './approved-revision'
+import { verifyCompletedRevision } from './approved-revision'
 import { signingPaymentProof, requirePaidSignature } from './payments'
 import { filingWrites } from './filing'
 import { onboardingCompletionWrite } from './onboarding-tasks'
@@ -138,7 +138,7 @@ export async function advanceAfterSigning(env: Env, after: Envelope, index: numb
       ...blobWrites(env.DB, after.id, 'certificate', certificate),
       ...await completedCopyWrites(env, after, signed.length + certificate.length, mailed),
       ...await filingWrites(env, after),
-      ...(!handoffHold(after) ? [onboardingCompletionWrite(env, after, completedAt, after.signedSha256)] : []),
+      onboardingCompletionWrite(env, after, completedAt, after.signedSha256),
     )
     return writes
   }

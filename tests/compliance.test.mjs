@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHmac, randomBytes } from 'node:crypto'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 const accounts = new WeakMap()
 async function enrolledSigner(h, email, name) {
@@ -102,7 +102,8 @@ test('COMPLY-002: healthcare signing keeps content out of operational/provider l
 })
 
 
-test('Signature controls: explicit owner/admin consent, fresh per-signature email proof, bounded attempts and printed immutable manifestations', async () => {
+const signatureProof = testVariants(test, "Signature controls: fresh proof at all signing doors")
+signatureProof('Signature controls: explicit owner/admin consent, fresh per-signature email proof, bounded attempts and printed immutable manifestations', async () => {
  const h=await harness()
  try {
   const pdf=await PDFDocument.create();pdf.addPage([612,792]).drawText('Synthetic qualification agreement',{x:50,y:700,size:14})
@@ -198,7 +199,7 @@ test('Signature controls: explicit owner/admin consent, fresh per-signature emai
  }finally{await h.close()}
 })
 
-test('Signature controls: signed-in, link-only, signing-group, hosted and embedded doors cannot bypass fresh recipient proof',async()=>{
+signatureProof('Signature controls: signed-in, link-only, signing-group, hosted and embedded doors cannot bypass fresh recipient proof',async()=>{
  const h=await harness()
  try{
   const pdf=await PDFDocument.create();pdf.addPage([612,792]);const bytes=Buffer.from(await pdf.save()).toString('base64'),field={id:'signature',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.5,width:.5,height:.05}
@@ -262,7 +263,8 @@ test('Signature controls: signed-in, link-only, signing-group, hosted and embedd
  }finally{await h.close()}
 })
 
-test('Verified signer credentials: private one-use enrollment, separate continuous sessions, immediate revocation and no mailbox-only downgrade',async()=>{
+const signerCredentials = testVariants(test, "Verified signer credentials: enrollment, continuous sessions and revocation")
+signerCredentials('Verified signer credentials: private one-use enrollment, separate continuous sessions, immediate revocation and no mailbox-only downgrade',async()=>{
  const h=await harness()
  try{
   const person=await enrolledSigner(h,'credential@harbour.example','Verified Morgan River'),viewer=await h.invite('unverified@harbour.example','member')
@@ -320,7 +322,7 @@ test('Verified signer credentials: private one-use enrollment, separate continuo
  }finally{await h.close()}
 })
 
-test('Verified signer credentials: enrollment bounds, activation reuse and expiry, identity-session expiry and fixed-window total-attempt limits',async()=>{
+signerCredentials('Verified signer credentials: enrollment bounds, activation reuse and expiry, identity-session expiry and fixed-window total-attempt limits',async()=>{
  const epoch=Date.UTC(2027,0,1),day=86_400_000,window=600_000,h=await harness({now:epoch})
  try{
   const register=async(email)=>{

@@ -1,5 +1,6 @@
 import { upgradeExitSnapshots } from './exit-snapshots'
 import { exitExportResponse } from './exit-export'
+import { archiveMigrations } from './archive-history'
 import { archiveTransfers } from './archive-transfers'
 import { restoreArchiveOrdering } from './archive-ordering'
 import { createPortability, readArchive, PortabilityError, type Manifest, type Part, type Closing } from '@runeditrun/rer/modules/portability'
@@ -44,7 +45,8 @@ async function restore(env: Bindings, actor: Actor, input: Record<string, unknow
  // Validate the complete checksum-bound stream before creating any import job.
  const all = await records(input.archive), manifest = all[0] as Manifest, closing = all.at(-1) as Closing
  const later = input.laterJournal ? (await records(input.laterJournal))[0] as Manifest : undefined
- const service = await createPortability({ db: guardedDatabase(env.DB,actor), policy })
+ const db = guardedDatabase(env.DB,actor)
+ const service = await createPortability({ db, policy, migrations: archiveMigrations(db) })
  let job: string | undefined, complete = false
  try {
   job = await service.imports.create(manifest, actor.id)

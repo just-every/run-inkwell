@@ -33,7 +33,7 @@ export function preparationTool(env: Env): ToolDefinition {
         const fingerprint = await sha256(canonical(actor.agentId ? { ...input, commandId } : input))
         const prior = await previousCommand(scoped.DB, apiCommandActor(actor), commandId, fingerprint)
         const result = prior ?? await prepareEnvelope(scoped, { actor, commandId, fingerprint, preparedBy: { ...ctx.actor, approvers: ctx.approvers } }, input)
-        return { result, ...(ctx.scopes.includes('agreements:read') ? { resources: [agreementLink(result.id), { uri: agreementUri(result.id), name: 'Agreement status' }] } : {}) }
+        return { result, resources: [agreementLink(result.id), { uri: agreementUri(result.id), name: 'Agreement status' }] }
       })
     },
   }

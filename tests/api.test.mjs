@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { PDFDocument, PDFName, StandardFonts } from 'pdf-lib'
 import { crc32, deflateSync } from 'node:zlib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 let h, member, envelopeId, original, fullArchive, laterArchive, importedId
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -818,7 +818,8 @@ test('DocuSeal dry run, explicit fingerprint, journal, downloads and undo preser
  const plan=(await h.post('/api/inkwell/import/preview',{archive:another})).value
  await h.post('/api/inkwell/import/apply',{archive:another,fingerprint:plan.fingerprint})
 })
-test('archive export validates contents and refuses replacing a populated installation',async()=>{
+const archiveCustody = testVariants(test, "PORT-001: archive export, restore and erasure preserve document custody")
+archiveCustody('archive export validates contents and refuses replacing a populated installation',async()=>{
  const exported=await h.send('/api/inkwell/archive',undefined,h.owner)
  assert.equal(exported.status,200);fullArchive=exported.value
  await h.post('/api/inkwell/archive/restore',{archive:fullArchive},h.owner,409)
@@ -826,7 +827,7 @@ test('archive export validates contents and refuses replacing a populated instal
  const rejected=await h.send('/api/inkwell/archive/restore',{archive:damaged},h.owner)
  assert.ok([400,409].includes(rejected.status))
 })
-test('a fresh installation restores the executed file, certificate and full import journal',async()=>{
+archiveCustody('a fresh installation restores the executed file, certificate and full import journal',async()=>{
  await h.close();h=await harness()
  await h.post('/api/inkwell/archive/restore',{archive:fullArchive})
  const e=(await stored(envelopeId))
@@ -838,7 +839,7 @@ test('a fresh installation restores the executed file, certificate and full impo
  const jobs=(await h.send('/api/inkwell/import/jobs',undefined,h.owner)).value.jobs
  assert.ok(jobs.some(job=>job.state==='undone'));assert.ok(jobs.some(job=>job.state==='completed'))
 })
-test('owner erasure removes files and identity custody and records a restore fence',async()=>{
+archiveCustody('owner erasure removes files and identity custody and records a restore fence',async()=>{
  await h.post('/api/inkwell/erase',{id:envelopeId,confirmation:'wrong'},h.owner,400)
  await h.post('/api/inkwell/erase',{id:envelopeId,confirmation:'ERASE'})
  assert.equal((await h.send('/api/inkwell/envelopes/'+envelopeId+'/artifacts/signed',undefined,h.owner)).status,404)
@@ -846,7 +847,7 @@ test('owner erasure removes files and identity custody and records a restore fen
  const exported=await h.send('/api/inkwell/archive',undefined,h.owner);assert.equal(exported.status,200);laterArchive=exported.value
  assert.ok(!laterArchive.ndjson.includes(envelopeId),'erased native envelope is absent from later archive')
 })
-test('fresh-store restore refuses resurrection with the later journal and restores complete surviving custody',async()=>{
+archiveCustody('fresh-store restore refuses resurrection with the later journal and restores complete surviving custody',async()=>{
  await h.close();h=await harness()
  await h.post('/api/inkwell/archive/restore',{archive:fullArchive,laterJournal:laterArchive},h.owner,400)
  await h.post('/api/inkwell/archive/restore',{archive:laterArchive})
@@ -1226,7 +1227,8 @@ const compositionInput = (title, order = 1, identity = 'email') => ({
  roles: [{ role: 'Client', order, ...(identity === 'sms' ? { sms: true } : identity === 'link' ? { linkOnly: true } : {}) }],
  fields: [{...fields[0],id:'signature',signer:0},{id:'reference',label:'Client reference',type:'text',signer:0,page:0,x:.1,y:.4,width:.6,height:.05}],expiryDays:30,
 })
-test('Combined NDA and W9 merge one Client session, retain both document fields and record every pinned source version',async()=>{
+const documentComposition = testVariants(test, "Document composition: access, pinned sources and role reconciliation")
+documentComposition('Combined NDA and W9 merge one Client session, retain both document fields and record every pinned source version',async()=>{
  const ndaInput=compositionInput('Synthetic NDA'),w9Input=compositionInput('Synthetic W9')
  const nda=(await h.command('template.save',ndaInput)).result,w9=(await h.command('template.save',w9Input)).result
  const revised=(await h.command('template.update',{id:w9.id,...w9Input,message:'Updated W9 invitation'})).result
@@ -1249,7 +1251,7 @@ test('Combined NDA and W9 merge one Client session, retain both document fields 
  assert.equal((await h.send(`/api/inkwell/envelopes/${id}/verify`,undefined,h.owner)).value.ok,true)
 })
 
-test('Composition previews preserve Client at distinct orders and propose the stricter identity before an explicit email choice',async()=>{
+documentComposition('Composition previews preserve Client at distinct orders and propose the stricter identity before an explicit email choice',async()=>{
  const a=(await h.command('template.save',compositionInput('Synthetic email source'))).result.id
  const b=(await h.command('template.save',compositionInput('Synthetic SMS source',1,'sms'))).result.id
  const later=(await h.command('template.save',compositionInput('Synthetic later source',2))).result.id
@@ -1269,7 +1271,7 @@ test('Composition previews preserve Client at distinct orders and propose the st
  await h.post('/api/inkwell/templates/compose-preview',{ids,choices:{orders:{Client:9}}},h.owner,400)
 })
 
-test('Composition preparation refuses inaccessible sources and a source definition changed while document bytes are staged',async()=>{
+documentComposition('Composition preparation refuses inaccessible sources and a source definition changed while document bytes are staged',async()=>{
  const first=(await h.command('template.save',compositionInput('Synthetic guarded source'))).result.id
  const second=(await h.command('template.save',compositionInput('Synthetic private source'))).result.id
  const outsider=await sender('synthetic-composition-outsider@harbour.example'),ids=[first,second]
@@ -1285,7 +1287,7 @@ test('Composition preparation refuses inaccessible sources and a source definiti
  assert.equal(JSON.parse((await h.db.prepare('SELECT data FROM iw_templates WHERE id=?').bind(first).first()).data).title,'Synthetic changed during preparation','the competing source change happened')
 })
 
-test('Composed source custody survives copy, draft editing and archive restore; a changed pinned version refuses verification and restore',async()=>{
+documentComposition('Composed source custody survives copy, draft editing and archive restore; a changed pinned version refuses verification and restore',async()=>{
  const local=await harness(),read=async(id,app=local)=>(await app.send('/api/inkwell/envelopes/'+id,undefined,app.owner)).value.envelope
  try {
   const ids=[];for(const title of ['Harbour source NDA','Harbour source W9'])ids.push((await local.command('template.save',compositionInput(title))).result.id)

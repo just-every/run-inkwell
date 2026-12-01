@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness, untar } from './harness.mjs'
+import { harness, untar, testVariants } from './harness.mjs'
 import { businessPdf, encryptedPdf } from './fixtures/business-pdf.mjs'
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -51,7 +51,8 @@ async function pdfText(bytes) {
  return text
 }
 
-test('SIGNX-009: supplemental PDFs stay private and immutable after send; each recipient must open and acknowledge their own copy before electronic or paper signing', async () => {
+const supplementCustody = testVariants(test, "SIGNX-009: supplemental PDF consent and artifact custody")
+supplementCustody('SIGNX-009: supplemental PDFs stay private and immutable after send; each recipient must open and acknowledge their own copy before electronic or paper signing', async () => {
  const h = await harness({ mailProvider: null })
  try {
   const [main, terms, privacy] = await Promise.all([pdf('Services agreement'), pdf('Service terms'), pdf('Privacy addendum')])
@@ -138,7 +139,7 @@ test('SIGNX-009: supplemental PDFs stay private and immutable after send; each r
  } finally { await h.close() }
 })
 
-test('SIGNX-009: copy, template and archive retain supplemental bytes without carrying consent; corruption is refused and erasure fences older archives', async () => {
+supplementCustody('SIGNX-009: copy, template and archive retain supplemental bytes without carrying consent; corruption is refused and erasure fences older archives', async () => {
  const h = await harness({ mailProvider: null })
  try {
   const [main, document] = await Promise.all([pdf('Renewable agreement'), pdf('Renewal addendum')])
@@ -478,7 +479,8 @@ test('Whole archive transfers: durable build cursor, range resume and idempotent
 })
 
 // ROUTE-012 exercises the same recipient session that powers the page and API view; no record-holder session leaks in.
-test('Document visibility: offer-only candidate cannot fetch the memo through signing, PDFs, comments, completed links or attached copies; manager signs both and the certificate names each scope',async()=>{
+const documentVisibility = testVariants(test, "Document visibility: recipient access, policy and archived custody")
+documentVisibility('Document visibility: offer-only candidate cannot fetch the memo through signing, PDFs, comments, completed links or attached copies; manager signs both and the certificate names each scope',async()=>{
  const h=await harness()
  try {
   const originals=await Promise.all(['Public offer letter','Confidential compensation memo'].map(pdf))
@@ -546,7 +548,7 @@ test('Document visibility: offer-only candidate cannot fetch the memo through si
  }finally{await h.close()}
 })
 
-test('Document visibility custody: draft reordering, copy, template use/edit, corrections, archive restore and tamper refusal preserve recipient grants',async()=>{
+documentVisibility('Document visibility custody: draft reordering, copy, template use/edit, corrections, archive restore and tamper refusal preserve recipient grants',async()=>{
  const h=await harness({mailProvider:null})
  try {
   const originals=await Promise.all(['Private manager memo','Public offer letter'].map(pdf)),documents=originals.map((b,i)=>({filename:i?'offer.pdf':'memo.pdf',pdfBase64:base64(b),mode:'sign',...(i?{}:{visibleTo:{signers:[1],copies:[]}})}))
@@ -577,7 +579,7 @@ test('Document visibility custody: draft reordering, copy, template use/edit, co
  }finally{await h.close()}
 })
 
-test('Document visibility policy: owner-only hide-without-fields narrows defaults and free-form placements use only visible pages',async()=>{
+documentVisibility('Document visibility policy: owner-only hide-without-fields narrows defaults and free-form placements use only visible pages',async()=>{
  const h=await harness()
  try {
   const docs=await Promise.all(['Confidential memo','Public offer letter'].map(pdf)),documents=docs.map((b,i)=>({filename:i?'offer.pdf':'memo.pdf',pdfBase64:base64(b),mode:'optional'})),fields=[{...field(0),document:1,page:0},{...field(1),document:0,page:0}],input={title:'Policy visibility',filename:'combined.pdf',documents,signers:people,fields,copies:[{name:'Filing copy',email:'filing@visibility.example'}]}

@@ -1,3 +1,4 @@
+import { handoffHold } from './approved-revision'
 import { id, insist, now, text, type Actor, type Env, type Envelope } from './model'
 import { listPeople } from './members'
 import { atomic, commandWrite, previousCommand, roleGuard, type Guard } from './storage'
@@ -76,8 +77,8 @@ export function onboardingSendWrites(env: Env, envelope: Envelope) {
 
 /** Settle the captured handoff in the signing transaction. A changed grant or inactive assignee yields only a receipt. */
 export function onboardingCompletionWrite(env: Env, envelope: Envelope, completedAt: string, signedSha256: string) {
-  // Viewing or approving can complete an envelope without anyone signing it.
-  if (!envelope.signers.some(signer => signer.signedAt)) {
+  // A completion must include a signature and clear the revision handoff gate.
+  if (handoffHold(envelope) || !envelope.signers.some(signer => signer.signedAt)) {
     return env.DB.prepare("DELETE FROM iw_onboarding_handoffs WHERE envelope_id=? AND state='pending'").bind(envelope.id)
   }
   return env.DB.prepare(`WITH outcome AS (

@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 const pdfText=async bytes=>{const{getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');const pdf=await getDocument({data:new Uint8Array(bytes),standardFontDataUrl:new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url).pathname}).promise;let text='';for(let i=1;i<=pdf.numPages;i++)text+=(await(await pdf.getPage(i)).getTextContent()).items.map(x=>x.str).join('\n')+'\n';return text}
 
-test('ROUTE-003: one template routes 5000/25000 USD differently, records skipped rules, preserves custody and refuses changing settled decisions',async()=>{
+const conditionalRouting = testVariants(test, "ROUTE-003: conditional signer and copy routing")
+conditionalRouting('ROUTE-003: one template routes 5000/25000 USD differently, records skipped rules, preserves custody and refuses changing settled decisions',async()=>{
  const h=await harness()
  try{
   const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);pdf.addPage([612,792]).drawText('Harbour Studio - Service agreement',{x:60,y:740,size:18,font})
@@ -48,7 +49,7 @@ test('ROUTE-003: one template routes 5000/25000 USD differently, records skipped
  }finally{await h.close()}
 })
 
-test('ROUTE-003: lower-order answers decide atomically; missing answers pause visibly until audited correction; invalid/hidden sources refuse before send',async()=>{
+conditionalRouting('ROUTE-003: lower-order answers decide atomically; missing answers pause visibly until audited correction; invalid/hidden sources refuse before send',async()=>{
  const h=await harness()
  try{
   const pdf=await PDFDocument.create();pdf.addPage([612,792]);const base={title:'Routing answers',filename:'answers.pdf',pdfBase64:Buffer.from(await pdf.save()).toString('base64')}
@@ -72,7 +73,7 @@ test('ROUTE-003: lower-order answers decide atomically; missing answers pause vi
  }finally{await h.close()}
 })
 
-test('ROUTE-003: copy recipients carry the same include rule, decided once at completion: skipped gets nothing, unresolved is sent and recorded',async()=>{
+conditionalRouting('ROUTE-003: copy recipients carry the same include rule, decided once at completion: skipped gets nothing, unresolved is sent and recorded',async()=>{
  const h=await harness()
  try{
   const pdf=await PDFDocument.create();pdf.addPage([612,792]);const base={title:'Copy routing',filename:'copies.pdf',pdfBase64:Buffer.from(await pdf.save()).toString('base64')}
@@ -421,7 +422,8 @@ async function viewRoleSession(h,email){
 }
 const viewRoleRecord=async(h,id)=>(await h.post('/api/inkwell/envelopes/'+id,undefined)).value.envelope
 
-test('View roles advance only after authenticated successful PDF openings cover every permitted component; hidden, metadata and repeated requests do not fabricate delivery',async()=>{
+const requiredViewing = testVariants(test, "Required document viewing covers legacy and multi-document envelopes")
+requiredViewing('View roles advance only after authenticated successful PDF openings cover every permitted component; hidden, metadata and repeated requests do not fabricate delivery',async()=>{
  const h=await harness()
  try{
   const viewRule={field:'delivery-route',operator:'equals',value:'yes'},people=[{name:'Reader',email:'reader@example.test',role:'needs_to_view',order:1,includeWhen:viewRule},{name:'Certified recipient',email:'certified@example.test',role:'certified_delivery',order:2,includeWhen:viewRule},{name:'Final signer',email:'final@example.test',order:3}]
@@ -461,7 +463,7 @@ test('View roles advance only after authenticated successful PDF openings cover 
  }finally{await h.close()}
 })
 
-test('A legacy single-PDF view role opens virtual document zero and completes without adopting a signature',async()=>{
+requiredViewing('A legacy single-PDF view role opens virtual document zero and completes without adopting a signature',async()=>{
  const h=await harness()
  try{
   const email='single-reader@example.test', {id}=(await h.command('envelope.prepare',{title:'Legacy single-document view',filename:'single.pdf',pdfBase64:await viewRolePdf('Single view document'),signers:[{name:'Single reader',email,role:'needs_to_view'}],fields:[]})).result

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 const day=86400000
 async function setup(options={}){
  const checks=[]
@@ -25,7 +25,8 @@ async function setup(options={}){
  return {h,checks,definition,template,config,form,publish,code,verify,mailedCode}
 }
 
-test('FORM-001: publication pins one public role, every fixed recipient and bounded limits without exposing private roles',async()=>{
+const formPublication = testVariants(test, "FORM-001: publication, pinned participants and access grants")
+formPublication('FORM-001: publication pins one public role, every fixed recipient and bounded limits without exposing private roles',async()=>{
  const start=Date.now(),{h,config,template,form,publish,definition}=await setup({now:start})
  try{
   assert.equal(form.publicUrl,h.origin+'/form/'+form.id);assert.equal(form.qrUrl,h.origin+`/api/forms/${form.id}/qr.svg`);assert.ok(form.embedSnippet.includes(`src="${form.publicUrl}"`));assert.equal(form.totalLimit,100);assert.equal(form.dailyLimit,50);assert.ok(Math.abs(Date.parse(form.expiresAt)-Date.parse(form.createdAt)-90*day)<2000)
@@ -50,7 +51,7 @@ test('FORM-001: publication pins one public role, every fixed recipient and boun
  }finally{await h.close()}
 })
 
-test('FORM-001: native owner grants let senders publish only with live template access; permission loss never revives old forms',async()=>{
+formPublication('FORM-001: native owner grants let senders publish only with live template access; permission loss never revives old forms',async()=>{
  const {h,template,publish,config}=await setup()
  try{
   const sender=await h.invite('sam.forms@harbour.example','member'),person=(await h.send('/api/inkwell',undefined,sender)).value.actor
@@ -96,7 +97,8 @@ test('FORM-001: native owner grants let senders publish only with live template 
  }finally{await h.close()}
 })
 
-test('FORM-001: server-checked bot tokens and ten-minute five-attempt email codes precede any envelope or signing authority',async()=>{
+const publicAdmission = testVariants(test, "FORM-001: bot checks, email-code rate limits and private admission")
+publicAdmission('FORM-001: server-checked bot tokens and ten-minute five-attempt email codes precede any envelope or signing authority',async()=>{
  const start=Date.now(),{h,checks,form,code,verify,mailedCode}=await setup({now:start})
  try{
   const count=async()=>Number((await h.db.prepare('SELECT COUNT(*) AS n FROM iw_envelopes').first()).n)
@@ -124,7 +126,7 @@ test('FORM-001: server-checked bot tokens and ten-minute five-attempt email code
  }finally{await h.close()}
 })
 
-test('FORM-001: three email-code requests per rolling hour include failed mail; admission PII expires and never enters record archives',async()=>{
+publicAdmission('FORM-001: three email-code requests per rolling hour include failed mail; admission PII expires and never enters record archives',async()=>{
  const start=Date.now(),{h,form,code,mailedCode,verify}=await setup({now:start})
  try{
   const first=(await code('privacy@clients.example')).value,secretCode=await mailedCode('privacy@clients.example')
@@ -149,7 +151,8 @@ async function admission(f,email){const challenge=(await f.code(email)).value;re
 const submit=(f,token,extra={},status=200,ip='192.0.2.10')=>f.h.post(`/api/forms/${f.form.id}/submit`,{name:'Mara Quinn',admissionToken:token,turnstileToken:'synthetic-inkwell-submit',commandId:crypto.randomUUID(),...extra},'',status,{'cf-connecting-ip':ip})
 async function policy(f,mode,extra={}){const row=(await f.h.send('/api/inkwell/send-policies',undefined,f.h.owner)).value.policies.find(p=>p.source==='web_form');await f.h.command('account.send_policy',{source:'web_form',mode,templates:[f.template.id],expectedVersion:row.version,...extra})}
 
-test('FORM-001 and SEND-001: verified public submissions send under their form policy and fixed roles, sign and countersign through ordinary signer doors',async()=>{
+const formPolicy = testVariants(test, "FORM-001 and SEND-001: current form policy and submission approval")
+formPolicy('FORM-001 and SEND-001: verified public submissions send under their form policy and fixed roles, sign and countersign through ordinary signer doors',async()=>{
  const start=Date.now(),f=await setup({now:start}),{h,form}=f
  try{
   await policy(f,'autonomous')
@@ -178,7 +181,7 @@ test('FORM-001 and SEND-001: verified public submissions send under their form p
  }finally{await h.close()}
 })
 
-test('FORM-001: policy-off submissions remain unsigned held drafts; only the qualifying form owner or the owner-loss fallback can confirm or void',async()=>{
+formPolicy('FORM-001: policy-off submissions remain unsigned held drafts; only the qualifying form owner or the owner-loss fallback can confirm or void',async()=>{
  const f=await setup(),{h,form}=f
  try{
   const other=await h.invite('other.admin@harbour.example','admin'),token=await admission(f,'held.public@clients.example'),sent=h.sent()
@@ -197,7 +200,7 @@ test('FORM-001: policy-off submissions remain unsigned held drafts; only the qua
  }finally{await h.close()}
 })
 
-test('FORM-001: atomic total, UTC-day and account-wide IP limits refuse excess submissions without creating or mailing envelopes',async()=>{
+publicAdmission('FORM-001: atomic total, UTC-day and account-wide IP limits refuse excess submissions without creating or mailing envelopes',async()=>{
  const f=await setup(),{h,form,publish,config}=f
  try{
   const limited=(await publish({totalLimit:1,dailyLimit:100})).form
@@ -219,7 +222,7 @@ test('FORM-001: atomic total, UTC-day and account-wide IP limits refuse excess s
  }finally{await h.close()}
 })
 
-test('FORM-001 and SEND-001: form policy and credential changes fence the last internal approval and owner-loss fallback is explicit',async()=>{
+formPolicy('FORM-001 and SEND-001: form policy and credential changes fence the last internal approval and owner-loss fallback is explicit',async()=>{
  const f=await setup(),{h}=f
  try{
   const approver=await h.invite('form.approver@harbour.example','admin')

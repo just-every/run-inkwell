@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import test from 'node:test'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 const brandsPath = '/api/inkwell/signing-brands'
 const brand = {
@@ -25,7 +25,8 @@ async function definition() {
   }
 }
 
-test('SIGNX-006: native admins manage brands, template drafts retain their brand, and unassigned templates use defaults', async () => {
+const brandCustody = testVariants(test, "SIGNX-006: brand assignment, default behavior and archive custody")
+brandCustody('SIGNX-006: native admins manage brands, template drafts retain their brand, and unassigned templates use defaults', async () => {
   const h = await harness()
   try {
     const admin = await h.invite('brands.admin@harbour.example', 'admin')
@@ -102,7 +103,8 @@ test('SIGNX-006: native admins manage brands, template drafts retain their brand
   }
 })
 
-test('SIGNX-006: managed mail cannot silently drop the branded From or Reply-To', async () => {
+const brandedMail = testVariants(test, "SIGNX-006: branded mail and authenticated replies")
+brandedMail('SIGNX-006: managed mail cannot silently drop the branded From or Reply-To', async () => {
   const h = await harness({ mailProvider: 'rer', bindings: { MAIL_RELAY_URL: 'https://relay.example/send' } })
   try {
     const { result: saved } = await h.command('account.signing_brand', brand)
@@ -135,7 +137,7 @@ test('SIGNX-006: managed mail cannot silently drop the branded From or Reply-To'
   }
 })
 
-test('SIGNX-006: archive restore retains the assigned brand and the original invitation snapshot', async () => {
+brandCustody('SIGNX-006: archive restore retains the assigned brand and the original invitation snapshot', async () => {
   const source = await harness()
   const destination = await harness()
   try {
@@ -184,7 +186,7 @@ test('SIGNX-006: archive restore retains the assigned brand and the original inv
   }
 })
 
-test('SIGNX-006: branded resends preserve the authenticated reply route when follow-up is active', async () => {
+brandedMail('SIGNX-006: branded resends preserve the authenticated reply route when follow-up is active', async () => {
   const secret = randomBytes(24)
   const h = await harness({ bindings: {
     MAIL_INBOUND_DOMAIN: 'replies.harbour.example',
