@@ -335,12 +335,13 @@ When configured, sealing must succeed for the executed envelope and its
 individual documents before completion is committed. A failed seal leaves the
 last action available to retry. Existing unsealed records keep their original
 bytes. If both Worker settings are absent, new completions use the
-installation's existing unsealed flow. Restricted recipient downloads are
-sealed after their permitted pages are selected and require the service to be
-available. Configure the certificate chain and viewer trust according to your
-installation's certificate issuer.
+installation's existing unsealed flow. A restricted download reuses a stored
+component when it contains exactly the permitted pages. Assembling a new
+recipient extract requires the service, which signs those pages with its
+currently configured certificate. Configure the certificate chain and viewer
+trust according to your installation's certificate issuer.
 
-To run the local signing proof, install OpenSSL and Poppler's `pdfsig`
+To run the local signing proof, install OpenSSL and Poppler's `pdfsig` and `pdftotext`
 (`openssl` and `poppler-utils` on Debian and Ubuntu).
 The test creates temporary certificates and starts its own sealing process.
 

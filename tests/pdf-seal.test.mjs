@@ -64,6 +64,9 @@ async function sealService(t) {
       const { stdout } = await run('pdfsig', ['-nocert', file])
       return stdout
     },
+    async text(name) {
+      return (await run('pdftotext', [join(directory, `${name}.pdf`), '-'])).stdout
+    },
     async validateTrust(bytes, validation) {
       // Poppler validates the PDF byte ranges. OpenSSL verifies the CMS and its chain against the test root.
       const ranges = /Signed Ranges: \[0 - (\d+)\], \[(\d+) - (\d+)\]/.exec(validation)
@@ -135,12 +138,13 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
     { name: 'Priya Shah', email: 'priya@harbour.example', order: 1 },
     { name: 'Alex Morgan', email: 'alex@harbour.example', order: 2 },
   ]
-  const documents = await Promise.all(signers.map(async (_, signer) => {
+  const documents = await Promise.all([0, 1, 2].map(async index => {
     const pdf = await PDFDocument.create()
-    pdf.addPage().drawText(`Synthetic contract section ${signer + 1}`)
+    pdf.addPage().drawText(`Synthetic contract section ${index + 1}`)
     return {
-      filename: `section-${signer + 1}.pdf`, pdfBase64: Buffer.from(await pdf.save()).toString('base64'),
-      visibleTo: { signers: [signer], copies: [] },
+      filename: `section-${index + 1}.pdf`, pdfBase64: Buffer.from(await pdf.save()).toString('base64'),
+      mode: index === 2 ? 'view' : 'sign',
+      visibleTo: { signers: [index % 2], copies: [] },
     }
   }))
   const fields = signers.map((_, signer) => ({
@@ -177,7 +181,7 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
   assert.equal(completed.value.result.status, 'completed')
   const replay = await h.post(final.path + '/sign', finalSign, final.cookie)
   assert.deepEqual(replay.value, completed.value)
-  assert.equal(sealed.length, 3, 'completion seals the combined PDF and both components once')
+  assert.equal(sealed.length, 4, 'completion seals the combined PDF and every component once')
 
   const envelope = await stored()
   const download = await h.send(base + '/artifacts/signed', undefined, h.owner)
@@ -216,8 +220,32 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
   assert.equal(envelope.documents[1].signedSha256, digest(component.bytes))
   await validSeal('component', component.bytes)
   assert.equal((await h.send(final.path + '/artifacts/executed-0', undefined, final.cookie)).status, 404)
+
+  const projected = await h.send(first.path + '/artifacts/signed', undefined, first.cookie)
+  assert.equal(projected.status, 200)
+  await validSeal('projected', projected.bytes)
+  const visibleText = await service.text('projected')
+  assert.match(visibleText, /Synthetic contract section 1/)
+  assert.match(visibleText, /Synthetic contract section 3/)
+  assert.doesNotMatch(visibleText, /Synthetic contract section 2|Alex Morgan/)
+
+  response = 'outage'
+  const attemptsBeforeDownload = attempts
   const scoped = await h.send(final.path + '/artifacts/signed', undefined, final.cookie)
   assert.equal(scoped.status, 200)
-  assert.equal((await PDFDocument.load(scoped.bytes)).getPageCount(), 1)
-  await validSeal('scoped', scoped.bytes)
+  assert.deepEqual(scoped.bytes, component.bytes, 'when a component covers the permitted pages, return its stored seal')
+  assert.equal(attempts, attemptsBeforeDownload, 'the stored seal is available independently of the service')
+
+  const archive = await h.send('/api/inkwell/archive', undefined, h.owner)
+  assert.equal(archive.status, 200)
+  const restored = await harness()
+  t.after(() => restored.close())
+  await restored.post('/api/inkwell/archive/restore', { archive: archive.value })
+  const restoredEnvelope = (await restored.send(base, undefined, restored.owner)).value.envelope
+  assert.deepEqual(restoredEnvelope.pdfSeal, envelope.pdfSeal)
+  assert.equal((await restored.send(base + '/verify', undefined, restored.owner)).value.ok, true)
+  const restoredDownload = await restored.send(base + '/artifacts/signed', undefined, restored.owner)
+  assert.deepEqual(restoredDownload.bytes, download.bytes)
+  const restoredComponent = await restored.send(base + '/artifacts/executed-1', undefined, restored.owner)
+  assert.deepEqual(restoredComponent.bytes, component.bytes)
 })

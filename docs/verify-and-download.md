@@ -21,9 +21,11 @@ and identify the signing certificate. The completion certificate records the sea
 signing certificate fingerprint and the executed PDF fingerprint.
 
 An installation without a sealer continues to produce executed PDFs with SHA-256 fingerprints.
-If a configured sealer fails, the final action can be retried when service resumes. When
-document visibility requires Inkwell to assemble a recipient-specific extract, the sealer signs
-only the selected pages. The extract has a separate seal and its own bytes.
+If a configured sealer fails, the final action can be retried when service resumes. A recipient
+who can see exactly the pages in a stored component receives that sealed component. When Inkwell
+assembles a new extract, the service seals only the selected pages with its current certificate.
+Use a PDF validator to check the extract. Inkwell's public fingerprint check covers the stored
+combined PDF and completion certificate.
 
 ## Copies for everyone who took part
 

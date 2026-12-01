@@ -64,23 +64,32 @@ async function recipientProjection(env: Env, e: Envelope, bytes: Uint8Array, pag
 }
 export async function recipientPdf(env:Env,e:Envelope,party:number,executed=false, rendered?:{bytes:Uint8Array;component?:number;withScans?:boolean}) {
  const kind=executed?'signed':'original',hash=executed?e.signedSha256:e.originalSha256
- const bytes=rendered?.bytes??await readBlob(env.DB,e.id,kind,hash)
- if(!e.documents)return bytes
- if(rendered?.component===undefined&&visibleDocumentIndexes(e,party).length===e.documents.length)return bytes
- const allowed=rendered?.component===undefined?visibleDocumentIndexes(e,party):[rendered.component]
+ if(!e.documents)return rendered?.bytes??readBlob(env.DB,e.id,kind,hash)
+ const scope=visibleDocumentIndexes(e,party)
+ if(rendered?.component===undefined&&scope.length===e.documents.length)return rendered?.bytes??readBlob(env.DB,e.id,kind,hash)
+ if(executed&&e.pdfSeal&&!rendered&&scope.length===1&&canReuseExecutedComponent(e,scope)) {
+  const index=scope[0]
+  return readBlob(env.DB,e.id,`executed-${index}`,e.documents[index].signedSha256)
+ }
+ const allowed=rendered?.component===undefined?scope:[rendered.component]
  insist(allowed.every(i=>canSeeDocument(e,i,party)),'Document not found.',404)
  const pages=allowed.flatMap(i=>Array.from({length:e.documents![i].pages},(_,n)=>e.documents![i].pageStart+n));insist(pages.length,'No documents are visible to this recipient.',404)
  if(executed||rendered?.withScans)pages.push(...permittedScanPages(e,allowed))
+ const bytes=rendered?.bytes??await readBlob(env.DB,e.id,kind,hash)
  return recipientProjection(env,e,bytes,pages,executed)
 }
 export async function recipientCertificate(env:Env,e:Envelope,party:number) {
  if(!e.documents||visibleDocumentIndexes(e,party).length===e.documents.length)return readBlob(env.DB,e.id,'certificate',e.certificateSha256)
  return new Uint8Array(await certificatePdf(e,[],visibleDocumentIndexes(e,party)))
 }
+function canReuseExecutedComponent(e:Envelope,scope:number[]) {
+ // Stored components include every scan and Part 11 manifestation in the envelope.
+ if(e.part11&&scope.length!==e.documents?.length)return false
+ return !e.signers.some((s,i)=>s.paper?.status==='accepted'&&visibleDocumentIndexes(e,i).some(k=>!scope.includes(k)))
+}
 async function recipientComponent(env:Env,e:Envelope,party:number,index:number) {
  const scope=visibleDocumentIndexes(e,party),d=e.documents![index]
- const unsafeScan=e.signers.some((s,i)=>s.paper?.status==='accepted'&&visibleDocumentIndexes(e,i).some(k=>!scope.includes(k)))
- if(!unsafeScan)return readBlob(env.DB,e.id,`executed-${index}`,d.signedSha256)
+ if(canReuseExecutedComponent(e,scope))return readBlob(env.DB,e.id,`executed-${index}`,d.signedSha256)
  const bytes=await readBlob(env.DB,e.id,'signed',e.signedSha256)
  const pages=[...Array.from({length:d.pages},(_,n)=>d.pageStart+n),...permittedScanPages(e,scope)]
  return recipientProjection(env,e,bytes,pages,true)

@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 73 done, 39 partial, 18 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ Inventory: 73 done, 39 partial, 18 missing; 130 total.
 | `MANAGE-004` | done | `tests/api.test.mjs`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
 | `MANAGE-005` | done | `src/inkwell/timeline.ts`, `src/inkwell/reminders.ts`, `src/ui/envelope-detail.tsx`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
 | `RECORD-002` | done | `src/inkwell/certificate.ts`, `src/inkwell/zone.ts`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
-| `RECORD-003` | done | `tests/pdf-seal.test.mjs` | [Contract status](../CONTRACT.md#status) |
+| `RECORD-003` | partial | `tests/pdf-seal.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `RECORD-004` | done | `tests/api.test.mjs`, `tests/runtime.mjs`, `src/inkwell/verification.ts`, `src/ui/public-verify.tsx` | [Contract status](../CONTRACT.md#status) |
 | `RECORD-005` | done | `tests/api.test.mjs`, `tests/import-retention.test.mjs`, `tests/journeys/import-retention.mjs`, `src/inkwell/retention.ts`, `src/inkwell/retention-imported-envelope.ts`, `src/inkwell/imports/retention.ts`, `src/inkwell/erasure.ts`, `src/ui/legal-hold.tsx`, `src/ui/account-defaults.tsx`, `src/ui/move-in.tsx`, `migrations/core/0031_retention.sql`, `migrations/core/0032_retention_imports.sql` | [Contract status](../CONTRACT.md#status) |
 | `ADMIN-001` | done | `src/inkwell/members.ts`, `src/inkwell/shares.ts`, `src/inkwell/api.ts`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
