@@ -178,7 +178,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "b9a5e6cbbb42119ad8e0d813335529bff53e35176904995e1206fc5b764676c4",
       "executable": false
     },
     "agent-surface.json": {
@@ -202,7 +202,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "6d1d70e388833e9dd1b9b2a49883228422c074e037e83d81666dd3e1f9d57f87",
       "executable": false
     },
     "DEMO.md": {
@@ -246,7 +246,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "381390bf3d5009b8ebcb7e3c5d0ca050a66b63712a1a5f837217c410d735f1d1",
       "executable": false
     },
     "docs/deploy.md": {
@@ -306,7 +306,7 @@
       "executable": false
     },
     "docs/send-an-agreement.md": {
-      "sha256": "3fc0a4b10b924f1c5fc889164c5f1e5d0cfb37983dd24185d507de3692f5890e",
+      "sha256": "0bbbeadb7839f9c75a455537d98a3f58d64e3b7fff0f149b5b5d67eb2c6caf53",
       "executable": false
     },
     "docs/send-policies.md": {
@@ -362,11 +362,11 @@
       "executable": false
     },
     "integrations/word-converter/Dockerfile": {
-      "sha256": "c309d7455f1121b8ea2c6ef4b0a2dd1301048765c497eb4c527ed7b1658c3f96",
+      "sha256": "c8afee343125f6c066323fa34e940b5da3a52635251eff4869fc8ba25d2e2647",
       "executable": false
     },
     "integrations/word-converter/README.md": {
-      "sha256": "e24bbb4d48a3d075adf31ae413c0ad2f8c053c31e56923de5c32a7b243fd8bf2",
+      "sha256": "ae4deb781140ec4aee5de03ce43deae2032c35fc8f4b60e44dc0cee30b2eb8a0",
       "executable": false
     },
     "LICENSE": {
@@ -2410,7 +2410,7 @@
       "executable": false
     },
     "src/inkwell/pdf-text.ts": {
-      "sha256": "3d7b7462238befe2ed67268dda9ad0183511ab3ba7c92efc01a6508401b5aceb",
+      "sha256": "07b8766d9c92e2e84364ca8e98db27712293b98e99106202a4a7902bd1852b04",
       "executable": false
     },
     "src/inkwell/pdf.ts": {
@@ -2670,7 +2670,7 @@
       "executable": false
     },
     "src/inkwell/template-match.ts": {
-      "sha256": "a16891bbe32d81776fe4064a54ae0abb01dc56b88356c20ceebeb8cc6f890eb7",
+      "sha256": "5649fede532e893f67aa0d8e30fb57202df077710a7f433149b88c4a8b3e68d8",
       "executable": false
     },
     "src/inkwell/template-record.d.mts": {
@@ -5730,7 +5730,7 @@
       "executable": false
     },
     "src/ui/ordered-documents.tsx": {
-      "sha256": "c215fc0cccb55c346761ae0d6ef115e0da3c5df7a5267fa26416504a5e9e3e87",
+      "sha256": "320dff1affbdbd788f9322d3b42685bbb82606e8216b1b1a4b7de6e7e57a877e",
       "executable": false
     },
     "src/ui/page-thumbnails.tsx": {
@@ -5758,7 +5758,7 @@
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
-      "sha256": "7b8c7cf059e33a185010ad10b5519f56e20a7df6149d3c5cb5cc6d27df7b1f4f",
+      "sha256": "e34d6c3e629c606897afde32e4f705c4e5234648917e336d022aad6c3dcab7a0",
       "executable": false
     },
     "src/ui/provider-authentication.tsx": {
@@ -5977,6 +5977,10 @@
       "sha256": "2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53",
       "executable": false
     },
+    "tests/fixtures/harbour-agreement.docx": {
+      "sha256": "29dc780d3d96e7072289126ce9d35c2506b99ec32b17ab641f7751ea5cc715c2",
+      "executable": false
+    },
     "tests/fixtures/remote-import.mjs": {
       "sha256": "3df3fc8b4806bc56d10f87586edf8bac22cd4df97a793ed3be1f4800b28ef815",
       "executable": false
@@ -6150,7 +6154,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "b043ede19b21bca459d0d7f493029f9247dc3743ad1894ac18cb3e3ad83e0bf8",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
@@ -6171,6 +6175,10 @@
     },
     "tests/journeys/template-release.mjs": {
       "sha256": "4c38db7553ec9b5715f452ced374ff750e8c03bde2037a4eecb5b22ca432aedf",
+      "executable": false
+    },
+    "tests/journeys/word-upload.mjs": {
+      "sha256": "45417b70ffa448285189bc2dee8cf0b40d950b40027038f03a6bf5a4ffe49316",
       "executable": false
     },
     "tests/journeys/worker.mjs": {

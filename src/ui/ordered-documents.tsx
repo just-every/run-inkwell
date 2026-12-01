@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { EnvelopeDocument } from '../inkwell/documents'
 import { request } from './types'
 export const documentFileTypes='.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-export type DocumentFile={key:string;file:File;mode:EnvelopeDocument['mode'];pages:number;visibleTo?:EnvelopeDocument['visibleTo'];uploadId?:string;existing?:number}
+export type DocumentFile={key:string;file:File;mode:EnvelopeDocument['mode'];pages:number;visibleTo?:EnvelopeDocument['visibleTo'];uploadId?:string}
 
 export async function convertWord(file:File) {
  const response=await embedFetch('/api/inkwell/documents/word',{

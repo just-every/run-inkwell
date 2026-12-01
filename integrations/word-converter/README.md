@@ -46,6 +46,7 @@ location = /convert {
     include /etc/nginx/private/inkwell-word-auth.conf;
     client_max_body_size 25000000;
     proxy_set_header Authorization "";
+    proxy_request_buffering off;
     proxy_read_timeout 70s;
     proxy_pass http://unix:/run/inkwell-word/converter.sock:/convert;
 }

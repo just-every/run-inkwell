@@ -2,6 +2,7 @@
 // text operators show (Tj, TJ, ' and "), read one byte per character; a wide gap inside TJ, a text move or a new text
 // block separates words. Fonts with two-byte codes compare by those codes, so a copy made the same way still matches.
 import { PDFArray, PDFRawStream, decodePDFRawStream, type PDFDocument, type PDFPage } from 'pdf-lib'
+import { pageTexts } from './pdf-layout'
 
 function contentBytes(page: PDFPage) {
   const contents = page.node.Contents(), streams = contents instanceof PDFArray ? contents.asArray().map(ref => page.doc.context.lookup(ref)) : [contents]
@@ -55,6 +56,9 @@ function streamText(bytes: Uint8Array) {
 }
 
 /** Every word the document shows, lower-cased, in page order. */
-export function documentWords(document: PDFDocument) {
-  return document.getPages().flatMap(page => contentBytes(page).map(streamText).join(' ').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+export async function documentWords(document: PDFDocument, minimumWords: number) {
+  const words = document.getPages().flatMap(page => contentBytes(page).map(streamText).join(' ').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  if (words.length >= minimumWords) return words
+  // LibreOffice can encode all text with subset glyph IDs rather than character bytes.
+  return (await pageTexts(document)).flatMap(page => page.text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
 }

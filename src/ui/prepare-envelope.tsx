@@ -93,7 +93,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
       const bytes = new Uint8Array(await response.arrayBuffer())
       setFile(new File([bytes], template.filename, { type: 'application/pdf' })); setPdf(bytes); setTitle(template.title)
       setSigners(template.roles.map(role => ({ payment: role.payment, paymentConsent: Boolean(role.payment), name: role.role, recipientRole:role.action, witnesses:role.witnesses, delegates:role.delegates,unresolvedIdentity:role.unresolvedIdentity, email: '', accessCode: '', order: role.order, needsCode: Boolean(role.accessCode), providerAuth: role.providerAuth, sms: Boolean(role.sms), linkOnly: Boolean(role.linkOnly), includeWhen: role.includeWhen, message: role.message ?? '' })))
-      if(template.documents) setDocuments(await Promise.all(template.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/templates/${template.id}/documents/${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a template document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo,existing:i}})))
+      if(template.documents) setDocuments(await Promise.all(template.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/templates/${template.id}/documents/${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a template document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo}})))
       setFields(template.fields); setAllowPaper(Boolean(template.allowPaper)); setAllowReassign(Boolean(template.allowReassign)); setSubject(template.subject ?? ''); setMessage(template.message ?? ''); setExpiryDays(template.expiryDays)
       setRemind(Boolean(template.reminders)); if (template.reminders) { setRemind(true); setAfterDays(template.reminders.afterDays); setEveryDays(template.reminders.everyDays) }
     })
@@ -108,7 +108,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
       setFile(new File([bytes], draft.filename ?? 'document.pdf', { type: 'application/pdf' })); setPdf(bytes); setTitle(draft.title)
       setSigners(draft.signers.map((signer, index) => ({ payment: signer.payment, paymentConsent: Boolean(signer.payment), delegates:signer.delegates,unresolvedIdentity:signer.unresolvedIdentity,witnessFor: signer.witnessFor, recipientRole: signer.role, witnesses: signer.witnesses, completedAt: signer.completedAt, name: signer.name, email: signer.group ? '' : signer.email, ...(signer.group ? { group: signer.group.id, groupLabel: groupSummary(signer.group) } : {}), accessCode: '', order: signer.order ?? index + 1, keep: Boolean(signer.accessCode), providerAuth: signer.providerAuth, sms: Boolean(signer.sms), phone: signer.phone ?? '', linkOnly: Boolean(signer.linkOnly), inPerson: Boolean(signer.inPerson), message: signer.message ?? '', includeWhen: signer.includeWhen, ...(correcting ? { values: signer.values, routeResult: signer.routeResult, signedAt: signer.signedAt, activatedAt: signer.activatedAt, removedAt: signer.removedAt } : {}), routingLocked: Boolean(correcting && (signer.activatedAt || signer.signedAt || signer.completedAt || signer.removedAt || signer.routeResult?.state === 'skipped' || currentSigners(draft).includes(index))), ...(correcting ? { existing: true, ...(signer.removedAt ? { removed: true } : {}), ...(signer.routeResult?.state === 'skipped' ? { locked: 'Skipped' } : signer.completedAt ? { locked: 'Completed' } : signer.signedAt ? { locked: 'Signed' } : signer.paper?.status === 'pending' ? { locked: 'Signed on paper' } : {}) } : {}) })))
       if (correcting) setSigner(Math.max(0, draft.signers.findIndex(signer => !signer.signedAt && !signer.removedAt && signer.routeResult?.state !== 'skipped' && signer.paper?.status !== 'pending')))
-      if(draft.documents) setDocuments(await Promise.all(draft.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/envelopes/${draft.id}/artifacts/document-${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a draft document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo,existing:i}})))
+      if(draft.documents) setDocuments(await Promise.all(draft.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/envelopes/${draft.id}/artifacts/document-${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a draft document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo}})))
       setFreeForm(Boolean(draft.freeForm)); setFields(draft.fields); setCopies((draft.copies ?? []).map(({ name, email, includeWhen }) => ({ name, email, ...(includeWhen ? { includeWhen } : {}) }))); setAllowPaper(Boolean(draft.allowPaper)); setAllowReassign(Boolean(draft.allowReassign)); setSubject(draft.subject ?? ''); setMessage(draft.message ?? '')
       setExpiryDays(Math.min(365, Math.max(1, Math.round((Date.parse(draft.expiresAt) - Date.now()) / 86_400_000))))
       if (draft.reminders) { setRemind(true); setAfterDays(draft.reminders.afterDays); setEveryDays(draft.reminders.everyDays) }
@@ -132,7 +132,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
         return onSaved(correcting.id)
       }
       const documentInput=documents.length?{documents:await Promise.all(documents.map(async d=>({
-        ...(d.existing===undefined?{uploadId:d.uploadId??await uploadDocument(d.file)}:{existing:d.existing}),
+        uploadId:d.uploadId??await uploadDocument(d.file),
         mode:d.mode,...(d.visibleTo?{visibleTo:d.visibleTo}:{})
       })))}:{}
       if (asTemplate) {
@@ -189,8 +189,8 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
   }
   function placeCarriedFields(found:Field[], pageStart=0, key?:string) {
     const needed=Math.min(recipientLimit,Math.max(0,...found.map(field=>field.signer+1)))
-    if(!freeForm&&found.length) {
-      setFields(current=>[...current,...found.map(field=>key?{...field,id:`${key}-${field.id}`,page:pageStart+field.page}:field)])
+    if(found.length) {
+      if(!freeForm)setFields(current=>[...current,...found.map(field=>key?{...field,id:`${key}-${field.id}`,page:pageStart+field.page}:field)])
       setSigners(current=>current.length>=needed?current:[...current,...Array.from({length:needed-current.length},(_,k)=>({name:'',email:'',accessCode:'',order:current.length+k+1}))])
     }
     setCarried(freeForm?0:found.length)
@@ -212,7 +212,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     const primary=documents.length?documents:[{key:'primary',file:file!,mode:'sign' as const,pages:(await PDFDocument.load(pdf!)).getPageCount()}]
     const found=upload.word&&!freeForm?(await request<{fields:Field[]}>('/api/inkwell/documents/fields',upload.input)).fields:[]
     await changeDocuments([...primary,{key,file:upload.file,uploadId:upload.uploadId,mode:'sign',pages:added.getPageCount()}]);setMatchingDocument(key)
-    placeCarriedFields(found,primary.reduce((pages,d)=>pages+d.pages,0),key)
+    if(upload.word)placeCarriedFields(found,primary.reduce((pages,d)=>pages+d.pages,0),key)
     if(!asTemplate&&!freeForm)setMatches(await findMatches(upload.input))
   }
   function updateSigner(index: number, key: keyof Recipient, value: string | number) { setSigners(current => current.map((recipient, i) => i === index ? { ...recipient, [key]: value } : recipient)) }

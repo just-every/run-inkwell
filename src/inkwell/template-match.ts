@@ -31,9 +31,9 @@ export async function matchTemplates(env: Env, actor: Actor, input: Record<strin
       const named={id:template.id,title:template.title,version:template.version??1,...(candidate.index===undefined?{}:{document:candidate.index})};
       if(candidate.sha256===fingerprint){best={template:named,method:'fingerprint',confidence:100};break;}
       if(!sameGeometry(candidate.pageSizes,pageSizes))continue;
-      if(!upload){const words=documentWords(document);upload=shingles(words.length>=minimumWords?words:[]);}
+      if(!upload){const words=await documentWords(document,minimumWords);upload=shingles(words.length>=minimumWords?words:[]);}
       if(!upload.size)continue;
-      const words=documentWords((await parsePdf(await candidate.bytes())).document);if(words.length<minimumWords)continue;
+      const words=await documentWords((await parsePdf(await candidate.bytes())).document,minimumWords);if(words.length<minimumWords)continue;
       const score=similarity(upload,shingles(words));if(score>=textThreshold&&(!best||score*100>best.confidence))best={template:named,method:'text',confidence:Math.floor(score*100)};
     }
     if(best)matches.push(best);

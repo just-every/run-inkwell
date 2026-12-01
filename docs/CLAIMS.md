@@ -16,7 +16,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `MOVE-001` | done | `tests/api.test.mjs`, `src/inkwell/imports/index.ts`, `tests/fixtures/docuseal/archive.json` | [Contract status](../CONTRACT.md#status) |
 | `PORT-001` | done | `tests/api.test.mjs`, `src/inkwell/archive.ts` | [Contract status](../CONTRACT.md#status) |
 | `ERASE-001` | done | `tests/api.test.mjs`, `src/inkwell/archive.ts` | [Contract status](../CONTRACT.md#status) |
-| `PREP-001` | partial | `src/inkwell/documents.ts`, `src/inkwell/pdf.ts`, `tests/supplements.test.mjs` | [Contract status](../CONTRACT.md#status) |
+| `PREP-001` | partial | `src/inkwell/documents.ts`, `src/inkwell/pdf.ts`, `tests/supplements.test.mjs`, `tests/journeys/word-upload.mjs`, `integrations/word-converter/README.md` | [Contract status](../CONTRACT.md#status) |
 | `PREP-002` | done | `tests/supplements.test.mjs`, `tests/journeys/document-capacity.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-003` | partial | `src/inkwell/business-fields.ts`, `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/ui/field-choices-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/prefill.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-004` | done | `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/inkwell/signing.ts`, `src/ui/field-rules-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
