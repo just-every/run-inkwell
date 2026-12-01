@@ -24,6 +24,7 @@ import { startSigningPayment, checkSigningPayment } from './payments'
 import { embedOrigins, changeEmbedOrigin, createEmbed, embedAudit } from './embedding'
 import { embedResponse } from './embed-response'
 import { filingView, saveFiling, retryFiling } from './filing'
+import { onboardingActivity, onboardingRuleView, saveOnboardingRule } from './onboarding-tasks'
 import { startProviderAuth, checkProviderAuth, providerAuthView } from './provider-auth'
 import { usageView, setUsagePolicy } from './usage'
 import { envelopeFolders, changeFolder, changeEnvelopeFolder } from './envelope-folders'
@@ -234,6 +235,19 @@ api.post('/api/inkwell/documents/fields',async c=>{sameOrigin(c.req.raw,c.env);c
 api.post('/api/inkwell/templates/compose-preview',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await previewComposition(c.env,actor,await readJson(c.req.raw,16384)))})
 api.post('/api/inkwell/templates/match',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await matchTemplates(c.env,actor,await readJson(c.req.raw)))})
 api.get('/api/inkwell/templates/:id/proposals',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await templateProposals(c.env,actor,c.req.param('id')))})
+api.get('/api/inkwell/templates/:id/onboarding-rule', async c => {
+ const actor = await requireActor(c.req.raw, c.env, ['owner'])
+ return c.json(await onboardingRuleView(c.env, actor, c.req.param('id')))
+})
+api.post('/api/inkwell/templates/:id/onboarding-rule', async c => {
+ sameOrigin(c.req.raw, c.env)
+ const actor = await requireActor(c.req.raw, c.env, ['owner']), body = await readJson(c.req.raw, 4096)
+ return c.json(await saveOnboardingRule(c.env, await apiKeyContext(c.req.raw, actor, body), c.req.param('id'), body))
+})
+api.get('/api/inkwell/onboarding-tasks', async c => {
+ const actor = await requireActor(c.req.raw, c.env)
+ return c.json(await onboardingActivity(c.env, actor, c.req.query('before') ?? null))
+})
 api.get('/api/inkwell/templates/:id/documents/:index',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']),{template}=await loadTemplate(c.env,actor,c.req.param('id'),'use'),index=Number(c.req.param('index'));insist(Number.isInteger(index)&&template.documents?.[index],'Template document not found.',404);return download(await templateOriginal(c.env,template,index),template.documents[index].filename)})
 api.get('/api/inkwell/templates/:id/document',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return templateDocument(c.env,actor,c.req.param('id'))})
 // DELIV-008: each member's activity feed and notification choices; every role has its own.

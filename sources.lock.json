@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "b5273552b81d00f491ba93ac0fbb88bb975abce34125fda19be18da42c96f13e",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "bf2f03348d622894f9e664f6ab658a78afe4a27b2ca9582534c4b6631ec1d695",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "3b9379a25bf2cdcca878888d11f2a5970631418c5395c9f8908ff08b3f51be69",
       "executable": false
     },
     "docs/deploy.md": {
@@ -361,7 +361,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3649f3461fbf1bc3cb2ca5362683739f17411a9414822ae4e7847bbdd7618794",
+      "sha256": "ad2d841bdfe4e5e25f4122c274ff6cecc23db9efb029abacfc219344b5b1e030",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -718,6 +718,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_onboarding_tasks.sql": {
+      "sha256": "3519bc5b4441e375940f93ba45bf988af0914d57ccfa80ea04862ddefd8a0f73",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1901,7 +1905,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "1d7fb5732a17c06845a6dd8a67fe6ced3959f3cb650c26a4eef147e1b32f72c7",
+      "sha256": "f94a3a5115d18692e2b4b211f805cc631a0bedce5b4e4aa62b151853a680678c",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -1913,7 +1917,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "d9dc308728dc64efcfce84fc532b1b51265b46bda87b3774dda89e0834f969e9",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -2117,7 +2121,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "15fd6b77d5a8c140c79a23ea972f598c872e7853d4c446e5076494a5aa2ec5ba",
+      "sha256": "4dd9997ad4c6ea2755cd782f84395c05343d30f9e6d5cdd824449632a65de6ad",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -2346,6 +2350,10 @@
     },
     "src/inkwell/notices.ts": {
       "sha256": "0fd2f8442a833c3700b48664f0ae94e8e8884b467025156e929d32094ba075ce",
+      "executable": false
+    },
+    "src/inkwell/onboarding-tasks.ts": {
+      "sha256": "ef9d8814da90ad90ee1d8cd8c2f846e0908343be6365b0716d54438f8637d9f3",
       "executable": false
     },
     "src/inkwell/own-signing.ts": {
@@ -2585,7 +2593,7 @@
       "executable": false
     },
     "src/inkwell/signing.ts": {
-      "sha256": "ab50388f7a5f9a3798bd7d25b9f89e125720160b29337e59d9ec9ff28979ec66",
+      "sha256": "a5120017687c8161e68ffc6a8b41d553baad7f1ac7b1fa1a621e8c54dee22c38",
       "executable": false
     },
     "src/inkwell/sms-record.d.mts": {
@@ -5541,7 +5549,7 @@
       "executable": false
     },
     "src/ui/activity.tsx": {
-      "sha256": "66b935a4922e8421a39b30dee3f46b8a31c8083703571809216981e39fcf7401",
+      "sha256": "89e1674273634bff0b3eb6212a10e1cd84e21ccc35364121ecd818b0541436ce",
       "executable": false
     },
     "src/ui/adopt-signature.tsx": {
@@ -5712,8 +5720,12 @@
       "sha256": "6a0e59acd41713b3e1c3af59955b6fe0dbbef99c2589b6f7ae29eacb7eb1b35f",
       "executable": false
     },
+    "src/ui/onboarding-rule.tsx": {
+      "sha256": "b7585238c9ed91ae9cc85fec53798770b426186161e672ff4bdd363ff45a1b76",
+      "executable": false
+    },
     "src/ui/operator-app.tsx": {
-      "sha256": "e11f38d8242d2e790732aef91367d4016beb2c74a93af70a381db15ae38e094c",
+      "sha256": "6ce8af163deed4806e12da64d85a58bb9220ebcf76053f394e5c054a84c280d0",
       "executable": false
     },
     "src/ui/ordered-documents.tsx": {
@@ -5853,7 +5865,7 @@
       "executable": false
     },
     "src/ui/templates.tsx": {
-      "sha256": "efe9eadad324ceedb29763ebd0b46c48574571b519028e102829a53466cd6a22",
+      "sha256": "b7a4b09a44e2d5a1346df8c801733a17f3311d61c6de029643878e7a9864ce73",
       "executable": false
     },
     "src/ui/tooltip-button.tsx": {
@@ -6096,6 +6108,10 @@
       "sha256": "0fd4ed0a88ce27b694ad52188a9c2515c6a014948a55a2651392d54db5b7f096",
       "executable": false
     },
+    "tests/journeys/onboarding-tasks.mjs": {
+      "sha256": "a34df86ed1dde49fdd494244edfe04e1f0a74aa6a629618d92f19a38aef2fcd1",
+      "executable": false
+    },
     "tests/journeys/payments.mjs": {
       "sha256": "d5112b60142ead31b6c2df5ad59933758b0e3e9a8525e27e05bbd0b0e9d169b3",
       "executable": false
@@ -6137,7 +6153,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "ce868f8f33706f6f6b7d2054f86d3ec22acd5ff1aad3042cd48ee6cdf20aca1b",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
@@ -6174,6 +6190,10 @@
     },
     "tests/microsoft-migration.test.mjs": {
       "sha256": "4d59649784e96fd354a16c2ae3d70dd06ca6c8950b5197896fbacc80cf3343ac",
+      "executable": false
+    },
+    "tests/onboarding-tasks.test.mjs": {
+      "sha256": "c3593ff36049f04f36ba0695c76efc8ca23153e22d013c396d6c52af1b420b6a",
       "executable": false
     },
     "tests/own-signing.test.mjs": {

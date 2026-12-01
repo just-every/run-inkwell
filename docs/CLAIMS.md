@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `AGENT-002` | partial | `tests/agent-workflows.test.mjs`, `docs/agent-workflows.md` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-003` | done | `tests/delivery.test.mjs`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-004` | partial | `src/inkwell/envelopes.ts` | [Contract status](../CONTRACT.md#status) |
-| `AGENT-005` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `AGENT-005` | partial | `tests/onboarding-tasks.test.mjs`, `tests/journeys/onboarding-tasks.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-006` | done | `tests/hubspot-envelope.test.mjs`, `tests/delivery.test.mjs`, `tests/journeys/hubspot.mjs`, `tests/journeys/filing.mjs`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-007` | done | `src/inkwell/template-maintenance.ts`, `src/ui/template-maintenance.tsx`, `tests/template-maintenance.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-008` | missing |  | [Contract status](../CONTRACT.md#status) |
