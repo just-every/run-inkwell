@@ -82,7 +82,7 @@ export async function agreementResourcesJourney(harness) {
     const read = (token, uri, requestState) => mcp(token, 'resources/read', { uri, requestState })
     const list = await mcp(senderToken, 'resources/templates/list')
     assert.equal(list.status, 200)
-    assert.deepEqual(list.value.result.resourceTemplates.map(item => item.uriTemplate), ['inkwell://agreements/{id}', 'inkwell://agreement/{id}'])
+    assert.deepEqual(list.value.result.resourceTemplates.map(item => item.uriTemplate), ['inkwell://agreement/{id}', 'inkwell://agreements/{id}'])
     assert.deepEqual((await mcp(prepareOnly, 'resources/templates/list')).value.result.resourceTemplates, [])
 
     const input = { ...await agreementPreparation('customer draft'), idempotency_key: crypto.randomUUID() }

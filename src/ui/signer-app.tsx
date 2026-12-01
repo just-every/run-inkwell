@@ -26,6 +26,7 @@ import { ink } from '../base/theme-frame'
 import type { SigningBrandAppearance } from '../inkwell/brands'
 import type { CSSProperties } from 'react'
 import { Brand } from './shell'
+import { branding } from '../branding'
 import { readingOrder, SigningGuide } from './signing-guide'
 import { AdoptSignature, defaultAllowedAdoption, fromSaved, type AdoptionInput, type SavedMark } from './adopt-signature'
 
@@ -138,6 +139,7 @@ function SigningSessionScreen({ token, parentOrigin }: SignerProps) {
         <img src={brand.logoUrl} alt="" width={48} height={48} referrerPolicy="no-referrer" />
         <span>{brand.name}</span>
       </div> : <Brand href="/" />}
+      <span className="iw-header-note">{branding.signingLabel ?? t('Secure document signing', 'Firma segura de documentos')}</span>
       <label className="iw-signing-language">{t('Signing language', 'Idioma de firma')}<select value={language} disabled={!session || action.busy} onChange={event => changeLanguage(event.target.value)}><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></label>
     </header></HydrationUnit><main className="iw-main">
     <HydrationUnit><section className="iw-page-heading"><div><p className="iw-eyebrow">{session?.role === 'approver' ? t('Approval request', 'Solicitud de aprobación') : session?.role === 'form_filler' ? t('Form completion request', 'Solicitud para completar un formulario') : session?.role === 'witness' ? t('Witness request', 'Solicitud para atestiguar una firma') : viewing?t('Document delivery', 'Entrega de documentos'):delegating?t('Recipient action', 'Acción del destinatario'):t('Signature request', 'Solicitud de firma')}</p><h1>{session?.title || t('Your document', 'Su documento')}</h1>{session && <p>{t('For', 'Para')} {session.signer.name} · {session.signer.email}{session.group ? ` · ${t('signing group', 'grupo de firma')} ${session.group.name}` : ''}</p>}{session?.witnessedSigner && <p>{t(`You are witnessing ${session.witnessedSigner.name} · ${session.witnessedSigner.email}.`, `Está atestiguando la firma de ${session.witnessedSigner.name} · ${session.witnessedSigner.email}.`)}</p>}{session?.inPerson && <p>{t('Signing in person. The host attested to your identity; {identity.deployment} has not verified it. This device opens only this request.', 'Firma presencial. La persona anfitriona dio fe de su identidad sin que Inkwell la verificara. Este dispositivo solo abre esta solicitud.')}</p>}{reassignedTo && <p role="status">{t(`Reassigned to ${reassignedTo}. They will receive their own invitation; this link no longer works.`, `Se reasignó a ${reassignedTo}. Recibirá su propia invitación y este enlace deja de funcionar.`)}</p>}</div></section></HydrationUnit>

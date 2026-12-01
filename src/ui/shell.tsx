@@ -1,6 +1,6 @@
 // The operator's frame: the white sidebar with the mark, the workspace navigation and the signed-in person,
 // and the top bar with search, the clock and New envelope.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { identity } from '../identity'
 import { Icon, type IconName } from './icons'
 import { clockTime, type Actor } from './types'
@@ -10,7 +10,7 @@ export const roleLabel = { owner: 'Owner', admin: 'Admin', sender: 'Sender', vie
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || '·'
 
 export function Brand({ href = '/app' }: { href?: string }) {
-  return <a className="iw-brand" href={href}><img src={identity.mark} width={36} height={36} alt="" /><span data-rer-name>{identity.deployment}</span></a>
+  return <a className="iw-brand" href={href} style={{ '--iw-brand-accent': identity.accentColor } as CSSProperties}><img src={identity.mark} width={36} height={36} alt="" /><span data-rer-name>{identity.deployment}</span></a>
 }
 
 export function Sidebar({ place, actor, waiting, onGo }: { place: Place; actor?: Actor; waiting: number; onGo: (place: Place) => void }) {
@@ -43,7 +43,7 @@ function Today() {
 
 export function TopBar({ query, onQuery, onNew }: { query: string; onQuery: (value: string) => void; onNew?: () => void }) {
   return <header className="iw-topbar">
-    <label className="iw-search"><Icon name="search" /><span className="iw-sr">Search envelopes</span><input type="search" value={query} placeholder="Search envelopes, signers or emails..." onChange={event => onQuery(event.target.value)} /></label>
+    <label className="iw-search"><Icon name="search" /><span className="iw-sr">Search envelopes</span><input type="search" value={query} placeholder="Search envelopes, signers or field values…" onChange={event => onQuery(event.target.value)} /></label>
     <Today />
     {onNew && <button className="iw-primary iw-new" onClick={onNew}><span>New envelope</span><Icon name="arrow" /></button>}
   </header>

@@ -6,9 +6,8 @@ by `rer setup` for a named owner. To start from another directory, use
 [RUN-LOCALLY.md](RUN-LOCALLY.md) for the workflow and
 [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md) for flags and exits.
 
-Open **Move in** in the owner workspace to preview and approve either a
-[DocuSeal archive](docs/import-docuseal.md) or an Adobe Acrobat Sign or Dropbox
-Sign API import. The preview lists rejected records and unmapped items. Use
+Open **Move in** in the owner workspace to preview and approve a
+[supported CSV or archive, or an API import](docs/move-in.md). The preview lists rejected records and unmapped items. Use
 **Archive** to restore an Inkwell backup. Transfer formats and commands are
 in [Backup, restore and erasure](README.md#backup-restore-and-erasure).
 
@@ -30,7 +29,7 @@ colour), `OWNER_EMAIL` and `MAIL_PROVIDER` set to `development` in a
 mode-0600 JSON file under the checkout's ignored `.seed/` directory. Run
 `rer setup --answers PATH --non-interactive`. Local setup generates its
 managed secret values. The branding
-hook saves the name and colour to `src/branding.json` before building. That file
+hook saves the name and colour to `src/branding.json` before building and preserves its optional signing label. That file
 is tracked. To keep the seed defaults in a shared branch, run branded setup in
 a separate checkout and keep its branding diff there. Follow the
 [adaptation guide](docs/adapt-inkwell.md) for the workspace and recipient surfaces.

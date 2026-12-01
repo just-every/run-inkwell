@@ -4,7 +4,7 @@
 // Inkwell's tokens beyond the theme.
 import type { EditionIdentity } from './base/identity'
 import { ink } from './base/theme-frame'
-import branding from './branding.json'
+import { branding } from './branding'
 import site from '../deploy-site.json'
 
 // Keep the seed's ink buttons until an installation chooses its own accent.

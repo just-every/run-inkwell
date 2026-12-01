@@ -24,6 +24,8 @@ The checkout's RER, Node and pnpm pins are in `package.json`. RER normally
 selects them automatically. For tool download failures, follow the
 [runtime recovery steps](RUN-LOCALLY.md#recover-pinned-tool-downloads).
 First launch builds and migrates the local D1 database.
+For setup cleanup failures in containers, see the
+[container launch instructions](RUN-LOCALLY.md#run-in-a-linux-container-without-an-init-process).
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
 No external email is sent in local mode. Stop with `rer dev --stop`.
@@ -39,7 +41,9 @@ the checkout root. Use the same saved owner on setup reruns.
 Use the [adaptation guide](docs/adapt-inkwell.md) to set brand, customer
 wording, envelope fields and workflow defaults. The
 [Harbour & Vine example](examples/harbour-and-vine/README.md) shows how to make
-a two-venue booking template and export agreements by venue.
+a two-venue booking template and export agreements by venue. The
+[Atlas Robotics example](examples/atlas-robotics/README.md) configures a
+warehouse commissioning workflow.
 
 ## Send an agreement
 
@@ -53,11 +57,12 @@ a two-venue booking template and export agreements by venue.
 3. Review **View document and fields**, the recipients, and eligibility for
    electronic signing. Check the approval box and choose **Approve and invite
    first recipient**. Preparation alone sends nothing.
-4. Locally, open the development outbox at `/__dev/outbox` from the authenticated
-   local browser. Read the **Please sign** message and open its signing link.
-   Click **Email me a code**, then read the separate verification message in
-   the outbox and enter its six-digit code. In a deployed installation the
-   configured mail provider delivers these messages to the recipient.
+4. In local development, use the signing link and one-time verification code
+   shown to the owner on the envelope detail screen. To rehearse the recipient
+   view, open the link in a separate browser profile and enter the code. If
+   needed, **Create new signing link** replaces the previous link and code.
+   In a deployed installation with mail enabled, recipients follow their
+   invitation and request the code by email.
 5. Review the document, fill your fields, and explicitly consent before signing.
    The next recipient's invitation is created only after the previous signature
    is recorded. Repeat for recipient two. Refresh the sender workspace.
@@ -173,18 +178,24 @@ provider delivery is claimed by this first seed round.
 
 ```sh
 rer install
-pnpm run test:api
-pnpm run typecheck
+rer run test:api
+rer run typecheck
 rer verify
 ```
 
-Stop dev before builds or verification. Verify builds the real Worker, runs
-public-route integration tests and ordinary email-link sign-in, then checks the
-hosted output and hydration. It provisions the checkout's Playwright browsers
-on first use. If you run a browser journey directly, first run
-`pnpm exec playwright install chromium` for the PDF print test.
-GitHub runs one Verify workflow per main commit.
-The suite stays below the [200-test budget](test-budget.json).
+Stop dev before builds or verification. `rer verify` runs all partitions in
+[verification.json](verification.json), including the production Worker build,
+typecheck, API tests, runtime tests and Chromium journeys. It then checks
+hosted output and hydration. The runner downloads Playwright's headless
+Chromium when needed. Install full Chromium with `pnpm exec playwright install chromium`
+for journeys that exercise the browser's print support. For a standalone journey, set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use a compatible installed Chromium.
+For a quick configuration check, run `rer check --profile first-party`.
+For a focused API test, run `node --test --test-name-pattern 'MANAGE-002' tests/api.test.mjs`
+with the pinned tools on PATH. Some cases share fixtures prepared by earlier
+tests in the same file. Include those cases in the filter or run the full file.
+See [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the CI partitions and test budget.
+The suite follows the [200-test budget](test-budget.json).
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see
 [reuse and trust boundaries](docs/provenance.md). The run site's look (the design desk's
