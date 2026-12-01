@@ -44,6 +44,8 @@ test('SIGNX-007: the local mail capture and public signing routes use each recip
     assert.equal((await h.send(ana + '/document')).status, 401)
     await h.post(ana + '/code', {}, '')
     const code = (await h.mail(spanish.email, 'Su código de verificación')).text.match(/\b\d{6}\b/)[0]
+    const cooldown = await h.post(ana + '/code', {}, '', 429)
+    assert.equal(cooldown.value.error, 'Espere un minuto antes de solicitar otro código de verificación.')
     const session = (await h.post(ana + '/verify', { code }, '')).cookie
 
     const translated = await get(ana + '?language=en', session)
@@ -103,7 +105,11 @@ test('SIGNX-007: the local mail capture and public signing routes use each recip
     const path = link(await h.mail(english.email, `Please sign: ${switchedTitle}`), 'sign')
     await h.post(path + '/code?language=es', {}, '')
     const switchedCode = (await h.mail(english.email, 'Su código de verificación')).text.match(/\b\d{6}\b/)[0]
-    const switchedSession = (await h.post(path + '/verify', { code: switchedCode }, '')).cookie
+    const wrongCode = switchedCode === '000000' ? '111111' : '000000'
+    const incorrect = await h.post(path + '/verify?language=es', { code: wrongCode }, '', 401)
+    assert.equal(incorrect.value.error, 'El código de verificación es incorrecto.')
+    assert.equal(incorrect.cookie, undefined)
+    const switchedSession = (await h.post(path + '/verify?language=es', { code: switchedCode }, '')).cookie
     const { disclosure: spanishDisclosure } = await get(path + '?language=es', switchedSession)
     await h.post(path + '/disclosure', { language: 'es', version: spanishDisclosure.version, agree: true }, switchedSession)
     assert.equal((await get(path, switchedSession)).language, 'es', 'the agreed language is restored when reopening the invitation')

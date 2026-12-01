@@ -121,7 +121,15 @@ try {
   await expect(reader.getByRole('combobox', { name: 'Idioma de firma' })).toHaveValue('es')
   assert.ok((await tree()).some(n => n.role?.value === 'combobox' && n.name?.value === 'Idioma de firma'), 'the language picker is named in the accessibility tree')
   await expect(reader.locator('.iw-signer')).toHaveAttribute('lang', 'es')
-  await reader.getByRole('textbox', { name: 'Código de verificación' }).fill(invitation.code); await reader.getByRole('button', { name: 'Verificar código' }).click()
+  const codeInput = reader.getByRole('textbox', { name: 'Código de verificación' })
+  const verifyCode = reader.getByRole('button', { name: 'Verificar código' })
+  await codeInput.fill(invitation.code === '000000' ? '111111' : '000000')
+  await verifyCode.click()
+  const incorrectCode = 'El código de verificación es incorrecto.'
+  await expect(reader.getByRole('alert')).toHaveText(incorrectCode)
+  assert.ok((await tree()).some(n => n.role?.value === 'StaticText' && n.name?.value === incorrectCode), 'the Spanish verification error is in the accessibility tree')
+  await codeInput.fill(invitation.code)
+  await verifyCode.click()
   await reader.getByRole('checkbox', { name: /He leído el aviso/ }).check(); await reader.getByRole('button', { name: 'Aceptar y continuar' }).click()
   const form = reader.getByRole('heading', { name: 'Sus campos' }); await form.waitFor()
   // Every field: its label, page and type in its name, and required; the progress count is a live status.
