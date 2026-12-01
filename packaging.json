@@ -62,7 +62,9 @@
         "TURNSTILE_SECRET_KEY",
         "INSTALLATION_KEY_PREVIOUS",
         "INKWELL_PDF_SEAL_URL",
-        "INKWELL_PDF_SEAL_TOKEN"
+        "INKWELL_PDF_SEAL_TOKEN",
+        "WORD_CONVERTER_URL",
+        "WORD_CONVERTER_TOKEN"
       ],
       "mail": {
         "providers": [

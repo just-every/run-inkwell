@@ -55,6 +55,16 @@
     {
       "binding": "INSTALLATION_KEY",
       "environment": "INSTALLATION_KEY"
+    },
+    {
+      "binding": "WORD_CONVERTER_URL",
+      "environment": "WORD_CONVERTER_URL",
+      "optional": true
+    },
+    {
+      "binding": "WORD_CONVERTER_TOKEN",
+      "environment": "WORD_CONVERTER_TOKEN",
+      "optional": true
     }
   ],
   "platforms": [

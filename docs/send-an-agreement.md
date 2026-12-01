@@ -3,8 +3,10 @@ Prepare an envelope, approve it, and Inkwell invites each recipient in routing o
 ## Prepare the envelope
 
 1. On **Envelopes**, choose **New envelope**.
-2. Enter an **Envelope title** and choose the **Fixed PDF document**: the final version,
-   up to 2 MiB. The original PDF is never changed after this.
+2. Enter an **Envelope title** and choose a **PDF or Word document** up to 25 MB.
+   Inkwell converts a Word document (.docx) to PDF when the installation's
+   converter is configured. Review that PDF before saving. Its fingerprint
+   binds the version the recipient opens.
 3. Under **Recipients**, enter each person's name and email address. You can add up to five
    with **Add recipient**; each needs a different email address. The number beside each
    recipient is their routing order: recipients who share a number are invited together and
@@ -39,11 +41,11 @@ Once the PDF is chosen, its pages appear beside **Place fields**.
 3. Click the page where the field belongs. With a keyboard, focus a page and press Enter
    to place the field at its center.
 
-A PDF that carries its own fields is placed for you on upload, and the screen says how
-many: text tags written in the document, such as `{{signature:1}}`, `{{date_signed:1}}`
-or `{{text:2:Company}}` (type, the recipient's place from 1, and an optional label), and
-the form fields of a fillable PDF such as an IRS W-9, which go to recipient 1. Each one
-covers its tag or form box; move, change or remove any of them like a field you placed.
+Inkwell automatically places fields from text tags in uploaded PDFs and converted Word
+documents, such as `{{signature:1}}`, `{{date_signed:1}}`
+or `{{text:2:Company}}` (type, the recipient's place from 1, and an optional label).
+Form fields in a fillable PDF such as an IRS W-9 go to recipient 1. Each field covers
+its tag or form box. You can move, change, or remove it in the editor.
 The executed PDF covers each tag and keeps none of the document's own form fields.
 
 Every recipient needs at least one signature field. Each field shows its recipient's

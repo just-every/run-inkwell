@@ -573,6 +573,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0090_word_upload_expiry.sql",
+      "sha256": "5f5041fa3e11cfbea9a216a8c26838b0e37dc19de7fca5ba5e79dfef8a58141a",
+      "sql": "ALTER TABLE iw_pdf_uploads ADD COLUMN expires_at INTEGER;\nCREATE INDEX iw_pdf_upload_expiry ON iw_pdf_uploads(expires_at) WHERE expires_at IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0091_onboarding_receipt_assignee.sql",
       "sha256": "6d9de94472e312e4db3ed4c742ca275bbf93d45ff9260456f29bef6ecad55820",
       "sql": "ALTER TABLE iw_onboarding_handoffs ADD COLUMN assignee_name TEXT;\n"
@@ -617,7 +623,9 @@
     "TURNSTILE_SECRET_KEY",
     "INSTALLATION_KEY_PREVIOUS",
     "INKWELL_PDF_SEAL_URL",
-    "INKWELL_PDF_SEAL_TOKEN"
+    "INKWELL_PDF_SEAL_TOKEN",
+    "WORD_CONVERTER_URL",
+    "WORD_CONVERTER_TOKEN"
   ],
   "schedules": [
     "17 * * * *",

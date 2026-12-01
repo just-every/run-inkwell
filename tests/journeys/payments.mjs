@@ -28,7 +28,7 @@ try{
   const size={width,height:width===390?844:1000},owner=await app.browser.newContext({viewport:size});await owner.addCookies([app.ownerCookie()]);const page=await owner.newPage();page.setDefaultTimeout(20000)
   const title=`Harbour Studio consulting deposit ${width}`,email=`payment-${width}@harbour.example`
   await page.goto(app.origin+'/app');await page.getByRole('button',{name:'Templates',exact:true}).click();await page.getByRole('button',{name:'New template',exact:true}).click()
-  await page.getByLabel('Template name',{exact:true}).fill(title);await page.getByLabel('Fixed PDF document',{exact:true}).setInputFiles({name:'consulting.pdf',mimeType:'application/pdf',buffer:bytes})
+  await page.getByLabel('Template name',{exact:true}).fill(title);await page.getByLabel('PDF or Word document',{exact:true}).setInputFiles({name:'consulting.pdf',mimeType:'application/pdf',buffer:bytes})
   await page.getByLabel('Role 1 name',{exact:true}).fill('Client');await page.getByRole('button',{name:'Remove recipient 2',exact:true}).click()
   await page.getByText('Role 1 · Payment at signing',{exact:true}).click();await page.getByLabel('Role 1 Stripe requirement',{exact:true}).selectOption('deposit');await page.getByLabel('Role 1 payment amount',{exact:true}).fill('500')
   const configuration=page.getByRole('checkbox',{name:'I authorize this requirement through our Stripe account before this recipient signs.',exact:true});await configuration.focus();await page.keyboard.press('Space');await expect(configuration).toBeChecked()

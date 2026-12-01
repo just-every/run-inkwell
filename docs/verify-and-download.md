@@ -79,6 +79,6 @@ While an envelope awaits signature, open **Document comments**, choose a page, w
 
 ## Several documents in one envelope
 
-Use **Additional PDF** while preparing or editing a draft to add up to 20 ordered PDFs, 100 MiB together. Move a document up or down, remove it, or choose **Required to sign**, **Optional to sign** or **View only**. Every required document needs a signature field for every recipient; view-only documents have no signing fields. A matching template offers its fields for the added document, and applies only when you choose it.
+Use **Additional PDF or Word document** while preparing or editing a draft to add up to 20 ordered documents, 100 MiB together after conversion. With a configured converter, Inkwell converts Word documents (.docx) to PDFs and places their text tags as signing fields. Move a document up or down, remove it, or choose **Required to sign**, **Optional to sign** or **View only**. Every required document needs a signature field for every recipient; view-only documents have no signing fields. A matching template offers its fields for the added document, and applies only when you choose it.
 
 Each signer completes all assigned documents in one session. The envelope detail lists originals and executed documents in order; **Executed PDF** downloads the combined record. One certificate covers the individual and combined fingerprints. Copies and templates preserve the document bytes while clearing signatures for the new envelope.

@@ -1,7 +1,5 @@
-// TMPL-005: the words a PDF shows, for comparing an upload with a template's document. A page's text is the strings its
-// text operators show (Tj, TJ, ' and "), read one byte per character; a wide gap inside TJ, a text move or a new text
-// block separates words. Fonts with two-byte codes compare by those codes, so a copy made the same way still matches.
-import { PDFArray, PDFRawStream, decodePDFRawStream, type PDFDocument, type PDFPage } from 'pdf-lib'
+import { decodePDFRawStream, PDFArray, PDFRawStream, type PDFDocument, type PDFPage } from 'pdf-lib'
+import { pageTexts } from './pdf-layout'
 
 function contentBytes(page: PDFPage) {
   const contents = page.node.Contents(), streams = contents instanceof PDFArray ? contents.asArray().map(ref => page.doc.context.lookup(ref)) : [contents]
@@ -58,7 +56,8 @@ export function pageText(page: PDFPage) {
   return contentBytes(page).map(streamText).join(' ')
 }
 
-/** Every word the document shows, lower-cased, in page order. */
-export function documentWords(document: PDFDocument) {
-  return document.getPages().flatMap(page => pageText(page).toLowerCase().match(/[a-z0-9]+/g) ?? [])
+/** Read visible words in page order, decoding subset fonts such as LibreOffice's. */
+export async function documentWords(document: PDFDocument) {
+  return (await pageTexts(document)).map(page =>
+    page.text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
 }

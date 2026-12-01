@@ -63,7 +63,7 @@ export async function embedResponse(request:Request,env:Env,serve:(request:Reque
    const session=await operatorAuth(scope).getSession(new Request(request.url,{headers}))
    insist(session&&['owner','admin'].includes(session.operator.role),'The authorizing member session ended.',401)
    const reads=['/api/inkwell','/api/inkwell/envelope-defaults','/api/inkwell/freeform-policy','/api/inkwell/signing-groups','/api/inkwell/contacts','/api/inkwell/templates']
-   const writes=['/api/inkwell/documents/fields','/api/inkwell/templates/match','/api/inkwell/documents/uploads']
+   const writes=['/api/inkwell/documents/fields','/api/inkwell/templates/match','/api/inkwell/documents/uploads','/api/inkwell/documents/word']
    const own=launch.envelope_id&&path==='/api/inkwell/envelopes/'+launch.envelope_id
    insist((request.method==='GET'&&(reads.includes(path)||own))||(request.method==='POST'&&writes.includes(path))||(request.method==='POST'&&path==='/api/inkwell/commands')||(request.method==='PUT'&&/^\/api\/inkwell\/documents\/uploads\/[^/]+\/parts\/\d+$/.test(path)),'This embedded session permits preparation and explicit sending only.',403)
    if(path==='/api/inkwell/commands'){

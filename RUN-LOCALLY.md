@@ -371,6 +371,14 @@ Chest app grants expire after 24 hours. Renew the same app and sponsor's authori
 
 The browser journey runs with a network fixture by default. To use a disposable local Chest test installation, provide its loopback URL and dedicated folder IDs through `INKWELL_TEST_CHEST_ORIGIN`, `INKWELL_TEST_CHEST_SOURCE_FOLDER_ID` and `INKWELL_TEST_CHEST_FILING_FOLDER_ID`. Supply the corresponding private source and filing grant credentials in `INKWELL_TEST_CHEST_SOURCE_ACCESS_TOKEN` and `INKWELL_TEST_CHEST_FILING_ACCESS_TOKEN`. Use `INKWELL_TEST_CHEST_FIXTURE_ACCESS_TOKEN` for a test grant with `read` and `upload` in the source folder. In Chest, allow these registered app operations under the installation's agent policy. After building Inkwell, run `node tests/journeys/chest.mjs --live`. The journey adds a synthetic source PDF and two completed artifacts to the dedicated test folders.
 
+## Word agreement uploads
+
+In Prepare, choose a DOCX to convert it before placing fields. Use the
+[Word converter setup](integrations/word-converter/README.md) to configure an
+isolated converter for this installation. For the DOCX browser journey, run
+`pnpm run build` followed by `node tests/journeys/word-upload.mjs` with Docker
+and Playwright Chromium available.
+
 ## Google Workspace
 
 Configure `GOOGLE_ACCESS_TOKEN` through the installation's private environment, with Drive file read and export authority and, when used, Gmail read authority and Drive upload authority for the chosen folder. Native owner and admin sessions can open a file ID or message ID in Prepare. Imports send nothing. Review the proposed people, place fields and use the ordinary explicit sending confirmation. The self-sign choice uses the signed-in member and the existing in-app signing door without invitation or completion mail to themselves. Google Docs exports are validated as PDFs; the envelope fingerprints those exact bytes. The current inline import limit is 2 MiB; larger sources remain a named extension.
