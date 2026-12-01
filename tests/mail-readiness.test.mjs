@@ -12,14 +12,15 @@ const records = {
 const form = values => new URLSearchParams(values)
 const submissions = h => h.attempted().filter(message => message.to.includes(recipient))
 
-async function prepare(h) {
+async function prepare(h, ownerFirst = false) {
   const pdf = await PDFDocument.create()
   pdf.addPage([612, 792])
   const pdfBase64 = Buffer.from(await pdf.save()).toString('base64')
+  const signers = [...(ownerFirst ? [{ name: 'Harbour Owner', email: 'owner@harbour.example' }] : []), { name: 'First Signer', email: recipient }]
   return (await h.command('envelope.prepare', {
     title: 'First invitation', filename: 'agreement.pdf', pdfBase64,
-    signers: [{ name: 'First Signer', email: recipient }],
-    fields: [{ id: 'signature', label: 'Signature', type: 'signature', signer: 0, page: 0, x: .1, y: .6, width: .4, height: .07 }],
+    signers,
+    fields: signers.map((_, signer) => ({ id: `signature-${signer}`, label: 'Signature', type: 'signature', signer, page: 0, x: .1, y: .6 + signer * .1, width: .4, height: .07 })),
   })).result.id
 }
 
@@ -44,7 +45,7 @@ function dnsFixture(...initial) {
 
 test('ADMIN-007: a missing provider DKIM record blocks the first invitation; publishing it releases exactly one', async () => {
   const dns = dnsFixture('spf', 'dmarc')
-  const h = await harness({ recordMailOverride: false, networkEdge: dns.networkEdge })
+  const h = await harness({ firstInvitationSent: false, networkEdge: dns.networkEdge })
   try {
     assert.match((await h.send('/setup', undefined, h.owner)).value, /href="\/setup\/mail"/)
     const save = await h.send('/setup/mail', form({ action: 'records', ...records }), h.owner)
@@ -83,7 +84,7 @@ test('ADMIN-007: a missing provider DKIM record blocks the first invitation; pub
 })
 
 test('ADMIN-007: only the signed-in owner can explicitly record an override', async () => {
-  const h = await harness({ recordMailOverride: false })
+  const h = await harness({ firstInvitationSent: false })
   try {
     const id = await prepare(h)
     await h.command('envelope.approve', { id, eligible: true }, h.owner, 409)
@@ -114,7 +115,7 @@ test('ADMIN-007: only the signed-in owner can explicitly record an override', as
 
 test('ADMIN-007: the scheduled first invitation rechecks DNS when it becomes due', async () => {
   const dns = dnsFixture('spf', 'dkim', 'dmarc')
-  const h = await harness({ recordMailOverride: false, networkEdge: dns.networkEdge })
+  const h = await harness({ firstInvitationSent: false, networkEdge: dns.networkEdge })
   try {
     assert.equal((await h.send('/setup/mail', form({ action: 'records', ...records }), h.owner)).status, 303)
     const id = await prepare(h)
@@ -129,5 +130,52 @@ test('ADMIN-007: the scheduled first invitation rechecks DNS when it becomes due
     await h.scheduled(at + 3_600_000)
     await h.scheduled(at + 7_200_000)
     assert.equal(submissions(h).length, 1, 'the next scheduled pass sends the pending invitation once')
+  } finally { await h.close() }
+})
+
+for (const resume of ['hourly pass', 'resend']) {
+  test(`ADMIN-007: an in-app signature succeeds while the first external invitation waits for the ${resume}`, async () => {
+    const dns = dnsFixture('spf', 'dmarc')
+    const h = await harness({ firstInvitationSent: false, networkEdge: dns.networkEdge })
+    try {
+      assert.equal((await h.send('/setup/mail', form({ action: 'records', ...records }), h.owner)).status, 303)
+      const id = await prepare(h, true)
+      assert.equal((await h.command('envelope.approve', { id, eligible: true })).result.signInApp, true)
+      const opened = await h.post('/api/inkwell/commands', { command: 'envelope.open_signing', input: { id }, commandId: crypto.randomUUID() })
+      const path = '/api' + new URL(opened.value.result.signing.url).pathname
+      await h.agree(path, opened.cookie)
+      const sign = { values: { 'signature-0': 'Harbour Owner' }, consent: true, commandId: crypto.randomUUID() }
+      const signed = await h.post(path + '/sign', sign, opened.cookie)
+      assert.equal(signed.value.result.status, 'awaiting_signature')
+      assert.deepEqual((await h.post(path + '/sign', sign, opened.cookie)).value, signed.value)
+      const resend = { id, signer: 1 }
+      assert.equal((await h.command('envelope.resend', resend, h.owner, 409)).code, 'mail_not_ready')
+      await h.scheduled(Date.now())
+      assert.equal(submissions(h).length, 0)
+
+      dns.publish('dkim')
+      if (resume === 'resend') await h.command('envelope.resend', resend)
+      else await h.scheduled(Date.now())
+      await h.scheduled(Date.now() + 3_600_000)
+      assert.equal(submissions(h).length, 1)
+    } finally { await h.close() }
+  })
+}
+
+test('ADMIN-007: a previous production invitation carries the milestone through migration', async () => {
+  const first = '2025-01-02T00:00:00.000Z'
+  const h = await harness({ firstInvitationSent: false, beforeMigration: async (db, file) => {
+    if (file !== '0090_mail_readiness.sql') return
+    await db.prepare('INSERT INTO iw_envelopes(id,version,data) VALUES(?,?,?)').bind('existing', 1, '{}').run()
+    for (const [provider, at] of [['development', '2025-01-01T00:00:00.000Z'], ['resend', first]]) {
+      await db.prepare("INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,state,provider,sent_at) VALUES(?,'existing',0,'invitation',?,'Existing invitation','',?,'sent',?,?)")
+        .bind(provider, recipient, at, provider, at).run()
+    }
+  } })
+  try {
+    const milestone = await h.db.prepare('SELECT sent_at FROM iw_first_mail_invitation').first('sent_at')
+    assert.equal(milestone, first)
+    await h.command('envelope.approve', { id: await prepare(h), eligible: true })
+    assert.equal(submissions(h).length, 1)
   } finally { await h.close() }
 })

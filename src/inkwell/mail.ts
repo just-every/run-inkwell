@@ -4,7 +4,7 @@ import { dispatchFiling } from './filing'
 import { recipientPdf, recipientCertificate } from './document-visibility'
 import { followupRecipients } from './followup-recipients'
 import { mailSuppressed } from './manual-invitations'
-import { requireInvitationReadiness } from './mail-readiness'
+import { invitationReady } from './mail-readiness'
 import { operatorMail } from '../mail.server.mjs'
 import { id, now, insist, party, type Env, type Envelope } from './model'
 import { readBlob } from './blobs'
@@ -39,10 +39,11 @@ export async function dispatchMail(env: Env, envelopeId: string) {
  const jobs=(await env.DB.prepare("SELECT id,kind FROM iw_mail WHERE envelope_id=? AND state='pending'").bind(envelopeId).all<{id:string;kind:string}>()).results
  if(!jobs.length)return
  const sender=operatorMail(env);insist(sender&&env.MAIL_FROM,'Email delivery is not configured. Ask the owner to configure mail.',503)
- let invitationChecked=false
+ let ready: boolean | undefined
  for(const job of jobs){
-  // Later signing turns and corrections can also create an installation's first invitation.
-  if(job.kind==='invitation'&&!invitationChecked){await requireInvitationReadiness(env);invitationChecked=true}
+  // A later signing turn can queue the first invitation after the signature has been saved.
+  // Leave that invitation pending if DNS blocks it so the hourly pass can release it.
+  if(job.kind==='invitation'&&!(ready??=await invitationReady(env)))continue
   const claimed=await env.DB.prepare(`UPDATE iw_mail SET state='sending' WHERE id=? AND state='pending'
    AND (followup_version IS NULL OR EXISTS(SELECT 1 FROM iw_followup_grants g JOIN oa_operators o ON o.id=g.member_id
     JOIN iw_envelopes e ON e.id=g.envelope_id WHERE g.envelope_id=iw_mail.envelope_id AND g.version=iw_mail.followup_version AND g.state='active'
@@ -65,6 +66,20 @@ export async function dispatchMail(env: Env, envelopeId: string) {
   await env.DB.prepare("UPDATE iw_mail SET state=?,provider=?,provider_message_id=?,sent_at=CASE WHEN ?='sent' THEN ? END,body=CASE WHEN ?='sent' THEN '' ELSE body END WHERE id=?").bind(state,env.MAIL_PROVIDER??null,messageId,state,now(),state,claimed.id).run()
   insist(state==='sent','The signing change was saved, but email delivery could not be confirmed. Check the mail provider before sending another invitation.',503)
  }
+}
+
+/** Resume invitations that never reached the provider, using the ordinary atomic job claim. */
+export async function dispatchPendingInvitations(env: Env, at: number) {
+ if(mailSuppressed(env))return
+ const queued = (await env.DB.prepare(`SELECT m.envelope_id FROM iw_mail m JOIN iw_envelopes e ON e.id=m.envelope_id
+   WHERE m.kind='invitation' AND m.state='pending' AND json_extract(e.data,'$.status')='awaiting_signature'
+   AND json_extract(e.data,'$.expiresAt')>?
+   GROUP BY m.envelope_id ORDER BY min(m.created_at),m.envelope_id LIMIT 50`)
+   .bind(new Date(at).toISOString()).all<{envelope_id:string}>()).results
+ if(!queued.length||!await invitationReady(env))return
+ const failures: unknown[] = []
+ for (const { envelope_id } of queued) try { await dispatchMail(env, envelope_id) } catch (error) { failures.push(error) }
+ if(failures.length)throw new AggregateError(failures, 'Pending invitation delivery failed.')
 }
 
 /** DELIV-007: the executed PDF and certificate as mail attachments. */

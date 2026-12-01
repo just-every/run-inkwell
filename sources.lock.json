@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ac5cee77419966e1ff7b186afea4a9d5c072aae5b1f8927d7abc5c9ba286d151",
+      "sha256": "ee666ddede4d854366a8bfdc5713903a2e0b3d78aca80de4cc6544cc18f43a78",
       "executable": false
     },
     "agent-surface.json": {
@@ -189,7 +189,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "e0c78c4277126683e344b88463409bfab8caa76c65858788d1e0b57082e322ee",
+      "sha256": "aa93d4a9e47095d358c3bd70725b331930334ffb57a2d63fd095f587798d904a",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ac5c5b4981d503f957425eee118f81a81bf52ed3b9c020032e572cd3ff683cf5",
+      "sha256": "69e867d0e88bfa5abd5ce14720469f1487cb4d09867c842c75f4eba903a36c38",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "3db32c99001ac3e755e182f772a3c0f0fc74e4116e3e1bb0ef1cbdee5f25882e",
+      "sha256": "62b1c2341c3487352458894acae24ce69876ad460381e713cda1af1dae5443cb",
       "executable": false
     },
     "docs/deploy.md": {
@@ -361,7 +361,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e8076c1bbcb410e66ce08e75cf64820cc52184b5a4165f2e69b53aa7fd4d3118",
+      "sha256": "8e570765d3d79915e15ac03f02a07a5a9c748ffb628ffd58d623872e825993d6",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -722,6 +722,10 @@
     },
     "migrations/core/0090_mail_readiness.sql": {
       "sha256": "fe9f4e9834ad93eeb177b3811188ea24531f9f284ad372aee2df04514ee22420",
+      "executable": false
+    },
+    "migrations/core/0091_pending_invitations.sql": {
+      "sha256": "f10aabe6131e4b5aea3c559387174556722c4f91e4be488ac59a1c9187597084",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1809,7 +1813,7 @@
       "executable": false
     },
     "src/base/setup.ts": {
-      "sha256": "f64247791c5555b7f3ddb45159d57704d841d44fbdbcb347312bad7f92b12287",
+      "sha256": "a9d81d17cf7ba87ac65bc8c03c29e5a0bc45436ae336d1a6d24cfd104ac7e865",
       "executable": false
     },
     "src/base/static-assets.ts": {
@@ -2121,7 +2125,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "ae3f34b8c2d13d8c0fa3c195774f609772a6caac3a9ec704dedd234c8e3de7e1",
+      "sha256": "7351314814b4c6ade245294752748aca38199797c8a9beb7c700633d6b3a7edb",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -2317,11 +2321,11 @@
       "executable": false
     },
     "src/inkwell/mail-readiness.ts": {
-      "sha256": "7cc2641f44719dd7b71ced63ce3b2eb852c2b5c63b991ac8c1ad2faebadf19c6",
+      "sha256": "6b23a998f61bdb0f58f5f516126c623991fffbdbe716745f216ef11e17b6cf50",
       "executable": false
     },
     "src/inkwell/mail.ts": {
-      "sha256": "2927de8593c98afdc59edcc1d4b20fa8d408f14e5e3504a8bb1d607a37c723b9",
+      "sha256": "ff8c03b045d902f6e11f9d180350f0a35fef831780906dfdc3881732ab5be383",
       "executable": false
     },
     "src/inkwell/manual-invitations.ts": {
@@ -2497,7 +2501,7 @@
       "executable": false
     },
     "src/inkwell/resend.ts": {
-      "sha256": "313fe1af91cf03909def77be14b64e3ccf7249df7ba6f04848f586415d87159e",
+      "sha256": "54c8af6709e88fc436c758551108bb2c12818e3ce7483e02c8603b7df14baaf2",
       "executable": false
     },
     "src/inkwell/retention-imported-envelope.ts": {
@@ -2553,7 +2557,7 @@
       "executable": false
     },
     "src/inkwell/scheduled.ts": {
-      "sha256": "cd4186fde510339ee66e2e97c0687d8635ba98294c28310a83424f047153278b",
+      "sha256": "8ed3d185876eccc0ea6d860c4e94f78749a1df60d01d1702bfc1f791dffd06f3",
       "executable": false
     },
     "src/inkwell/seal.ts": {
@@ -6013,7 +6017,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "d286859bf2e8b6cc04c04bd6f876ee56ee991d2b3359034d9d1302d36b080d26",
+      "sha256": "8585679dcaf62a72390b6dc3a6d6d356525904efe010b579b947da81f1baa702",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {
@@ -6105,11 +6109,11 @@
       "executable": false
     },
     "tests/journeys/mail-worker.mjs": {
-      "sha256": "3e9770d50b29683b21439aa547842dfd89c584b6a0e4611c25768d0f937c4ebe",
+      "sha256": "49d356491f8ec4ba27bb24a50e98aa4759efcbf073e7f0ab2dcd2fb3a9481cc8",
       "executable": false
     },
     "tests/journeys/mobile-sending.mjs": {
-      "sha256": "0fd4ed0a88ce27b694ad52188a9c2515c6a014948a55a2651392d54db5b7f096",
+      "sha256": "0a4d58782887fb845eaf28f6e0e7bfd780992916f31d33bab20f0fb93869f190",
       "executable": false
     },
     "tests/journeys/payments.mjs": {
@@ -6181,7 +6185,7 @@
       "executable": false
     },
     "tests/mail-readiness.test.mjs": {
-      "sha256": "2512b87caf34c00c4d1b8f34b744abc505b3d6778b0807068901214c60ff92dd",
+      "sha256": "c38d40724e078aa995d48dde400866cb1575fd782385de4e4ab51f6799977bca",
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {

@@ -1,6 +1,7 @@
 import { checkSendingDns, mailFromDomain, sendingDnsRecords, type SendingDnsCheck } from '../mail-doctor.server.mjs'
+import type { Session } from '../modules/operator-auth/index.mjs'
 import { insist, now, Refusal, type Env } from './model'
-import { atomic } from './storage'
+import { atomic, roleGuard } from './storage'
 
 const mailChecks = ['spf', 'dkim', 'dmarc'] as const
 type MailBindings = Pick<Env, 'DB' | 'MAIL_FROM' | 'MAIL_PROVIDER'>
@@ -55,10 +56,12 @@ export async function requireInvitationReadiness(env: MailBindings) {
   if (!await invitationReady(env)) throw new Refusal(mailReadinessMessage, 409, 'mail_not_ready')
 }
 
-export async function saveMailReadiness(env: MailBindings, actor: string, form: FormData) {
+export async function saveMailReadiness(env: MailBindings, session: Session, form: FormData) {
   const sender = sendingDomain(env)
   insist(sender, 'Configure a production mail provider and From address first.', 409)
-  const owner = { sql: "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')", values: [actor] }
+  const { id, email, displayName, role, version } = session.operator
+  insist(role === 'owner', 'Only the owner can change mail readiness.', 403)
+  const owner = roleGuard({ id, name: displayName, email, role, version, sessionId: session.id }, ['owner'])
   if (form.get('action') === 'records') {
     let records: ReturnType<typeof sendingDnsRecords>
     try {
@@ -86,5 +89,5 @@ export async function saveMailReadiness(env: MailBindings, actor: string, form: 
   await atomic(env.DB, [owner], [env.DB.prepare(`INSERT INTO iw_mail_readiness(provider, domain, records, override_by, override_at, override_reason)
     SELECT ?, ?, '{}', ?, ?, ? WHERE NOT EXISTS(SELECT 1 FROM iw_first_mail_invitation)
     ON CONFLICT(provider, domain) DO UPDATE SET override_by=excluded.override_by, override_at=excluded.override_at,
-      override_reason=excluded.override_reason WHERE iw_mail_readiness.override_at IS NULL`).bind(sender.provider, sender.domain, actor, now(), reason.trim())])
+      override_reason=excluded.override_reason WHERE iw_mail_readiness.override_at IS NULL`).bind(sender.provider, sender.domain, id, now(), reason.trim())])
 }

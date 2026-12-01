@@ -19,7 +19,7 @@ const edges = {
 // DELIV-008: the chat edges, faked by host: each accepted post is captured as {channel, path, body}. Nook's stands in for
 // a Nook installation's Slack-compatible incoming webhook (NOOK-063), which answers like Slack's.
 const hooks = { 'hooks.slack.com': 'slack', 'harbour.webhook.office.com': 'teams', 'nook.harbour.example': 'nook' }
-export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration, recordMailOverride = true } = {}) {
+export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration, firstInvitationSent = true } = {}) {
  const { port, origin, release } = await reserveWorkerPort()
  const directory = await mkdtemp(join(tmpdir(),'inkwell-test-'))
  const bundle = await build({entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'})
@@ -41,11 +41,9 @@ export async function harness({ mailProvider = 'resend', bindings = {}, networkE
   const bootstrap = await send('/auth/bootstrap',{token:bootstrapToken,displayName:'Harbour Owner'})
   assert.equal(bootstrap.status,303,'native owner bootstrap succeeds')
   const owner = bootstrap.cookie
-  if (recordMailOverride && ![undefined, null, 'none', 'development'].includes(bindings.MAIL_PROVIDER ?? mailProvider)) {
-   const override = await send('/setup/mail', new URLSearchParams({ action: 'override', confirm: 'yes', reason: 'Test provider fixture' }), owner)
-   assert.equal(override.status, 303, 'the fixture records an owner mail override')
-   assert.equal(override.headers.get('location'), '/setup/mail')
-  }
+  const provider = bindings.MAIL_PROVIDER ?? mailProvider
+  if (firstInvitationSent && provider && !['none', 'development'].includes(provider))
+   await db.prepare('INSERT OR IGNORE INTO iw_first_mail_invitation(singleton,sent_at) VALUES(1,?)').bind(new Date().toISOString()).run()
   const post = async(path,body,cookie=owner,status=200,headers={})=>{const r=await send(path,body,cookie,headers);assert.equal(r.status,status,`${path.replace(/\/sign\/[^/]+/,'/sign/[private]')}: ${typeof r.value==='object'?JSON.stringify(r.value):'unexpected response'}`);return r}
   const command=async(command,input={},cookie=owner,status=200,commandId=crypto.randomUUID())=> (await post('/api/inkwell/commands',{command,input,commandId},cookie,status)).value
   const mail=async(email,kind)=>{

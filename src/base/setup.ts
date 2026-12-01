@@ -5,13 +5,13 @@ import { fontHead } from './font-head'
 import { themeFrame, type FrameTheme } from './theme-frame'
 import { mailReadiness, productionMail, saveMailReadiness } from '../inkwell/mail-readiness'
 import { Refusal } from '../inkwell/model'
-interface Session { operator: { id: string; role: string; displayName: string; email: string } }
+import type { Session } from '../modules/operator-auth/index.mjs'
 // changeDisplayName is optional: without it the owner's name is shown, not edited.
 interface OperatorAuth { getSession(request: Request): Promise<Session | null>; changeDisplayName?(request: Request, input: { displayName: string }): Promise<unknown> }
 const securityHeaders = () => ({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" })
 const failure = (error: string, status: number) => Response.json({ error }, { status, headers: securityHeaders() })
 
-type SetupBindings = { DB: D1Database; AUTH_ORIGIN: string } & Parameters<typeof mailReadiness>[0]
+type SetupBindings = { AUTH_ORIGIN: string } & Parameters<typeof mailReadiness>[0]
 
 export async function needsFirstRun(bindings: SetupBindings, session: Session): Promise<boolean> {
   return session.operator.role === 'owner' && !await bindings.DB.prepare('SELECT singleton FROM oa_first_run WHERE singleton = 1').first()
@@ -42,7 +42,7 @@ function mailReadinessBody(report: MailReadiness, production: boolean) {
   const status = report.first ? 'The mail provider has accepted the first production invitation.'
     : report.override ? 'An owner override allows the first production invitation.'
     : report.ready ? 'DNS matches the expected records. You can send the first production invitation.'
-    : 'The first production invitation is blocked until the checks pass or you record an override.'
+    : 'The first production invitation is blocked until the checks pass or you record an override. Pending invitations are checked again on the hourly pass.'
   return `<p>Sending domain <strong>${escape(report.domain)}</strong> via ${escape(report.provider)}.</p>
     <p>${status}</p>
     <ul class="mail-checks">${checks}</ul>
@@ -85,7 +85,7 @@ export async function firstRunResponse(request: Request, bindings: SetupBindings
       const form = await request.formData()
       if (mail) {
         try {
-          await saveMailReadiness(bindings, session.operator.id, form)
+          await saveMailReadiness(bindings, session, form)
           return redirect('/setup/mail')
         } catch (error) {
           if (!(error instanceof Refusal)) throw error
