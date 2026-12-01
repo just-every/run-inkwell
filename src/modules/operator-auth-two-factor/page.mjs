@@ -1,7 +1,8 @@
-import { escapeHtml, securityHeaders } from '../../http.mjs';
-import { readInput } from '../../input.mjs';
-import { pageResponse } from '../../page.mjs';
-import { safeReturnTo } from '../../policy.mjs';
+import { AuthError } from '../operator-auth/errors.mjs';
+import { escapeHtml, securityHeaders } from '../operator-auth/http.mjs';
+import { readInput } from '../operator-auth/input.mjs';
+import { pageResponse } from '../operator-auth/page.mjs';
+import { safeReturnTo } from '../operator-auth/policy.mjs';
 
 const path = '/auth/two-factor';
 const methodNames = { passkey: 'Passkey', totp: 'Authenticator app' };
@@ -44,8 +45,14 @@ export async function twoFactorResponse(auth, request) {
   const methodNotAllowed = () => Response.json({ error: 'method_not_allowed' }, { status: 405, headers: securityHeaders() });
   if (url.pathname !== path) {
     if (request.method !== 'POST') return methodNotAllowed();
-    const { cookie, ...value } = await auth.twoFactor.act(request, url.pathname.slice(path.length + 1), await readInput(request));
-    return Response.json(value, { headers: { ...securityHeaders(), ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
+    try {
+      const { cookie, ...value } = await auth.twoFactor.act(request, url.pathname.slice(path.length + 1), await readInput(request));
+      return Response.json(value, { headers: { ...securityHeaders(), ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
+    } catch (error) {
+      return error instanceof AuthError
+        ? Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() })
+        : Response.json({ error: 'auth_unavailable' }, { status: 503, headers: securityHeaders() });
+    }
   }
   if (!['GET', 'HEAD'].includes(request.method)) return methodNotAllowed();
   const returnTo = safeReturnTo(url.searchParams.get('returnTo'));
@@ -73,6 +80,11 @@ export async function twoFactorResponse(auth, request) {
       <ul id="factor-recovery-codes"></ul>
       <a class="action" href="${escapeHtml(returnTo)}">Continue to Inkwell</a>
     </section>
-  </div>`;
-  return pageResponse({ branding: auth.presentation, heading, content, method: request.method, referrer: 'strict-origin', script: '/app/two-factor.js' });
+  </div><script defer src="/app/two-factor.js"></script>`;
+  const page = await pageResponse({ branding: auth.presentation, heading, content, method: request.method, referrer: 'strict-origin' });
+  const headers = new Headers(page.headers);
+  const policyHeader = headers.get('Content-Security-Policy')
+    .replace("img-src 'self'", "img-src 'self' data:") + "; script-src 'self'; connect-src 'self'";
+  headers.set('Content-Security-Policy', policyHeader);
+  return new Response(page.body, { status: page.status, headers });
 }

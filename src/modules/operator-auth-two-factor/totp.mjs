@@ -1,5 +1,5 @@
-import { constantEqual } from '../../crypto.mjs';
-import { decryptJson, encryptJson, utf8 } from '../oidc/aes-gcm.mjs';
+import { constantEqual } from '../operator-auth/crypto.mjs';
+import { decryptJson, encryptJson, utf8 } from '../operator-auth/identity/oidc/aes-gcm.mjs';
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 

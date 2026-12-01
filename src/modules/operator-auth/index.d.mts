@@ -1,7 +1,7 @@
 export type Role = 'owner' | 'admin' | 'member';
 export type SessionKind = 'native' | 'review' | 'oidc' | 'password' | 'dev';
 export interface Operator<R extends string = Role> { id: string; email: string; displayName: string; role: R; status: 'invited' | 'active' | 'inactive'; version: number; createdAt: number }
-export interface Session<R extends string = Role> { issuer?: string; subject?: string; sid?: string; id: string; kind: SessionKind; operatorId: string; operator: Operator<R>; createdAt: number; expiresAt: number; secondFactor?: 'passkey' | 'totp' | 'recovery' }
+export interface Session<R extends string = Role> { issuer?: string; subject?: string; sid?: string; id: string; kind: SessionKind; operatorId: string; operator: Operator<R>; createdAt: number; expiresAt: number }
 export interface CompletedSession<R extends string = Role> { session: Pick<Session<R>, 'id' | 'kind' | 'createdAt' | 'expiresAt'>; operator: Operator<R>; cookie: string; returnTo: string }
 export interface MailMessage { deliveryId: string; from: string; to: string[]; subject: string; text: string; html: string; headers: Record<string, string> }
 export interface MailSender { send(message: MailMessage): Promise<{ status: 'accepted' | 'rejected' | 'rate_limited' | 'uncertain' | 'development'; provider: string; providerMessageId: string | null; code?: string }> }
@@ -41,8 +41,6 @@ export interface IdentityProviderConfig {
 }
 export interface AuthConfig {
   dependencies?: boolean;
-  /** OA accounts only. Requires accounts/schema/two-factor.sql. */
-  twoFactor?: boolean;
   /** Name: 1-80 characters; accent: #rrggbb; signInPath: same-origin absolute path. */
   branding?: AuthBranding;
   origin: string; OWNER_EMAIL: string; SESSION_SECRET: string; INSTALLATION_KEY?: string; INSTALLATION_KEY_PREVIOUS?: string; SETUP_TOKEN?: string; MAIL_FROM?: string;
@@ -180,10 +178,6 @@ export interface IdentityProviders {
 }
 export interface DomainRule { domain: string; providerId: string; createdAt: number }
 export interface OperatorAuth<R extends string = Role> {
-  readonly twoFactor?: {
-    info(request: Request): Promise<{ pending: boolean; sso: boolean; passkeys: boolean; owner: boolean; required: boolean; method: 'passkey' | 'totp' | null; fresh: boolean } | null>;
-    act(request: Request, operation: string, input: Record<string, unknown>): Promise<Record<string, unknown>>;
-  };
   /** OA accounts only. Signed Business documents must be verified before calling. */
   readonly businessTeam?: BusinessTeamAdapter;
   readonly businessSettings?: BusinessSettingsIntegration;

@@ -5,6 +5,8 @@ import { createOwnerClaimHandler, createIdpOwnerClaimHandler } from './modules/o
 import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
+import { createTwoFactor } from './modules/operator-auth-two-factor/index.mjs'
+import { twoFactorResponse } from './modules/operator-auth-two-factor/page.mjs'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 
@@ -73,16 +75,34 @@ export interface Bindings {
 }
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
-export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, twoFactor: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
+export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
 export function operatorAuth(env: Bindings) {
- return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: env.MAIL_PROVIDER === 'none' ? undefined : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ const config = authConfig(env)
+ const native = createOperatorAuth({ db: env.DB, config, mailSender: env.MAIL_PROVIDER === 'none' ? undefined : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ const twoFactor = createTwoFactor({ db: env.DB, config })
+ return { ...native, getSession: twoFactor.getSession, twoFactor }
 }
 
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' }
 async function handleAuthResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
- if (url.pathname.startsWith('/.well-known/rer-') || url.pathname.startsWith('/auth/dependencies/')) {
-  const linked = await createDependencies({ db: env.DB, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, origin: env.AUTH_ORIGIN, name: branding.name, provider: env.IDENTITY_PROVIDER, local: env.AUTH_LOCAL === 'true', auth: operatorAuth(env), claimOwner: token => createIdpOwnerClaimHandler({db:env.DB,authConfig:authConfig(env),clientIp:()=>request.headers.get('CF-Connecting-IP')??''})(new Request(env.AUTH_ORIGIN+'/auth/owner-claim',{method:'POST',headers:{Host:new URL(env.AUTH_ORIGIN).host,Origin:env.AUTH_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({token})})) }).handle(request)
+ const path = url.pathname, appPath = path === '/app' || path.startsWith('/app/')
+ const authPath = path.startsWith('/auth/'), dependencyPath = path.startsWith('/.well-known/rer-') || path.startsWith('/auth/dependencies/')
+ // The key exchange answers only a local runtime holding RER_DEV_KEY.
+ if (path === '/__dev/key') {
+  const gate = env.MAIL_PROVIDER === 'development' ? devGate({ key: env.RER_DEV_KEY, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true' }) : null
+  if (!gate) return devNotFound()
+  return await gate.exchange(request) ?? devNotFound()
+ }
+ if (!appPath && !authPath && !dependencyPath && path !== '/setup' && path !== '/signin') return null
+ const auth = operatorAuth(env)
+ if (authPath) {
+  const factor = await twoFactorResponse(auth, request)
+  if (factor) return fontDocumentResponse(factor)
+ }
+ const nativeRequest = (authPath || dependencyPath) && path !== '/auth/signout' ? await auth.twoFactor.protect(request) : request
+ if (dependencyPath) {
+  const linked = await createDependencies({ db: env.DB, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, origin: env.AUTH_ORIGIN, name: branding.name, provider: env.IDENTITY_PROVIDER, local: env.AUTH_LOCAL === 'true', auth, claimOwner: token => createIdpOwnerClaimHandler({db:env.DB,authConfig:authConfig(env),clientIp:()=>request.headers.get('CF-Connecting-IP')??''})(new Request(env.AUTH_ORIGIN+'/auth/owner-claim',{method:'POST',headers:{Host:new URL(env.AUTH_ORIGIN).host,Origin:env.AUTH_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({token})})) }).handle(nativeRequest)
   if (linked) return linked
  }
  // Base's signed claim is configured by the per-visitor demo host.
@@ -90,30 +110,23 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   return createOwnerClaimHandler({ db: env.DB, authConfig: authConfig(env), clientIp: req => req.headers.get('CF-Connecting-IP') ?? '', issuer: env.RER_OWNER_CLAIM_ISSUER ?? '', installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID ?? '', appOrigin: env.AUTH_ORIGIN, expectedEmail: env.OWNER_EMAIL.toLowerCase(), publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) })(request)
  }
  if (url.pathname === '/auth/owner-claim') return createIdpOwnerClaimHandler({db:env.DB,authConfig:authConfig(env),clientIp:req=>req.headers.get('CF-Connecting-IP')??''})(request)
- // The key exchange answers only a local runtime holding RER_DEV_KEY.
- if (url.pathname === '/__dev/key') {
-  const gate = env.MAIL_PROVIDER === 'development' ? devGate({ key: env.RER_DEV_KEY, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true' }) : null
-  if (!gate) return devNotFound()
-  return await gate.exchange(request) ?? devNotFound()
- }
  // The shared server-rendered sign-in page: plain forms that work before any script.
  if (url.pathname === '/signin') {
-  const page = await createSignInHandler(operatorAuth(env), {
+  const page = await createSignInHandler(auth, {
    defaultReturnTo: '/setup',
   })(request)
   if (page) return fontDocumentResponse(page)
  }
- if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
- if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const auth = operatorAuth(env)
-  if (['GET', 'HEAD'].includes(request.method) && (await auth.twoFactor?.info(request))?.pending) {
+ if (authPath) return fontDocumentResponse(await createAuthHandler(auth)(nativeRequest))
+ if (path === '/setup' || appPath) {
+  if (['GET', 'HEAD'].includes(request.method) && (await auth.twoFactor.info(request))?.pending) {
    const query = new URLSearchParams({ returnTo: url.pathname + url.search })
    return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/auth/two-factor?' + query } })
   }
   const setup = await firstRunResponse(request, env, auth, { theme })
   if (setup) return setup
  }
- if ((url.pathname === '/app' || url.pathname.startsWith('/app/')) && !await operatorAuth(env).getSession(request)) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin' } })
+ if (appPath && !await auth.getSession(request)) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin' } })
 
  return null
 }

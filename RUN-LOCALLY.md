@@ -265,6 +265,10 @@ policy. The door stores it with the `RER_*` variables in effect when you
 enable it, and every checkout it starts runs with exactly those, whoever
 starts the door later.
 
+Use a named origin to try passkeys locally. For a fresh checkout, run
+`rer setup --host localhost` before starting dev, or use the front door's
+`NAME.localhost` address. Installations on an IP address can use an authenticator app.
+
 Each checkout is then at `http://NAME.localhost:8700`, where NAME is its
 folder name (a second `cradle` becomes `cradle-2`); `http://localhost:8700`
 lists them with their state. Opening a stopped checkout's URL in a browser

@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
+    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
   },
   "components": [
     {
@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "5feeaa9bd61ebcee2d30c85e8a00d51ee45221cb7ad837f427ce20540eef7706",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "d027003e61d679c67e3d7ea4e629a0ad18afe9e72398bbb5761b295a309ad3a3",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "7a1a89d5b34e1ec70c5579e998418987dee6b6eed85704600f442afe30989f4c",
       "executable": false
     },
     "docs/deploy.md": {
@@ -917,7 +917,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2d7de7c60e705efd76a4c7d742d1f9dd78e418c30eda2c0d39e7f0d28037c935",
+      "sha256": "d51e93560c601a4e291b6c727b521b5fb8bcfb4e85f1e747ffc017e1e05a88c7",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1705,7 +1705,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "7f8aa74b40fa645af50005a12d4025a62fabb6d8bf9d748092893a48d2b6ca13",
+      "sha256": "1c15134e627cc4981969061719eeeb2b09390523c7adbf5fc394c610f0e0524c",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -2629,7 +2629,7 @@
       "executable": false
     },
     "src/inkwell/storage.ts": {
-      "sha256": "e7935287849c3d490d80a550b483011212d41f6facd947402d08ec88aafb499d",
+      "sha256": "87d4504333c7237fad1006c7f15f70cda131fd5b2b3b2b583838285d0c86078f",
       "executable": false
     },
     "src/inkwell/supplement-record.d.mts": {
@@ -4440,6 +4440,34 @@
       "sha256": "5804439f7b5981c73dba442cb33237ba73eedfaf1a71fd1c2f5e5a91cb1b2927",
       "executable": false
     },
+    "src/modules/operator-auth-two-factor/index.d.mts": {
+      "sha256": "2a491a45f780d8a20a7edd2a74569f6b518ed854a98be371404252e5a8237294",
+      "executable": false
+    },
+    "src/modules/operator-auth-two-factor/index.mjs": {
+      "sha256": "0f15e2c2bd72af5135ef2493f3f1664f36a6d764ba6e31a043446b2323a596a0",
+      "executable": false
+    },
+    "src/modules/operator-auth-two-factor/page.d.mts": {
+      "sha256": "9f8646e4ff5569b44a130982fa281a096af1488c77a0f037d284224e03b496ea",
+      "executable": false
+    },
+    "src/modules/operator-auth-two-factor/page.mjs": {
+      "sha256": "5121a188e4e16da03f8859805a625cc7007f4f5b97286a6fce3d484e61f0dc43",
+      "executable": false
+    },
+    "src/modules/operator-auth-two-factor/store.d.mts": {
+      "sha256": "daa5160f512b7ad997e14856444e6927e7b8399ff020a2412b73bedc8442f8b0",
+      "executable": false
+    },
+    "src/modules/operator-auth-two-factor/store.mjs": {
+      "sha256": "f41d6468d5cb65fe456403f56ea220445f55eb9899a623620ea431a80f1e6b82",
+      "executable": false
+    },
+    "src/modules/operator-auth-two-factor/totp.mjs": {
+      "sha256": "fb287c6e798f2f25a57944b235dd4d88709bea72e76bd8a735b1d76de267433f",
+      "executable": false
+    },
     "src/modules/operator-auth/accounts/adapter.mjs": {
       "sha256": "989fca51e86ecc80cb150661b6d6cb8b6a57f82a85eb408d1fa6286a8372a3aa",
       "executable": false
@@ -4568,10 +4596,6 @@
       "sha256": "377fa07ed05a95b64385af865b66d695c127a1086c0d85fe093c3eb5bebf3ebe",
       "executable": false
     },
-    "src/modules/operator-auth/accounts/schema/two-factor.sql": {
-      "sha256": "491e9b3d63b793f7bdfaf8ae88ceed1196c7c7742d3f9f67496f57fe60b02e58",
-      "executable": false
-    },
     "src/modules/operator-auth/accounts/settings-page.mjs": {
       "sha256": "8eecbcf219a666cdae4425e9f516710358994cde2248a768363c237c2abd628e",
       "executable": false
@@ -4581,7 +4605,7 @@
       "executable": false
     },
     "src/modules/operator-auth/accounts/store.mjs": {
-      "sha256": "4ac0e025d6561597060b1141b8a4e35a3a5927fd697176f4e6952e58aba01ade",
+      "sha256": "463f7e544eefa86035e9c23d72d60e04101834c6337738b9cbf7ffed23d2bb44",
       "executable": false
     },
     "src/modules/operator-auth/branding.mjs": {
@@ -4840,28 +4864,8 @@
       "sha256": "6b949a826dab8f63d70da4603e4da9d50d9071faf0e18684a66f86beec63ab03",
       "executable": false
     },
-    "src/modules/operator-auth/identity/two-factor/index.mjs": {
-      "sha256": "eb65f3d525d1dcb3e5034e6d9e3e5711cb4745cbbb11cf0c10c3d071f723ebc8",
-      "executable": false
-    },
-    "src/modules/operator-auth/identity/two-factor/page.mjs": {
-      "sha256": "e2c4bd2a03c46f51073e65e71464960fc3b58b0e6b8648aa63ee87d2a95a9b7b",
-      "executable": false
-    },
-    "src/modules/operator-auth/identity/two-factor/store.d.mts": {
-      "sha256": "daa5160f512b7ad997e14856444e6927e7b8399ff020a2412b73bedc8442f8b0",
-      "executable": false
-    },
-    "src/modules/operator-auth/identity/two-factor/store.mjs": {
-      "sha256": "dae775f228e7e3ff02aaef29ccf046306173246e109f187b01f8668ba1b1feb3",
-      "executable": false
-    },
-    "src/modules/operator-auth/identity/two-factor/totp.mjs": {
-      "sha256": "27e74651bafaaf5888a85c966e135c379567cbbac65bc98400d402b998213c6e",
-      "executable": false
-    },
     "src/modules/operator-auth/index.d.mts": {
-      "sha256": "80f79955c3ed5841fc402f5361abdfcaa04c48ce18e7c8bf8fda1161e4e39182",
+      "sha256": "86a221a11b3f5b5922a8f2d94cfbe56b0c557f1bad52eafb75f5b53eda0ae659",
       "executable": false
     },
     "src/modules/operator-auth/index.mjs": {
@@ -4885,7 +4889,7 @@
       "executable": false
     },
     "src/modules/operator-auth/page.mjs": {
-      "sha256": "afcb5bad5f3d175a38eb9a878a0beeb01ef2b702f91f2f581ae5a0ea60e71a96",
+      "sha256": "546ff9279dcd282c7d4f2444e48297961634cfb03d7a2c0416fd63f15d342a42",
       "executable": false
     },
     "src/modules/operator-auth/policy.d.mts": {
@@ -4909,7 +4913,7 @@
       "executable": false
     },
     "src/modules/operator-auth/routes.mjs": {
-      "sha256": "e1d9e98d0ed854604eec1394315d2be34ffa975a767fb19aca589312e0ec33aa",
+      "sha256": "ae375d3c64605d96a79f8e192c7f15a5dc76e17b8e16ebe9d31e3c7a83250c5d",
       "executable": false
     },
     "src/modules/operator-auth/SCHEDULED-POLICY.md": {
@@ -4945,7 +4949,7 @@
       "executable": false
     },
     "src/modules/operator-auth/service.mjs": {
-      "sha256": "d6259fa336bf63c4dfb329c9be19a88bf8e439052ce435fe8da4c0572eaedb50",
+      "sha256": "95223f5a274744470b1aeee735d9cc0a843d060f2f9579c4008816a476ba3d52",
       "executable": false
     },
     "src/modules/operator-auth/signin/index.d.mts": {
@@ -5941,7 +5945,7 @@
       "executable": false
     },
     "tests/compliance.test.mjs": {
-      "sha256": "817caf2e91d7ac697f7bb8a944fc1a3daf2fa3b6e2c6ff908cba45bbef96f0c5",
+      "sha256": "1414e1672bbfa6fbf56f1c0e03eb805669e6b69003aa6278da74fd5f1cadd74d",
       "executable": false
     },
     "tests/delivery.test.mjs": {
@@ -6193,7 +6197,7 @@
       "executable": false
     },
     "tests/journeys/two-factor.mjs": {
-      "sha256": "19171e4fc3411e4cf578d65400a1b29a84dd84943e2f048d2b1e56f1682a47ea",
+      "sha256": "b63bd048e073e7e30565ec9958a74daeea9221baf849818daf445019e3e8de40",
       "executable": false
     },
     "tests/journeys/worker.mjs": {

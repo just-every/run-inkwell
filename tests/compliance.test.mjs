@@ -429,12 +429,15 @@ test('Verified OIDC signer: public provider linking and sign-in require fresh si
   await h.post('/auth/dependencies/relink',{issuer},h.owner)
   await h.post('/.well-known/rer-link/callback',{issuer,code:'synthetic-inkwell-1'},h.owner)
   await h.post('/auth/settings/identity',{idpSignIn:true},h.owner)
-  const started=await h.post('/auth/oidc/auth/start',{returnTo:'/app'},'',303),authorization=new URL(started.headers.get('location'))
-  nonce=authorization.searchParams.get('nonce')
-  const callback=await h.send('/auth/oidc/auth/callback?'+new URLSearchParams({code:'synthetic-inkwell-2',state:authorization.searchParams.get('state'),iss:issuer}),undefined,started.cookie)
-  assert.equal(callback.status,303)
-  assert.equal(new URL(callback.headers.get('location'),h.origin).pathname,'/app','the complete OIDC protocol admits the existing signer')
-  const oidcCookie=callback.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
+  const signInWithOidc=async()=>{
+   const started=await h.post('/auth/oidc/auth/start',{returnTo:'/app'},'',303),authorization=new URL(started.headers.get('location'))
+   nonce=authorization.searchParams.get('nonce')
+   const callback=await h.send('/auth/oidc/auth/callback?'+new URLSearchParams({code:'synthetic-inkwell-2',state:authorization.searchParams.get('state'),iss:issuer}),undefined,started.cookie)
+   assert.equal(callback.status,303)
+   assert.equal(new URL(callback.headers.get('location'),h.origin).pathname,'/app','the complete OIDC protocol admits the existing signer')
+   return callback.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
+  }
+  const oidcCookie=await signInWithOidc()
   assert.equal((await h.send('/api/inkwell',undefined,oidcCookie)).value.actor.id,person.operatorId)
   const pdf=await PDFDocument.create();pdf.addPage([612,792])
   const open=async title=>{
@@ -456,5 +459,13 @@ test('Verified OIDC signer: public provider linking and sign-in require fresh si
   const code=(await h.mail(email,'signature code')).text.match(/\b\d{6}\b/)[0]
   await h.post('/auth/settings/identity',{idpSignIn:false},h.owner)
   await h.post(next.path+'/sign',{...body,commandId:crypto.randomUUID(),signatureCode:code},next.cookie,403)
+  // ADMIN-009 applies to non-SSO sessions, including already-signed-in owners.
+  await h.post('/auth/settings/identity',{idpSignIn:true},h.owner)
+  await h.post('/auth/two-factor/policy',{required:true},h.owner)
+  assert.equal((await h.send('/api/inkwell',undefined,h.owner)).status,401)
+  const sso=await signInWithOidc()
+  assert.equal((await h.send('/api/inkwell',undefined,sso)).value.actor.id,person.operatorId)
+  assert.equal((await h.send('/auth/session',undefined,sso)).value.kind,'oidc')
+  await h.post('/auth/two-factor/totp-enroll-options',{},sso,403)
  }finally{await h.close()}
 })

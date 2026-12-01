@@ -1,5 +1,5 @@
-import { deny } from '../../errors.mjs';
-import { emailDomain } from '../../policy.mjs';
+import { deny } from '../operator-auth/errors.mjs';
+import { emailDomain } from '../operator-auth/policy.mjs';
 
 export function admittedFactorSql(session) {
   return `(${session}.kind='oidc' OR ${session}.second_factor IS NOT NULL OR
@@ -27,12 +27,13 @@ export function factorStore(store) {
     },
     async setPolicy(actor, required, now) {
       const fence = store.actorFence(actor, now);
-      const row = await store.first(`UPDATE oa_two_factor_policy SET required=? WHERE singleton=1 AND ${fence.sql} RETURNING required`,
-        [Number(required), ...fence.args]);
+      const row = await store.first(`UPDATE oa_two_factor_policy SET required=? WHERE singleton=1 AND ${fence.sql}
+        AND EXISTS(SELECT 1 FROM oa_sessions s WHERE s.id=? AND ${admittedFactorSql('s')}) RETURNING required`,
+        [Number(required), ...fence.args, actor.id]);
       if (!row) deny('unauthenticated', 401);
     },
     async start(actor, { id, operation, payload, expiresAt }, now) {
-      const fence = store.actorFence(actor, now, { primaryOnly: true });
+      const fence = store.actorFence(actor, now);
       const route = provider(actor);
       const rows = await store.batch([
         ['DELETE FROM oa_two_factor_challenges WHERE expires_at<=?', [now]],
@@ -49,7 +50,7 @@ export function factorStore(store) {
     },
     async finish({ actor, challenge, now, newHash, method, enrollment, member, counter, recoveryHash }) {
       const operator = actor.operator.id;
-      const fence = store.actorFence(actor, now, { primaryOnly: true });
+      const fence = store.actorFence(actor, now);
       const route = provider(actor);
       const predicates = [fence.sql, route.sql];
       const args = [...fence.args, ...route.args];

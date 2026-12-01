@@ -2,7 +2,7 @@
 // current-version facts are rechecked in the same atomic D1 batch as writes.
 import { insist, Refusal, id, type Actor, type Env, type Envelope } from './model'
 import { noticeWrites } from './notices'
-import { admittedFactorSql } from '../modules/operator-auth/identity/two-factor/store.mjs'
+import { admittedFactorSql } from '../modules/operator-auth-two-factor/store.mjs'
 export interface Guard { sql: string; values: unknown[] }
 /** A Base member's Inkwell role (ACCESS-001): sender or viewer, viewer when none was chosen. */
 export const memberRoleSql = (operator: string) => `COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=${operator}),'viewer')`

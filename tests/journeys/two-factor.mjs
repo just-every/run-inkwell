@@ -19,15 +19,16 @@ function authenticatorCode(secret, offset = 0) {
 
 async function certificateText(bytes) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const pdf = await getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).pathname }).promise
+  const loading = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).pathname })
   try {
+    const pdf = await loading.promise
     const text = []
     for (let page = 1; page <= pdf.numPages; page++) {
       const content = await (await pdf.getPage(page)).getTextContent()
       text.push(...content.items.map(item => item.str))
     }
     return text.join(' ').replace(/\s+/g, ' ')
-  } finally { await pdf.destroy() }
+  } finally { await loading.destroy() }
 }
 
 export async function twoFactorJourney() {
@@ -114,6 +115,7 @@ export async function twoFactorJourney() {
     await expect(totpPage.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible()
     await expect(totpPage).toHaveURL(/returnTo=%2Fapp%3Ffactor%3Drequired/)
     await app.call('/api/inkwell/commands', { body: {}, cookie: oldMember, status: 401 })
+    await app.call('/auth/display-name', { body: { displayName: 'Pending member' }, cookie: oldMember, status: 401 })
     // Use the default continuation for the remainder of the browser journey.
     await totpPage.goto(app.origin + '/app')
     const totpSecret = await enrollTotp(totpPage)

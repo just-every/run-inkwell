@@ -1,10 +1,13 @@
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import QRCode from 'qrcode/lib/browser.js';
-import { constantEqual, opaqueToken } from '../../crypto.mjs';
-import { deny } from '../../errors.mjs';
-import { requirePost, sessionCookie } from '../../http.mjs';
-import { safeReturnTo } from '../../policy.mjs';
-import { decode, encode, utf8 } from '../oidc/aes-gcm.mjs';
+import { oaSessions } from '../operator-auth/accounts/oa.mjs';
+import { AuthStore } from '../operator-auth/accounts/store.mjs';
+import { configure } from '../operator-auth/config.mjs';
+import { constantEqual, opaqueToken } from '../operator-auth/crypto.mjs';
+import { deny } from '../operator-auth/errors.mjs';
+import { requirePost, sessionCookie } from '../operator-auth/http.mjs';
+import { safeReturnTo } from '../operator-auth/policy.mjs';
+import { decode, encode, utf8 } from '../operator-auth/identity/oidc/aes-gcm.mjs';
 import { factorStore } from './store.mjs';
 import { newAuthenticatorKey, sealedAuthenticatorKeys, verifyAuthenticatorCode } from './totp.mjs';
 
@@ -19,7 +22,10 @@ function recoveryCode() {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').match(/.{8}/g).join('-');
 }
 
-export function createTwoFactor({ config, store, clock, authenticatePrimary, hash }) {
+export function createTwoFactor({ db, config: input, clock = Date.now }) {
+  const config = configure(input);
+  const store = new AuthStore(db);
+  const { authenticate: authenticatePrimary, hash } = oaSessions({ config, store, clock });
   const data = factorStore(store);
   const keys = sealedAuthenticatorKeys(hash);
   const rpID = new URL(config.origin).hostname;
@@ -151,11 +157,22 @@ export function createTwoFactor({ config, store, clock, authenticatePrimary, has
   return {
     info,
     act,
-    async authenticate(request) {
+    async getSession(request) {
       const value = await access(request);
       if (!value || value.pending) return null;
-      const { actor, state } = value;
-      return state.secondFactor ? { ...actor, secondFactor: state.secondFactor } : actor;
+      const { hash: _, ...session } = value.actor;
+      return value.state.secondFactor ? { ...session, secondFactor: value.state.secondFactor } : session;
+    },
+    // Base's HTTP handlers keep their own origin, role and proof checks. A
+    // first-factor cookie is useful only to finish authentication or sign out.
+    async protect(request) {
+      if (!(await access(request))?.pending) return request;
+      const headers = new Headers(request.headers);
+      const cookies = headers.get('cookie').split(';').map(part => part.trim())
+        .filter(part => !part.startsWith(config.cookieName + '='));
+      if (cookies.length) headers.set('cookie', cookies.join('; '));
+      else headers.delete('cookie');
+      return new Request(request, { headers });
     },
   };
 }
