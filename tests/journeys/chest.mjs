@@ -23,13 +23,18 @@ const items = new Map(folders.map(folder => [folder.id, folder]))
 const originals = new Map(), receipts = new Map()
 const attempts = []
 let lostResponse = false
+const version = '2026-07-28'
 
 // Normal verification uses Chest's documented MCP door at the network boundary.
 // The live mode sends the same requests to a real local Chest with the same lost-response injection.
 async function chestEdge(request) {
-  const { jsonrpc, id, method, params: { name, arguments: args } } = await request.json()
+  const { jsonrpc, id, method, params: { name, arguments: args, _meta } } = await request.json()
   assert.equal(jsonrpc, '2.0')
   assert.equal(method, 'tools/call')
+  assert.equal(request.headers.get('mcp-protocol-version'), '2026-07-28')
+  assert.equal(request.headers.get('mcp-method'), method)
+  assert.equal(request.headers.get('mcp-name'), name)
+  assert.equal(_meta['io.modelcontextprotocol/protocolVersion'], '2026-07-28')
   const token = request.headers.get('authorization')?.slice('Bearer '.length)
   const reply = structuredContent => Response.json({ jsonrpc, id, result: { isError: false, structuredContent } })
   switch (name) {
@@ -40,8 +45,8 @@ async function chestEdge(request) {
       assert.equal(args.limit, 100)
       assert.equal(token === sourceAccess && args.parent === source || token === filingAccess && args.parent === destination, true)
       const children = [...items.values()].filter(item => item.parentId === args.parent)
-      return reply(args.parent === source && !args.cursor
-        ? { items: [], nextCursor: 'source-second-page' }
+      return reply(!args.cursor
+        ? { items: [], nextCursor: `${args.parent}-second-page` }
         : { items: children, nextCursor: null })
     }
     case 'chest.files.read': {
@@ -77,8 +82,13 @@ const chest = request => live ? fetch(request, { redirect: 'error', signal: Abor
 async function tool(token, name, args) {
   const id = crypto.randomUUID()
   const response = await chest(new Request(origin + '/mcp', {
-    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+    method: 'POST', headers: {
+      authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream',
+      'MCP-Protocol-Version': version, 'Mcp-Method': 'tools/call', 'Mcp-Name': name,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: {
+      name, arguments: args, _meta: { 'io.modelcontextprotocol/protocolVersion': version },
+    } }),
   }))
   assert.equal(response.status, 200, name)
   const body = await response.json()
@@ -118,7 +128,9 @@ function browserCookie(cookie, url) {
 }
 
 const pdf = await PDFDocument.create()
-pdf.addPage([612, 792]).drawText('Harbour Studio - Chest agreement', { x: 50, y: 730, size: 16 })
+const agreement = pdf.addPage([612, 792])
+agreement.drawText('Harbour Studio - Chest agreement', { x: 50, y: 730, size: 16 })
+agreement.drawText('{{signature:1}}', { x: 50, y: 620, size: 16 })
 const fixture = Buffer.from(await pdf.save()), filename = `chest-agreement-${crypto.randomUUID()}.pdf`
 const sourceFolder = await tool(fixtureAccess, 'chest.items.get', { id: source })
 const sourceItem = sourceFolder.item ?? sourceFolder
@@ -173,6 +185,7 @@ try {
   await prepare.getByRole('button', { name: 'New envelope', exact: true }).click()
   await prepare.getByRole('button', { name: 'Browse Chest PDFs' }).click()
   const picker = prepare.getByRole('group', { name: 'Chest', exact: true })
+  await expect(picker).toBeEnabled()
   if (!live) {
     await expect(picker.getByText('No PDFs on this page.')).toBeVisible()
     await picker.getByRole('button', { name: 'Next Chest page' }).click()
@@ -192,7 +205,7 @@ try {
   await prepare.getByRole('button', { name: 'Remove recipient 2' }).click()
   await prepare.getByLabel('Recipient 1 name').fill('Mara Quinn')
   await prepare.getByLabel('Recipient 1 email').fill('mara@harbour.example')
-  await prepare.getByRole('button', { name: /^Place field on page 1;/ }).press('Enter')
+  await expect(prepare.getByText(/Placed 1 field from the document/)).toBeVisible()
   const prepared = prepare.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/inkwell/commands' &&
     response.request().postDataJSON()?.command === 'envelope.prepare')
@@ -213,11 +226,18 @@ try {
   const panel = settings.getByRole('region', { name: 'Automatic filing', exact: true })
   await panel.getByLabel('Filing template', { exact: true }).selectOption(templateId)
   await panel.getByLabel('Filing provider', { exact: true }).selectOption('chest')
-  await panel.getByLabel('Chest folder ID', { exact: true }).fill(destination)
+  const folder = panel.getByLabel('Chest folder ID', { exact: true })
+  await folder.fill(destination)
   await panel.getByRole('checkbox', { name: 'Enable automatic filing for this template and provider' }).check()
   const save = panel.getByRole('button', { name: 'Save filing rule' })
   await expect(save).toBeDisabled()
-  await panel.getByRole('checkbox', { name: /I authorize automatic transfer/ }).check()
+  const consent = panel.getByRole('checkbox', { name: /I authorize automatic transfer/ })
+  await consent.check()
+  await folder.fill(destination + '-unapproved')
+  await expect(consent).not.toBeChecked()
+  await expect(save).toBeDisabled()
+  await folder.fill(destination)
+  await consent.check()
   await save.click()
   await expect(panel.getByRole('status').filter({ hasText: 'Filing rule saved.' })).toBeVisible()
 
@@ -226,6 +246,7 @@ try {
   assert.deepEqual(await artifact(app, envelopeId, 'document-0'), fixture)
   const { envelope } = (await app.call(`/api/inkwell/envelopes/${envelopeId}`, { cookie: app.owner })).value
   assert.equal(envelope.fields.length, 1)
+  assert.equal(envelope.fields[0].origin, 'text_tag')
   await app.command('envelope.approve', { id: envelopeId, eligible: true })
   const signer = await app.verify(email)
   await app.call(signer.path + '/sign', { cookie: signer.cookie, body: {
@@ -237,12 +258,25 @@ try {
   await refresh.click()
   await expect(panel.getByText(/Unconfirmed; retry verifies/)).toHaveCount(1)
   const retry = panel.getByRole('button', { name: 'Retry filing', exact: true })
+  if (!live) {
+    const uncertain = [...items.values()].find(item => item.name === attempts[0].name)
+    const original = originals.get(uncertain.id), version = uncertain.currentVersion
+    originals.set(uncertain.id, fixture)
+    uncertain.currentVersion = { ...version, sha256: hash(fixture), size: fixture.length }
+    await app.call('/api/inkwell/filing/retry', { cookie: app.owner, body: { id: envelopeId } })
+    const { jobs } = (await app.call('/api/inkwell/filing', { cookie: app.owner })).value
+    const affected = jobs.find(job => uncertain.name === `inkwell-${job.envelope_id}-${job.kind}.pdf`)
+    assert.equal(affected.state, 'uncertain')
+    assert.equal(attempts.length, 2, 'conflicting bytes never cause another upload')
+    originals.set(uncertain.id, original)
+    uncertain.currentVersion = version
+    receipts.clear()
+  }
   await retry.click()
   await expect(retry).toHaveCount(0)
   await expect(panel.getByText(/^Filed ·/)).toHaveCount(2)
   await app.call('/api/inkwell/filing/retry', { cookie: app.owner, body: { id: envelopeId } })
-  assert.equal(attempts.length, 3)
-  assert.equal(attempts[0].key, attempts[2].key, 'the uncertain upload replays its original Chest key')
+  assert.equal(attempts.length, 2, 'retry reconciles the existing file without another upload')
   assert.notEqual(attempts[0].key, attempts[1].key)
 
   const files = (await listDestination()).filter(item => item.name.startsWith(`inkwell-${envelopeId}-`))

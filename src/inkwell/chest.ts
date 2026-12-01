@@ -3,6 +3,7 @@ import { readBytes } from './body'
 import { insist, Refusal, sha256, type Env } from './model'
 
 const inlineLimit = 512 * 1024
+const protocolVersion = '2026-07-28'
 const unavailable = () => new Refusal('Chest could not confirm the requested file or folder. Check the Chest connection and access.', 502, 'chest_unavailable')
 const conflict = () => new Refusal('The Chest destination contains a different artifact.', 409, 'filing_conflict')
 type Json = Record<string, unknown>
@@ -31,8 +32,13 @@ async function callChest(origin: string, token: string, name: string, args: Json
   try {
     const response = await fetch(origin + '/mcp', {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30_000),
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+      headers: {
+        Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json',
+        'MCP-Protocol-Version': protocolVersion, 'Mcp-Method': 'tools/call', 'Mcp-Name': name,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: {
+        name, arguments: args, _meta: { 'io.modelcontextprotocol/protocolVersion': protocolVersion },
+      } }),
     })
     if (!response.ok) {
       await response.body?.cancel()
@@ -116,9 +122,37 @@ export async function chestFolder(origin: string, token: string, id: string) {
   return folder
 }
 
+async function verifyFiledArtifact(origin: string, token: string, id: string, parent: string, name: string, hash: string) {
+  const remote = await getItem(origin, token, id)
+  if (remote.parent !== parent || remote.name !== name || !isPdf(remote)) throw conflict()
+  const original = await readOriginal(origin, token, remote)
+  if (original.sha256 !== hash) throw conflict()
+  return { id: remote.id }
+}
+
 export async function fileChest(origin: string, token: string, parent: string, name: string, bytes: Uint8Array) {
   insist(bytes.length <= inlineLimit, 'The artifact exceeds Chest’s 512 KiB integration upload limit.', 413)
   const target = await chestFolder(origin, token, parent), hash = await sha256(bytes)
+  // A renewed grant may have a different replay history. Check the destination
+  // before uploading and verify any match using the current original bytes.
+  const cursors = new Set<string>()
+  let cursor: string | undefined
+  let existing: string | undefined
+  do {
+    const page = await listItems(origin, token, parent, cursor)
+    for (const entry of page.items) {
+      if (entry.name.toLowerCase() !== name.toLowerCase()) continue
+      if (existing || entry.name !== name || !isPdf(entry)) throw conflict()
+      existing = entry.id
+    }
+    cursor = page.nextCursor ?? undefined
+    if (cursor) {
+      if (cursors.has(cursor)) throw unavailable()
+      cursors.add(cursor)
+    }
+  } while (cursor)
+  if (existing) return verifyFiledArtifact(origin, token, existing, parent, name, hash)
+
   const upload = await callChest(origin, token, 'chest.files.upload', {
     parent, ...(validChestId(target.space) ? { space: target.space } : {}), name, filename: name,
     size: bytes.length, checksum: hash, base64: Buffer.from(bytes).toString('base64'),
@@ -126,9 +160,5 @@ export async function fileChest(origin: string, token: string, parent: string, n
   })
   const saved = record(upload.item ?? upload.file ?? upload)
   if (!validChestId(saved.id)) throw unavailable()
-  const remote = await getItem(origin, token, saved.id)
-  if (remote.parent !== parent || remote.name !== name || !isPdf(remote)) throw conflict()
-  const original = await readOriginal(origin, token, remote)
-  if (original.sha256 !== hash) throw conflict()
-  return { id: remote.id }
+  return verifyFiledArtifact(origin, token, saved.id, parent, name, hash)
 }
