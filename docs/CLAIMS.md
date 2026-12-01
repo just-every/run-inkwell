@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 73 done, 39 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `AGENT-005` | missing |  | [Contract status](../CONTRACT.md#status) |
 | `AGENT-006` | done | `tests/hubspot-envelope.test.mjs`, `tests/delivery.test.mjs`, `tests/journeys/hubspot.mjs`, `tests/journeys/filing.mjs`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-007` | done | `src/inkwell/template-maintenance.ts`, `src/ui/template-maintenance.tsx`, `tests/template-maintenance.test.mjs` | [Contract status](../CONTRACT.md#status) |
-| `AGENT-008` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `AGENT-008` | done | `tests/journeys/signer-assistant.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-009` | partial | `tests/agent-workflows.test.mjs`, `docs/agent-workflows.md` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-001` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-002` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |

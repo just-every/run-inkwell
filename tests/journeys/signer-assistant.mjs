@@ -26,7 +26,7 @@ try {
       { filename: 'maintenance.pdf', pdfBase64: await pdf([['Maintenance agreement.', 'Payment terms are Net 30.'], ['4. Termination.', 'Either party may give 30 days of written notice.']]), mode: 'sign' },
     ],
     signers: [{ name: 'Mara Quinn', email: 'mara@harbour.example', order: 1 }, { name: 'Alex Rivera', email: 'alex@harbour.example', order: 1 }],
-    fields: [signature, { ...signature, id: 'manager-signature', signer: 1, y: .7 }],
+    fields: [signature, { ...signature, id: 'date-signed', label: 'Date signed', type: 'date_signed', y: .7 }, { ...signature, id: 'manager-signature', signer: 1, y: .8 }],
   })
   const [invitation, managerInvitation] = (await app.command('envelope.approve', { id, eligible: true })).invitations
   const context = await app.browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -63,6 +63,8 @@ try {
   await expect(page.getByText('Enter your full name, then choose how to adopt your signature.', { exact: true })).toBeVisible()
   await page.getByLabel('Language / Idioma').selectOption('es')
   await expect(page.getByText('Escribe tu nombre completo y elige cómo adoptar tu firma.', { exact: true })).toBeVisible()
+  await page.getByLabel('Campo que quieres entender').selectOption('date-signed')
+  await expect(page.getByText('La fecha de firma se completa automáticamente cuando firmas.', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'Pregunta sobre el documento' }).fill('¿Cuál es el plazo de preaviso para rescindir el contrato?')
   await page.getByRole('button', { name: 'Preguntar en privado' }).click()
   await expect(page.getByText('Página 2', { exact: true })).toBeVisible()
@@ -80,6 +82,7 @@ try {
   await expect(page.locator('.iw-sign-fields').getByRole('textbox', { name: 'Signature' })).toHaveValue('')
   await ask(page, termination)
   await expect(assistant.getByText('Page 2', { exact: true })).toBeVisible()
+  await expect(assistant.locator('blockquote')).toContainText('Termination.')
   await expect(assistant.locator('blockquote')).toContainText('30 days of written notice')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'assistant fits the phone screen')
 
@@ -97,6 +100,7 @@ try {
 
   await page.getByRole('button', { name: 'Share question with sender' }).click()
   await expect(page.getByText('Question shared with the sender in Document comments.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Share question with sender' })).toHaveCount(0)
   assert.equal(writes.length, 1)
   assert.equal(writes[0].page, 1, 'the comment uses the signer-visible page index')
   assert.deepEqual(writes[0].audience, ['sender', 'recipient:0'])
@@ -110,6 +114,14 @@ try {
   const envelope = await (await ownerContext.request.get(`${app.origin}/api/inkwell/envelopes/${id}`)).json()
   assert.equal(envelope.envelope.status, 'awaiting_signature')
   assert.ok(envelope.envelope.signers.every(signer => !signer.signedAt))
+
+  const sender = await ownerContext.newPage()
+  await sender.goto(`${app.origin}/app`)
+  await sender.getByRole('row', { name: new RegExp(title) }).click()
+  const senderComments = sender.getByRole('region', { name: 'Document comments', exact: true })
+  await senderComments.locator('summary').click()
+  await expect(senderComments.getByText(termination, { exact: true })).toBeVisible()
+  await expect(senderComments.getByText(hidden, { exact: true })).toHaveCount(0)
 
   const manager = await app.browser.newPage({ viewport: { width: 1440, height: 900 } })
   await openSigning(manager, managerInvitation)
