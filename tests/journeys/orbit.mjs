@@ -28,7 +28,7 @@ try {
     const page = await context.newPage()
     page.setDefaultTimeout(15_000)
     await page.goto(app.origin + '/app')
-    await page.getByRole('button', { name: 'Templates', exact: true }).click()
+    await page.getByRole('button', { name: width === 1440 ? 'Settings' : 'Templates', exact: true }).click()
     await page.getByRole('button', { name: 'Prepare from Orbit', exact: true }).click()
     await page.getByLabel('Orbit deal', { exact: true }).selectOption(deal.id)
     await page.getByLabel('Agreement template', { exact: true }).selectOption(template.id)

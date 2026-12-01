@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "23468b5e1efd34faac2a5f1352ec542e9292bd8d9e6fba0cf4b10f260a7d2de6",
+      "sha256": "ad435e42de2c6293cabab20a2d1b8f8f32a74fe5b250eb4140f068a720594a2d",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "830cc74340f81c13a911fd9b53fba9c83519118921d7c889a3a9ee7fc3c963cf",
+      "sha256": "c80a9765e1b50fa4d353f81f0c50c252a2da2ae8598d4407e7b8b10ab4047371",
       "executable": false
     },
     "DEMO.md": {
@@ -305,7 +305,7 @@
       "executable": false
     },
     "docs/send-an-agreement.md": {
-      "sha256": "2ea92fbeaa0e11a9fb1e2611042c346b5fb69fd19ff97c302c3819b1bcf03ba5",
+      "sha256": "ebd8d6bc7bd648143f6582f65e04546a9025bcc9e6521e0d0d8453add90b8b1b",
       "executable": false
     },
     "docs/send-policies.md": {
@@ -1929,7 +1929,7 @@
       "executable": false
     },
     "src/inkwell/body.ts": {
-      "sha256": "a46a6b27132c2b9d4a03da7b2220c57e68135aa9a624b42250551450517bdba0",
+      "sha256": "9f88b7a8f215a6777b4fb4fe797cc0082368ff3e7165c7345578a4eea99d6bf6",
       "executable": false
     },
     "src/inkwell/bounces.ts": {
@@ -2117,7 +2117,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "15fd6b77d5a8c140c79a23ea972f598c872e7853d4c446e5076494a5aa2ec5ba",
+      "sha256": "de7ed9ebaa171bdaec97e0555335a33a3ce64d0545b1c7366d2e0071a96aa03b",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -2349,7 +2349,7 @@
       "executable": false
     },
     "src/inkwell/orbit-envelope.ts": {
-      "sha256": "8da309a41bb9102c7b41343345f61b5124b5a6ffd8b1a5f775fa679d1ef1de4b",
+      "sha256": "fc01a52ad334b4f503af8d39f37fa1a4f4ed90ed06800cac2ca92475f9acf448",
       "executable": false
     },
     "src/inkwell/orbit-fields.ts": {
@@ -2417,7 +2417,7 @@
       "executable": false
     },
     "src/inkwell/prefill.ts": {
-      "sha256": "7c59057841d175cdb7a1b472d3a8e5b3cb01b881694734ebd45b2e6d5ffb2803",
+      "sha256": "abb61d5ea5ee522931070e738a365681c3a1271e12ff2bddeac85020141467b8",
       "executable": false
     },
     "src/inkwell/progress.ts": {
@@ -2685,7 +2685,7 @@
       "executable": false
     },
     "src/inkwell/templates.ts": {
-      "sha256": "94f40be5760497e9335b05d47d6267796df820170f6aa9dd88f14df96eae650a",
+      "sha256": "64fbd6db2ae0cd278616f8deed7d93ffcaaedbc8599a17449a7165ef3f6effa9",
       "executable": false
     },
     "src/inkwell/test-mode.ts": {
@@ -5605,7 +5605,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "9dd715d719b18449abd407fe10d2ce07b0db8c564d4fc3437c23bbe4d82f5a3b",
+      "sha256": "6018af35bbc78dae4a5f47efdce733645d5594feeefab2aba2187ecb761a8068",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
@@ -5721,7 +5721,7 @@
       "executable": false
     },
     "src/ui/operator-app.tsx": {
-      "sha256": "e11f38d8242d2e790732aef91367d4016beb2c74a93af70a381db15ae38e094c",
+      "sha256": "4158e4e835ce37a12b62745135417365433ba01425d4fd2d7376d7ce68eb7b75",
       "executable": false
     },
     "src/ui/orbit-launch.tsx": {
@@ -5865,7 +5865,7 @@
       "executable": false
     },
     "src/ui/templates.tsx": {
-      "sha256": "ce1881e52cb7320c45f7fe3427adc4ebc8cb68d31faebdb5c87bd0d2b4a64143",
+      "sha256": "1d6974e7b186fbbc43eeca2cc16d2c75ed1cb379c60b28bb8cc85f445bbfb709",
       "executable": false
     },
     "src/ui/tooltip-button.tsx": {
@@ -6109,7 +6109,7 @@
       "executable": false
     },
     "tests/journeys/orbit.mjs": {
-      "sha256": "9b7a4b295f11d755179159e30ec8651f28f64beb23efe1ea30a4519ff62581e6",
+      "sha256": "62c6b0d99d705b7247a8045ba22f699aade0c437aac67dac924c707b598e5ec7",
       "executable": false
     },
     "tests/journeys/payments.mjs": {
@@ -6193,11 +6193,11 @@
       "executable": false
     },
     "tests/orbit-edge.mjs": {
-      "sha256": "15062e78cf94a8f43be4d2119e2fc2a821881f598892652e1389c67f07400318",
+      "sha256": "a1bb175bc7b45e4692985664745a60e0c4b1aaf7d32931ef45cf4d94d3f318ff",
       "executable": false
     },
     "tests/orbit-envelope.test.mjs": {
-      "sha256": "d0b0549f58d8b33df73da11418507c5ba769e2fcf9a3a619df76a4586b87e8e2",
+      "sha256": "e5eff099afa2ab2e0b47418af86100457667e08d9182f79254e1ba6bd7ddb5ea",
       "executable": false
     },
     "tests/own-signing.test.mjs": {

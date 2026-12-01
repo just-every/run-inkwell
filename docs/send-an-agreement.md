@@ -242,14 +242,21 @@ The installation owner sets `ORBIT_ORIGIN` to their company's Orbit origin and
 `ORBIT_ACCESS_TOKEN` as a private Worker binding. Use an
 [Orbit API credential](https://run-orbit.com/docs/api-credentials) with
 `deal.read`, the deals senders should be able to select, and `title`
-plus the fields senders should be able to import. Use HTTPS for a hosted
-Orbit installation.
+plus the fields senders should be able to import. Every Inkwell owner,
+admin and sender can choose from this same set of deals. Keep the grant
+within your company's Orbit installation and scope it to the records
+and fields those people may use. Use HTTPS for a hosted Orbit installation.
 
-In Inkwell, open **Templates → Prepare from Orbit**. Choose a deal and a
-template with business fields. Fill the template's recipient roles and
-choose the Orbit source for each field you want to prefill. A mapped
-deal value fills a USD number field in dollars or a text field in cents.
-An expected-close timestamp fills a date field using its UTC date.
+In Inkwell, open **Templates → Prepare from Orbit**. Owners and admins
+can also open it in **Settings → Orbit**. Choose a deal and a template with
+business fields, fill its recipient roles and choose an Orbit source
+for each field you want to prefill. You can map the title, stage ID,
+value, company ID, expected close, owner ID and products. Unmapped
+fields keep their template defaults. A mapped deal value fills a USD
+number field in dollars or a text field in cents. An expected-close
+timestamp fills a date field using its UTC date. Products map to exact
+option labels in a checkbox group or a comma-separated list in a text field.
+Empty or incompatible values block preparation so you can change the mapping.
 Mapped fields default to read-only for recipients.
 
 Select **Prepare Orbit draft** to open the draft and review the values,

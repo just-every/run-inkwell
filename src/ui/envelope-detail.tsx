@@ -11,7 +11,7 @@ import { RoutingPreview, routingRuleText } from './routing-rules'
 // make one, the files, the integrity check, the audit trail, and voiding or erasure. The panel's body scrolls; the
 // decision the panel asks for (approve, or review and sign) sits in its foot, always in view.
 import { useEffect, useState } from 'react'
-import { command, request, dateTime, zonedAndUtc, canEdit, type Actor, type Envelope, type Signer } from './types'
+import { command, request, dateTime, zonedAndUtc, canEdit, type Actor, type Envelope, type Field, type Signer } from './types'
 import { EnvelopeShares } from './envelope-shares'
 import { ErrorNotice, useAction } from './feedback'
 import { PdfViewer } from './pdf-viewer'
@@ -94,9 +94,17 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const me = (email: string) => email.toLowerCase() === actor.email.toLowerCase()
   // ROUTE-004: a draft waiting for internal approval is not approved again by its sender.
   const deciding = envelope.status === 'prepared' && mayEdit && envelope.internalApproval?.state !== 'pending', signingHere = Boolean(envelope.ownSigningAvailable)
-  const orbitPrefills = envelope.status === 'prepared' && envelope.events.some(event => event.action === 'orbit.record_prepared')
-    ? envelope.fields.filter(field => field.prefill?.source.startsWith('Orbit deal '))
-    : []
+  const orbitEvent = envelope.status === 'prepared' ? envelope.events.find(event => event.action === 'orbit.record_prepared') : undefined
+  const orbitMappings = orbitEvent?.detail?.mappings as { field: string; property: string }[] | undefined
+  const originalFields = orbitEvent ? envelope.events.find(event => event.action === 'envelope.prepared')?.detail?.fields as Field[] | undefined : undefined
+  const orbitPrefills = envelope.fields.flatMap(field => {
+    const mapping = orbitMappings?.find(item => item.field === field.id)
+    const original = originalFields?.find(item => item.id === field.id)
+    const prefill = field.prefill
+    return mapping && prefill?.source === `Orbit deal ${orbitEvent?.detail?.dealId}.${mapping.property}` && prefill.value === original?.prefill?.value
+      ? [{ field, prefill }]
+      : []
+  })
   // DELIV-006: correct is offered to whoever may change the envelope while it is open for signing.
   const correctable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && Date.parse(envelope.expiresAt) > Date.now()
   const remindable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && !envelope.manualInvitationAvailable && !signingHere && turn.some(index => !envelope.signers[index].inPerson && envelope.signers[index].paper?.status !== 'pending')
@@ -132,10 +140,10 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     <EnvelopeFollowup key={envelope.id} envelope={envelope} editable={mayEdit} refresh={refresh} />
     {orbitPrefills.length > 0 && <section className="iw-stack" aria-label="Orbit values">
       <h3>Orbit values</h3>
-      <dl className="iw-stack">{orbitPrefills.map(field => <div key={field.id}>
+      <dl className="iw-stack">{orbitPrefills.map(({ field, prefill }) => <div key={field.id}>
         <dt>{field.label}</dt>
-        <dd style={{ overflowWrap: 'anywhere' }}>{displayFieldValue(field, field.prefill!.value)}</dd>
-        <dd style={{ overflowWrap: 'anywhere' }}>Source: {field.prefill!.source}{field.readOnly && ' · Read-only for recipients'}</dd>
+        <dd style={{ overflowWrap: 'anywhere' }}>{displayFieldValue(field, prefill.value)}</dd>
+        <dd style={{ overflowWrap: 'anywhere' }}>Source: {prefill.source}{field.readOnly && ' · Read-only for recipients'}</dd>
       </div>)}</dl>
     </section>}
     <InternalApprovalStatus envelope={envelope} refresh={refresh} />

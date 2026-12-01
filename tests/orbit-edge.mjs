@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 
-export const deal = { id: 'deal-42', title: 'Harbour supply agreement', value_cents: 4_860_025, expected_close_at: '2026-12-07T00:00:00Z' }
+export const deal = { id: 'deal-42', title: 'Harbour supply agreement', value_cents: 4_860_025,
+  expected_close_at: '2026-12-07T00:00:00Z', products: ['Supply, installation', 'Support'] }
 
 export async function orbitFixture() {
   const credential = randomUUID()

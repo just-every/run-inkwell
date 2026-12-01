@@ -27,12 +27,12 @@ export function normalizePrefill(field: Field, raw: Field) {
 
 /** Templates and prepared envelopes accept a map from the sending API client keyed by field ID, or by a document field's
  * own name (PREP-007), which fills every field carrying it; unknown targets refuse the entire draft. */
-export function applyPrefillPayload(fields: Field[], payload: unknown, where = 'this template'): Field[] {
+export function applyPrefillPayload(fields: Field[], payload: unknown, where = 'this template', matchNames = true): Field[] {
   if (payload === undefined) return fields
   const entries = object(payload)
-  for (const key of Object.keys(entries)) insist(fields.some(field => field.id === key || field.name === key), `Prefill only fields in ${where}: ${key.slice(0, 200)} is not one.`)
+  for (const key of Object.keys(entries)) insist(fields.some(field => field.id === key || (matchNames && field.name === key)), `Prefill only fields in ${where}: ${key.slice(0, 200)} is not one.`)
   return fields.map(field => {
-    const key = Object.hasOwn(entries, field.id) ? field.id : field.name !== undefined && Object.hasOwn(entries, field.name) ? field.name : undefined
+    const key = Object.hasOwn(entries, field.id) ? field.id : matchNames && field.name !== undefined && Object.hasOwn(entries, field.name) ? field.name : undefined
     if (key === undefined) return field
     // A person starting a new template send may explicitly clear a saved business default.
     if (entries[key] === null) {

@@ -6,7 +6,7 @@ import { generatedField } from '../inkwell/business-fields'
 import { CustomEnvelopeFields } from './envelope-metadata'
 import { TemplateComposition } from './template-composition'
 import { TemplateMaintenance } from './template-maintenance'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { command, request, type ApprovalRule, type Field, type SigningGroup } from './types'
 import { GroupChoice, groupSummary, useSigningGroups } from './signing-groups'
 import type { RoutingRule } from '../inkwell/model'
@@ -36,7 +36,6 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   const [editing, setEditing] = useState<Template>()
   const [using, setUsing] = useState<Template>()
   const [launchingOrbit, setLaunchingOrbit] = useState(false)
-  const [orbitChoice, setOrbitChoice] = useState<{ deal: OrbitDeal; template: Template }>()
   const [selected, setSelected] = useState<Template[]>([])
   const [combining, setCombining] = useState(false)
   const action = useAction()
@@ -46,8 +45,7 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   if (creating || editing) return <PrepareEnvelope asTemplate template={editing} folders={folders.filter(f => f.access !== 'use')} defaultFolder={shownFolder && shownFolder.access !== 'use' ? shownFolder.id : ''} onCancel={() => { setCreating(false); setEditing(undefined) }} onSaved={async () => { await load(); setCreating(false); setEditing(undefined) }} />
   if (combining) return <TemplateComposition templates={selected} onCancel={() => setCombining(false)} onSent={onSent} />
   if (using) return <SendFromTemplate template={using} onCancel={() => setUsing(undefined)} onSent={onSent} />
-  if (orbitChoice) return <SendFromTemplate template={orbitChoice.template} orbit={orbitChoice.deal} onCancel={() => setOrbitChoice(undefined)} onSent={onSent} />
-  if (launchingOrbit) return <OrbitLaunch onCancel={() => setLaunchingOrbit(false)} onChoose={(deal, template) => setOrbitChoice({ deal, template })} />
+  if (launchingOrbit) return <OrbitPreparation onCancel={() => setLaunchingOrbit(false)} onPrepared={onSent} />
   return <><BulkSend templates={templates??[]} onOpen={id=>void onSent(id)} /><section className="iw-panel iw-stack">
     <div className="iw-section-head"><div><h2>Your templates</h2><p className="iw-muted">A template keeps the PDF, roles, fields, messages, reminders and expiry. Sending asks only who fills each role.</p></div><div className="iw-actions">
       <button type="button" className="iw-fit" onClick={() => setLaunchingOrbit(true)}>Prepare from Orbit</button>
@@ -62,11 +60,19 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   </section></>
 }
 
+export function OrbitPreparation({ onCancel, onPrepared }: { onCancel: () => void; onPrepared: (id: string) => Promise<void> }) {
+  const [choice, setChoice] = useState<{ deal: OrbitDeal; template: Template }>()
+  return choice
+    ? <SendFromTemplate template={choice.template} orbit={choice.deal} onCancel={() => setChoice(undefined)} onSent={onPrepared} />
+    : <OrbitLaunch onCancel={onCancel} onChoose={(deal, template) => setChoice({ deal, template })} />
+}
+
 function SendFromTemplate({ template, orbit, onCancel, onSent }: { template: Template; orbit?: OrbitDeal; onCancel: () => void; onSent: (id: string) => Promise<void> }) {
   const [customFields,setCustomFields]=useState(template.customFields??[])
   const [prefillFields,setPrefillFields]=useState(template.fields)
   const [mappings, setMappings] = useState<OrbitMapping[]>([])
   const [orbitConsent, setOrbitConsent] = useState(false)
+  const orbitCommand = useRef<{ input: string; id: string }>(undefined)
   const businessFields=prefillFields.filter(field=>!generatedField(field)&&!field.calculation)
   const [people, setPeople] = useState<Person[]>(template.roles.map(() => ({ name: '', email: '', phone: '', accessCode: '' })))
   const action = useAction()
@@ -77,9 +83,15 @@ function SendFromTemplate({ template, orbit, onCancel, onSent }: { template: Tem
     event.preventDefault()
     await action.run(async () => {
       const recipients = people.map(({ accessCode, ...person }, i) => chosen[i] ? { group: chosen[i]!.id } : ({ ...person, ...(template.roles[i].accessCode ? { accessCode } : {}) }))
-      const { id } = orbit
-        ? await request<{ id: string }>('/api/inkwell/orbit/prepare', { commandId: crypto.randomUUID(), recordId: orbit.id, templateId: template.id, recipients, mappings, consent: orbitConsent, customFields })
-        : await command<{ id: string }>('template.use', { id: template.id, customFields, recipients, prefill: Object.fromEntries(businessFields.map(field => [field.id, field.prefill ? { ...field.prefill, readOnly: Boolean(field.readOnly) } : null])) })
+      if (orbit) {
+        const input = { recordId: orbit.id, templateId: template.id, templateVersion: template.version ?? 1, recipients, mappings, consent: orbitConsent, customFields }
+        const serialized = JSON.stringify(input)
+        if (orbitCommand.current?.input !== serialized) orbitCommand.current = { input: serialized, id: crypto.randomUUID() }
+        const { id } = await request<{ id: string }>('/api/inkwell/orbit/prepare', { commandId: orbitCommand.current.id, ...input })
+        await onSent(id)
+        return
+      }
+      const { id } = await command<{ id: string }>('template.use', { id: template.id, customFields, recipients, prefill: Object.fromEntries(businessFields.map(field => [field.id, field.prefill ? { ...field.prefill, readOnly: Boolean(field.readOnly) } : null])) })
       await onSent(id)
     })
   }

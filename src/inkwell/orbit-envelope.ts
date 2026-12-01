@@ -1,7 +1,8 @@
 import { appendEvent, insist, object, Refusal, text, type Env } from './model'
 import type { CommandContext } from './envelopes'
-import { loadTemplate, useTemplate } from './templates'
+import { loadTemplate, useTemplate, versionOf } from './templates'
 import { generatedField } from './business-fields'
+import { readBytes } from './body'
 import { orbitDealFields, type OrbitDealField } from './orbit-fields'
 
 const consentStatement = 'I authorize Inkwell to read this Orbit deal and merge the mapped fields into this draft.'
@@ -39,9 +40,8 @@ async function readOrbit(env: Env, path: string, fields: readonly string[]) {
     throw new Refusal('Orbit could not return deals. Try again.', 502)
   }
   try {
-    const body = await response.text()
-    insist(body.length <= 1_000_000, 'Orbit returned too much data.', 502)
-    return object(JSON.parse(body))
+    const body = await readBytes(response, 1_000_000)
+    return { origin: config.origin, data: object(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body))) }
   } catch {
     throw new Refusal('Orbit returned an invalid response.', 502)
   }
@@ -60,11 +60,12 @@ function dealValue(raw: unknown, property: OrbitDealField, type: string) {
     return Number.isFinite(instant) ? new Date(instant).toISOString().slice(0, 10) : ''
   }
   if (typeof raw === 'string' || typeof raw === 'number') return String(raw)
-  return Array.isArray(raw) && raw.every(item => typeof item === 'string') ? raw.join(', ') : ''
+  if (property !== 'products' || !Array.isArray(raw) || !raw.length || !raw.every(item => typeof item === 'string')) return ''
+  return type === 'checkbox_group' ? JSON.stringify(raw) : raw.join(', ')
 }
 
 export async function listOrbitDeals(env: Env) {
-  const { deals } = await readOrbit(env, '', ['title'])
+  const { data: { deals } } = await readOrbit(env, '', ['title'])
   insist(Array.isArray(deals) && deals.length <= 100, 'Orbit returned an invalid deal list.', 502)
   return deals.map(deal => {
     insist(validDealId(deal?.id) && typeof deal.title === 'string' && deal.title.trim().length > 0, 'Orbit returned an invalid deal.', 502)
@@ -79,6 +80,7 @@ export async function prepareOrbitEnvelope(env: Env, context: CommandContext, in
   insist(input.send === undefined || input.send === false, 'Prepare an Orbit draft and approve it separately.')
   const templateId = text(input.templateId, 'a template ID')
   const { template, row } = await loadTemplate(env, context.actor, templateId, 'use')
+  insist(input.templateVersion === versionOf(template), 'The template changed. Go back and choose it again.', 409)
   insist(Array.isArray(input.mappings) && input.mappings.length >= 1 && input.mappings.length <= 100, 'Map 1–100 template fields.')
   const mappings = input.mappings.map(raw => {
     const mapping = object(raw)
@@ -88,12 +90,12 @@ export async function prepareOrbitEnvelope(env: Env, context: CommandContext, in
     insist(typeof mapping.property === 'string' && Object.hasOwn(orbitDealFields, mapping.property), 'Choose a readable Orbit deal field.')
     const property = mapping.property as OrbitDealField
     insist(mapping.readOnly === undefined || typeof mapping.readOnly === 'boolean', 'Choose whether the mapped field is read-only.')
-    return { field, property, readOnly: Boolean(field.readOnly || mapping.readOnly) }
+    return { field, property, readOnly: Boolean(field.readOnly || mapping.readOnly !== false) }
   })
   insist(new Set(mappings.map(mapping => mapping.field.id)).size === mappings.length, 'Map each template field once.')
 
-  const result = await readOrbit(env, '/' + encodeURIComponent(dealId), mappings.map(mapping => mapping.property))
-  const deal = result.deal as Record<string, unknown> | undefined
+  const { origin, data } = await readOrbit(env, '/' + encodeURIComponent(dealId), mappings.map(mapping => mapping.property))
+  const deal = data.deal as Record<string, unknown> | undefined
   insist(deal?.id === dealId, 'Orbit returned a different or invalid deal.', 502)
   const prefill = Object.fromEntries(mappings.map(({ field, property, readOnly }) => {
     const value = dealValue(deal[property], property, field.type)
@@ -107,8 +109,10 @@ export async function prepareOrbitEnvelope(env: Env, context: CommandContext, in
       values: [templateId, row.data],
     }],
     crm: {
+      prefillById: true,
       prepare: envelope => appendEvent(envelope, 'orbit.record_prepared', context.actor.id, {
-        dealId, templateId, mappings: mappings.map(({ field, property, readOnly }) => ({ field: field.id, property, readOnly })), consent: consentStatement,
+        origin, dealId, templateId, templateVersion: versionOf(template),
+        mappings: mappings.map(({ field, property, readOnly }) => ({ field: field.id, property, readOnly })), consent: consentStatement,
       }),
       writes: async () => [],
     },
