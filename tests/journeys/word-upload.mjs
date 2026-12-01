@@ -23,6 +23,7 @@ const socketDir = await mkdtemp(resolve('.cache/word-'))
 const socket = join(socketDir, 'converter.sock')
 let app, container
 let conversions = 0
+let abandonedUploadId, lastOriginalPath, lastFingerprint
 
 async function networkEdge(request) {
   if (request.url !== converterUrl) return
@@ -154,6 +155,19 @@ try {
       await expect(offers).toContainText('Harbour Word template')
       await offers.getByRole('button', { name: 'Ignore' }).click()
       await expect(page.getByRole('checkbox', { name: /Select field 1: Customer signature/ })).toBeVisible()
+
+      const added = page.waitForResponse(response => response.url() === path && response.request().method() === 'POST')
+      await page.getByLabel('Additional PDF or Word document', { exact: true }).setInputFiles({
+        name: 'Second agreement.docx', mimeType: DOCX, buffer: agreement,
+      })
+      abandonedUploadId = (await added).headers()['x-inkwell-upload-id']
+      assert.ok(abandonedUploadId)
+      await expect(page.getByRole('checkbox', { name: /Select field 2: Customer signature/ })).toBeVisible()
+      await expect(offers).toContainText('Harbour Word template')
+      await page.getByRole('button', { name: 'Remove Second agreement.pdf', exact: true }).click()
+      await expect(offers).toHaveCount(0)
+      await expect(page.getByRole('checkbox', { name: /Select field 2: Customer signature/ })).toHaveCount(0)
+      await expect(page.getByRole('checkbox', { name: /Select field 1: Customer signature/ })).toBeVisible()
     }
     const title = `Harbour Word agreement ${width}`, email = `customer.${width}@harbour.example`
     await page.getByLabel('Envelope title').fill(title)
@@ -173,6 +187,8 @@ try {
     assert.deepEqual(envelope.fields.map(field => [field.type, field.name, field.signer]), [['signature', 'Customer signature', 0]])
     const stored = await page.request.get(recordPath + '/artifacts/original')
     assert.equal(digest(await stored.body()), fingerprint)
+    lastOriginalPath = recordPath + '/artifacts/original'
+    lastFingerprint = fingerprint
 
     await eligible.check()
     await page.getByRole('button', { name: 'Approve and invite first recipient' }).click()
@@ -214,7 +230,30 @@ try {
     await signer.close()
     await owner.close()
   }
-  assert.equal(conversions, 3, 'the two successful uploads and one invalid package each request conversion once')
+  assert.equal(conversions, 4, 'each Word selection requests conversion once')
+  const otherEmail = 'other-sender@harbour.example'
+  await app.call('/auth/invite', { body: { email: otherEmail, displayName: 'Other Sender', role: 'member' }, cookie: app.owner, status: 202 })
+  const confirmation = new URL(app.mail(otherEmail, '').text.match(/http:\/\/[^\s]+\/auth\/confirm\?token=[^\s]+/)[0])
+  const other = (await app.call('/auth/confirm', { body: { token: confirmation.searchParams.get('token') }, status: 303 })).cookie
+  const { value: { actor: otherActor } } = await app.call('/api/inkwell', { cookie: other })
+  await app.command('member.role', { operatorId: otherActor.id, role: 'sender' })
+  const fields = '/api/inkwell/documents/fields', body = { uploadId: abandonedUploadId }
+  await app.call(fields, { body, cookie: app.owner })
+  await app.call(fields, { body, cookie: other, status: 404 })
+  await app.call('/api/inkwell/templates/match', { body, cookie: other, status: 404 })
+  const { value: pdfUpload } = await app.call('/api/inkwell/documents/uploads', {
+    body: { filename: 'unfinished.pdf', bytes: 100 }, cookie: app.owner,
+  })
+  const expiry = await app.db.prepare('SELECT expires_at FROM iw_pdf_uploads WHERE id=?').bind(abandonedUploadId).first()
+  await app.scheduled(expiry.expires_at - 1)
+  await app.call(fields, { body, cookie: app.owner })
+  await app.scheduled(expiry.expires_at)
+  await app.call(fields, { body, cookie: app.owner, status: 404 })
+  await app.call(fields, { body: { uploadId: pdfUpload.id }, cookie: app.owner, status: 409 })
+  assert.equal(await app.db.prepare('SELECT 1 FROM iw_pdf_upload_parts WHERE upload_id=?').bind(abandonedUploadId).first(), null)
+  const saved = await fetch(lastOriginalPath, { headers: { cookie: app.owner } })
+  assert.equal(saved.status, 200)
+  assert.equal(digest(Buffer.from(await saved.arrayBuffer())), lastFingerprint, 'cleanup preserves the fingerprinted original')
   console.log('PREP-001 passed at 1440 and 390: real DOCX conversion, table and image preview, automatic signature, template offer and matching PDF fingerprints')
 } catch (error) {
   if (app) await screenshots(app.browser, 'word-upload-failure')

@@ -1002,6 +1002,9 @@ test('TMPL-005: a fresh copy of a template W-9 is offered that template with its
  const [offer]=(await match(fresh,xena.cookie)).matches
  assert.equal(offer.template.id,templateId);assert.equal(offer.method,'text')
  assert.ok(offer.confidence>=80&&offer.confidence<100,`a fresh copy matches by page text below 100% (${offer.confidence})`)
+ const reordered=await PDFDocument.create()
+ for(const page of await reordered.copyPages(await PDFDocument.load(w9),[1,0]))reordered.addPage(page)
+ assert.deepEqual((await match(Buffer.from(await reordered.save()),xena.cookie)).matches,[],'text must match on the pages where the fields will be placed')
  assert.deepEqual((await match(await agreementPdf(),xena.cookie)).matches,[],'an unrelated agreement on the same pages is offered nothing')
  assert.deepEqual((await match(Buffer.from(original),xena.cookie)).matches,[],'a different document is offered nothing')
  assert.deepEqual((await match(fresh,yuri.cookie)).matches,[],'a sender who may not use the template is offered nothing')

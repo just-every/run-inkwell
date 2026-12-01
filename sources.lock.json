@@ -178,7 +178,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b9a5e6cbbb42119ad8e0d813335529bff53e35176904995e1206fc5b764676c4",
+      "sha256": "7762d8d783d7a8cc7f9b2c88563c688a5e9800be7dded81172d1168ea4e54253",
       "executable": false
     },
     "agent-surface.json": {
@@ -202,7 +202,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6d1d70e388833e9dd1b9b2a49883228422c074e037e83d81666dd3e1f9d57f87",
+      "sha256": "20d8467fb07210a83e638b584ce00e40e45346a08a4b0b5d086a09d9b60307ca",
       "executable": false
     },
     "DEMO.md": {
@@ -322,7 +322,7 @@
       "executable": false
     },
     "docs/verify-and-download.md": {
-      "sha256": "c5c37b617a6ad5e8a3a81865e8368d07e4d8e74c665e7ed4172e2b0ff3fd28a8",
+      "sha256": "6b1344fdeef5dcff4d3a42f6c4581b9855528642927bd9bd8728eb85500f9082",
       "executable": false
     },
     "edition.json": {
@@ -366,7 +366,7 @@
       "executable": false
     },
     "integrations/word-converter/README.md": {
-      "sha256": "ae4deb781140ec4aee5de03ce43deae2032c35fc8f4b60e44dc0cee30b2eb8a0",
+      "sha256": "b6bb1b44ec449ff4cbed516b07c11bd495b54c84c604c057b84ace6701d55eba",
       "executable": false
     },
     "LICENSE": {
@@ -374,7 +374,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "df498d5bb4932d089a0a62924ee08ecd74d71c36d484fd61ead10834cf954819",
+      "sha256": "ff886061b2b77b7a5b8170012533d110ff07fc4d8124d49af7780740f50d0d7e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -731,6 +731,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_word_upload_expiry.sql": {
+      "sha256": "5f5041fa3e11cfbea9a216a8c26838b0e37dc19de7fca5ba5e79dfef8a58141a",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2074,7 +2078,7 @@
       "executable": false
     },
     "src/inkwell/documents.ts": {
-      "sha256": "f01990b049b2bb6a6174ab29d2dcde04be448be028bed6d62e044375868e051c",
+      "sha256": "e92832c4e5abc0b909ee57aa68cafc6816a35a734abc14408fe7c6fd801a6ec2",
       "executable": false
     },
     "src/inkwell/door/index.ts": {
@@ -2410,7 +2414,7 @@
       "executable": false
     },
     "src/inkwell/pdf-text.ts": {
-      "sha256": "07b8766d9c92e2e84364ca8e98db27712293b98e99106202a4a7902bd1852b04",
+      "sha256": "a5cf68ed5d11991db5f5b3892ca0fbc4b32bd604438a0652072d7ade4a597547",
       "executable": false
     },
     "src/inkwell/pdf.ts": {
@@ -2558,7 +2562,7 @@
       "executable": false
     },
     "src/inkwell/scheduled.ts": {
-      "sha256": "cd4186fde510339ee66e2e97c0687d8635ba98294c28310a83424f047153278b",
+      "sha256": "4fb8c5014395d10542e4da9070b36f43f258cf2adaa85c1239316fd09e92006c",
       "executable": false
     },
     "src/inkwell/seal.ts": {
@@ -2670,7 +2674,7 @@
       "executable": false
     },
     "src/inkwell/template-match.ts": {
-      "sha256": "5649fede532e893f67aa0d8e30fb57202df077710a7f433149b88c4a8b3e68d8",
+      "sha256": "e01d1d23acb51da00be6c0df3687c6e6e6a60e883dc6a3208d5792376509da94",
       "executable": false
     },
     "src/inkwell/template-record.d.mts": {
@@ -5758,7 +5762,7 @@
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
-      "sha256": "e34d6c3e629c606897afde32e4f705c4e5234648917e336d022aad6c3dcab7a0",
+      "sha256": "2118ff95792c9146fb257509924322d2df2f01ecfc6ba70ee3a1c248d5a58a79",
       "executable": false
     },
     "src/ui/provider-authentication.tsx": {
@@ -5914,7 +5918,7 @@
       "executable": false
     },
     "tests/api.test.mjs": {
-      "sha256": "98990c3c2ca9f13738db656406c37c8ee2d6a7b74253af94bc487f5508fae91f",
+      "sha256": "44b08767fc56300e6d6138b499fdca50093bc635c3327551c149b705324e17a3",
       "executable": false
     },
     "tests/bulk.test.mjs": {
@@ -6178,7 +6182,7 @@
       "executable": false
     },
     "tests/journeys/word-upload.mjs": {
-      "sha256": "45417b70ffa448285189bc2dee8cf0b40d950b40027038f03a6bf5a4ffe49316",
+      "sha256": "9a343c847c6df3768d6b6ddbd1ee13048995ab2162f33078a094b5d47ba2b438",
       "executable": false
     },
     "tests/journeys/worker.mjs": {

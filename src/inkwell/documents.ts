@@ -12,6 +12,12 @@ function documentSize(size:number) { insist(Number.isSafeInteger(size)&&size>0&&
 export type EnvelopeDocument={filename:string;sha256:string;bytes:number;pageStart:number;pages:number;mode:'sign'|'optional'|'view';visibleTo?:import('./document-visibility').DocumentAudience;signedSha256?:string}
 export const documentKind=(index:number,signed=false)=>`${signed?'executed':'document'}-${index}`
 const chunkBytes=64*1024
+const wordUploadLifetime=24*60*60*1000
+
+export async function cleanupWordUploads(env:Env,at:number) {
+ await env.DB.prepare('DELETE FROM iw_pdf_uploads WHERE expires_at<=?').bind(at).run()
+}
+
 /** Large artifact bytes are staged in bounded RPCs; only INSERT SELECT enters the atomic product transaction. */
 export async function stageBytes(env:Env,bytes:Uint8Array) {
  const upload=id(),at=now()
@@ -61,7 +67,7 @@ export async function uploadWord(env:Env,actor:Actor,request:Request) {
  const uploadId=await stageBytes(env,bytes)
  try {
   await atomic(env.DB,[roleGuard(actor)],[
-   env.DB.prepare('INSERT INTO iw_pdf_uploads(id,actor,size,filename,created_at) VALUES(?,?,?,?,?)').bind(uploadId,env.embedAllocation?'embed:'+env.embedAllocation:actor.id,bytes.length,pdfName,now()),
+   env.DB.prepare('INSERT INTO iw_pdf_uploads(id,actor,size,filename,created_at,expires_at) VALUES(?,?,?,?,?,?)').bind(uploadId,env.embedAllocation?'embed:'+env.embedAllocation:actor.id,bytes.length,pdfName,now(),Date.now()+wordUploadLifetime),
    env.DB.prepare('INSERT INTO iw_pdf_upload_parts(upload_id,part,data) SELECT id,part,data FROM iw_blob_staging WHERE id=?').bind(uploadId),
    env.DB.prepare('DELETE FROM iw_blob_staging WHERE id=?').bind(uploadId),
   ])

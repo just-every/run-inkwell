@@ -173,6 +173,10 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
       preview=new File([(await combined.save()).slice().buffer],'combined.pdf',{type:'application/pdf'})
     }
     setDocuments(next);setPdf(new Uint8Array(await preview.arrayBuffer()));setFile(preview)
+    if(matchingDocument&&!next.some(d=>d.key===matchingDocument)) {
+      setMatchingDocument(undefined)
+      setMatches([])
+    }
     setFields(current=>current.flatMap(f=>{const before=old.findIndex((d,i)=>f.page>=oldStarts[i]&&f.page<oldStarts[i]+d.pages),after=next.findIndex(d=>d.key===old[before]?.key);return after<0||next[after].mode==='view'?[]:[{...f,page:starts[after]+f.page-oldStarts[before],document:undefined,documentPage:undefined,...(next[after].mode==='optional'?{required:false}:{})}]}))
   }
   async function inspectUpload(selected:File) {
@@ -202,6 +206,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     const pages=(await PDFDocument.load(bytes)).getPageCount()
     setFile(upload.file);setPdf(bytes)
     setDocuments([{key:'primary',file:upload.file,uploadId:upload.uploadId,mode:'sign',pages}])
+    setMatchingDocument('primary')
     if(!title)setTitle(upload.file.name.replace(/\.pdf$/i,''))
     placeCarriedFields(found)
     if(!asTemplate&&!freeForm)setMatches(await findMatches(upload.input))
@@ -211,7 +216,9 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     const {PDFDocument}=await import('pdf-lib'),added=await PDFDocument.load(await upload.file.arrayBuffer()),key=crypto.randomUUID()
     const primary=documents.length?documents:[{key:'primary',file:file!,mode:'sign' as const,pages:(await PDFDocument.load(pdf!)).getPageCount()}]
     const found=upload.word&&!freeForm?(await request<{fields:Field[]}>('/api/inkwell/documents/fields',upload.input)).fields:[]
-    await changeDocuments([...primary,{key,file:upload.file,uploadId:upload.uploadId,mode:'sign',pages:added.getPageCount()}]);setMatchingDocument(key)
+    await changeDocuments([...primary,{key,file:upload.file,uploadId:upload.uploadId,mode:'sign',pages:added.getPageCount()}])
+    setMatches([])
+    setMatchingDocument(key)
     if(upload.word)placeCarriedFields(found,primary.reduce((pages,d)=>pages+d.pages,0),key)
     if(!asTemplate&&!freeForm)setMatches(await findMatches(upload.input))
   }

@@ -4,7 +4,8 @@ Run one converter for each company installation. The Worker sends DOCX bytes to
 a configured HTTPS endpoint and receives the converted PDF. Inkwell stages that
 PDF under the sender's session for preview, field inspection and template
 matching, and freezes it when the sender saves. Source Word files are processed
-in temporary storage inside the converter.
+in temporary storage inside the converter. The hourly cleanup removes unsaved
+converted PDFs once they are 24 hours old.
 
 ## Run the container
 
@@ -46,7 +47,9 @@ location = /convert {
     include /etc/nginx/private/inkwell-word-auth.conf;
     client_max_body_size 25000000;
     proxy_set_header Authorization "";
+    proxy_http_version 1.1;
     proxy_request_buffering off;
+    proxy_buffering off;
     proxy_read_timeout 70s;
     proxy_pass http://unix:/run/inkwell-word/converter.sock:/convert;
 }
