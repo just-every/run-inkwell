@@ -1917,7 +1917,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "9a122da367e16025f68a4516a9050098697a707c46b910924cf551b61bc53c5b",
+      "sha256": "d0b9451e88c1084e568603aca8aa3cb21995367596a3248208020f104763fdcc",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -5905,7 +5905,7 @@
       "executable": false
     },
     "tests/api.test.mjs": {
-      "sha256": "a9065c669d983cf2ac6063f13727889e5633a7cf435988d01aa7f6e3d36cc67a",
+      "sha256": "67a6ae029f8a6d29701890e61771b62a735f60336e0d6df8c5eaaa38580941df",
       "executable": false
     },
     "tests/bulk.test.mjs": {
@@ -6001,7 +6001,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "acb2d4d1f8ebcf72b0b36f7d3addf9eade8c1b0891f941473bc265905730470c",
+      "sha256": "e2d4bad394ec262ad6bfe0618d404a76ac194608c8ecefc70e2f6d93399a423a",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {

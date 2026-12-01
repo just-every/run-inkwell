@@ -1118,6 +1118,55 @@ test('MANAGE-002: live workspace group folder shares grant search and edit acces
  assert.equal((await read(editor.cookie)).status,403)
 })
 
+test('MANAGE-002: older browser archives retain envelope custody and group shares stay in their installation',async()=>{
+ const source=await harness({throughMigration:'0089_agent_door_relay.sql'})
+ const stores=[source]
+ const newStore=async()=>{const store=await harness();stores.push(store);return store}
+ const archive=async store=>{
+  const response=await store.send('/api/inkwell/archive',undefined,store.owner)
+  assert.equal(response.status,200)
+  return response.value
+ }
+ try {
+  const {id}=(await source.command('envelope.prepare',preparation())).result
+  const olderFolder=(await source.command('folder.change',{action:'create',name:'Old contracts'})).result
+  await source.command('envelope.folder',{id,expectedVersion:1,folderId:olderFolder.id})
+  const saved=store=>store.db.prepare('SELECT * FROM iw_envelopes WHERE id=?').bind(id).first()
+  const older=await archive(source), current=await newStore()
+  await current.post('/api/inkwell/archive/restore',{archive:older})
+  assert.deepEqual(await saved(current),await saved(source),'restore preserves every envelope field, including historical folder placement')
+  assert.deepEqual((await current.send(`/api/inkwell/envelopes/${id}/artifacts/original`,undefined,current.owner)).bytes,original)
+  assert.deepEqual((await current.send('/api/inkwell/folders',undefined,current.owner)).value.folders,[])
+
+  const email='group-archive-editor@harbour.example'
+  const editor=async store=>{
+   const cookie=await store.invite(email,'member')
+   const operatorId=(await store.send('/api/inkwell',undefined,cookie)).value.actor.id
+   await store.command('member.role',{operatorId,role:'sender'})
+   return {cookie,operatorId}
+  }
+  const local=await editor(current)
+  const {scope:group}=(await current.post('/api/inkwell/send-policy-scopes',{
+   kind:'group',name:'Archive test group',members:[local.operatorId],expectedVersion:0,commandId:crypto.randomUUID(),
+  })).value
+  const folder=(await current.command('folder.change',{action:'create',name:'Current contracts'})).result
+  await current.command('envelope.folder',{id,expectedVersion:2,folderId:folder.id})
+  await current.command('folder.change',{action:'share_group',id:folder.id,expectedVersion:folder.version,groupId:group.id,access:'edit'})
+  const detail=`/api/inkwell/envelopes/${id}`
+  assert.equal((await current.send(detail,undefined,local.cookie)).value.envelope.access,'edit')
+  const backup=await archive(current)
+  const manifest=JSON.parse(backup.ndjson.split('\n',1)[0])
+  for(const name of ['iw_envelope_folders','iw_envelope_folder_group_shares','iw_envelope_folder_events','iw_send_policy_scopes']) {
+   assert.ok(manifest.excludedTables.includes(name),`${name} is listed among the archive exclusions`)
+  }
+  const restored=await newStore(), foreign=await editor(restored)
+  await restored.post('/api/inkwell/archive/restore',{archive:backup})
+  assert.deepEqual(await saved(restored),await saved(current))
+  assert.equal((await restored.send(detail,undefined,foreign.cookie)).status,403)
+  assert.deepEqual((await restored.send('/api/inkwell/folders',undefined,foreign.cookie)).value,{folders:[],groups:[]})
+ } finally {for(const store of stores.reverse()) await store.close()}
+})
+
 test('MANAGE-002: folder retention replaces the account rule, warns before purge and honors legal holds and rule changes',async()=>{
  const h=await harness()
  try {

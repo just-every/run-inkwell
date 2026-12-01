@@ -21,6 +21,10 @@ export default {
   // SIGNX-001: a signer's saved, unsigned entries stay behind like their codes and sessions; DELIV-005: so does the sealed link.
   secretColumns: { iw_signers: ['code_hash', 'session_hash', 'progress', 'link_sealed'] },
   requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'AUTH_ORIGIN', 'MAIL_PROVIDER', 'MAIL_FROM'],
+  acceptedSchemas: {
+    // Core through 0089. Folder group sharing changes only installation state and its access views.
+    e2fbef9fdcaef3920aa85a0f7b708dd86f96cd769f15b586d1f7b4905ec4005d: { upgradeRow: (_table, row) => row },
+  },
   async validateStaged({ db, tables }) {
     const table=name=>tables[name] ? '"'+tables[name].replaceAll('"','""')+'"' : null;
     // Staged copies intentionally have no product indexes. Bounded fingerprint reads need
