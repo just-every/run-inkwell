@@ -19,10 +19,10 @@ async function fixture(h, count = 1) {
   const assigneeId = (await h.post('/api/inkwell', undefined, assignee)).value.actor.id
   await h.command('member.role', { operatorId: assigneeId, role: 'sender' })
   const inputs = { enabled: true, title: 'Schedule the kickoff', assigneeId, dueDays: 7 }
-  async function send(scenario) {
+  async function send(scenario, sendAt) {
     const recipients = roles.map((_, i) => ({ name: `Client ${i + 1}`, email: `${scenario}-${i}@client.example` }))
     const envelope = (await h.command('template.use', { id, recipients })).result.id
-    await h.command('envelope.approve', { id: envelope, eligible: true })
+    await h.command('envelope.approve', { id: envelope, eligible: true, ...(sendAt ? { sendAt } : {}) })
     return {
       envelope,
       async signer(i = 0) {
@@ -38,7 +38,7 @@ async function fixture(h, count = 1) {
       },
     }
   }
-  return { title, rulePath, save, list, assignee, inputs, send }
+  return { id, title, rulePath, save, list, assignee, inputs, send }
 }
 
 test('AGENT-005: only the owner authorizes an onboarding task, and verified final signing and replay produce exactly one task and receipt', async () => {
@@ -126,4 +126,99 @@ test('AGENT-005: revoking an in-flight rule leaves a visible refusal and creates
     assert.equal(refused.state, 'member_inactive')
     assert.equal(refused.taskTitle, null)
   } finally { await h.close() }
+})
+
+test('AGENT-005: scheduled approval recovery keeps each signing handoff tied to its own confirmation', async () => {
+  const h = await harness()
+  try {
+    const f = await fixture(h)
+    const schedule = { at: new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16), timeZone: 'Pacific/Honolulu' }
+    const read = async id => (await h.post('/api/inkwell/envelopes/' + id)).value.envelope
+    const pass = async id => h.scheduled(Date.parse((await read(id)).scheduled.at) + 60_000)
+    const setPolicy = async change => {
+      const { policies } = (await h.post('/api/inkwell/send-policies')).value
+      const { version } = policies.find(p => p.source === 'template')
+      await h.command('account.send_policy', { source: 'template', expectedVersion: version, ...change })
+    }
+    let rule = (await f.save({ ...f.inputs, revision: null })).value
+    const held = await f.send('held', schedule)
+    await setPolicy({ mode: 'off' })
+    await pass(held.envelope)
+    assert.ok((await read(held.envelope)).sendHold)
+    await setPolicy({ mode: 'person' })
+    rule = (await f.save({ ...f.inputs, revision: rule.revision, title: 'Reconfirmed kickoff' })).value
+    await h.command('envelope.approve', { id: held.envelope, eligible: true })
+    await (await held.signer()).sign()
+    assert.equal((await f.list()).find(r => r.envelopeId === held.envelope).taskTitle, rule.title)
+
+    const gated = await f.send('gated', schedule)
+    const approver = await h.invite('release.approver@harbour.example', 'admin')
+    await h.command('account.internal_approval', { rule: { approverEmail: 'release.approver@harbour.example', threshold: { field: 'Absent amount', above: '10000' } } })
+    const ownerId = (await h.post('/api/inkwell')).value.actor.id
+    const { scope: group } = (await h.post('/api/inkwell/send-policy-scopes', {
+      kind: 'group', name: 'Operations', members: [ownerId], expectedVersion: 0, commandId: crypto.randomUUID(),
+    })).value
+    await h.command('account.send_policy', {
+      source: 'template', scope: 'group', scopeId: group.id, expectedVersion: 0, requireInternalApproval: true,
+    })
+    await pass(gated.envelope)
+    assert.equal((await read(gated.envelope)).internalApproval.state, 'pending')
+    await f.save({ ...f.inputs, revision: rule.revision, title: 'Replacement kickoff' })
+    await h.command('envelope.internal_decide', { id: gated.envelope, decision: 'approve' }, approver)
+    await (await gated.signer()).sign()
+    const refusal = (await f.list()).find(r => r.envelopeId === gated.envelope)
+    assert.equal(refusal.state, 'rule_revoked', 'a policy-added approver preserves the original confirmation')
+    assert.equal(refusal.taskTitle, null)
+  } finally { await h.close() }
+})
+
+function readTarJson(bytes, wanted) {
+  const decoder = new TextDecoder()
+  for (let offset = 0; offset + 512 <= bytes.length;) {
+    const name = decoder.decode(bytes.subarray(offset, offset + 100)).split('\0')[0]
+    if (!name) break
+    const length = parseInt(decoder.decode(bytes.subarray(offset + 124, offset + 136)), 8)
+    offset += 512
+    if (name === wanted) return JSON.parse(decoder.decode(bytes.subarray(offset, offset + length)))
+    offset += Math.ceil(length / 512) * 512
+  }
+  assert.fail('Missing TAR entry ' + wanted)
+}
+
+test('AGENT-005 and PORT-001: onboarding receipts survive archive restore without standing rules or membership, and travel with selected document custody', async () => {
+  const h = await harness()
+  const destination = await harness()
+  try {
+    const f = await fixture(h)
+    const rule = (await f.save({ ...f.inputs, revision: null })).value
+    const sent = await f.send('exported')
+    await (await sent.signer()).sign()
+    const [receipt] = await f.list()
+
+    const { id: job } = (await h.post('/api/inkwell/exports', { scope: 'selected', ids: [sent.envelope] })).value
+    const { bytes } = await h.post(`/api/inkwell/exports/${job}/download`)
+    const custody = readTarJson(bytes, `envelopes/${sent.envelope}/custody.json`)
+    const { envelopeId, envelopeTitle, ...completed } = receipt
+    assert.equal(custody.envelope.id, envelopeId)
+    assert.equal(custody.envelope.title, envelopeTitle)
+    assert.deepEqual(custody.onboardingReceipt, {
+      ...completed, templateId: f.id, ruleRevision: rule.revision, assigneeId: f.inputs.assigneeId,
+    })
+
+    const { value: archive } = await h.post('/api/inkwell/archive')
+    const manifest = JSON.parse(archive.ndjson.split('\n')[0])
+    assert.ok(manifest.excludedTables.includes('iw_onboarding_rules'))
+    assert.ok(manifest.tables.some(table => table.name === 'iw_onboarding_handoffs'))
+    const sameEmail = await destination.invite('jamal@harbour.example', 'member')
+    assert.deepEqual((await destination.post(activityPath, undefined, sameEmail)).value.receipts, [])
+    await destination.post('/api/inkwell/archive/restore', { archive })
+    assert.deepEqual((await destination.post(activityPath)).value.receipts, [receipt])
+    assert.equal((await destination.post(f.rulePath)).value.rule, null)
+    assert.deepEqual((await destination.post(activityPath, undefined, sameEmail)).value.receipts, [], 'restoring a receipt does not assign it to a different member with the same email')
+    await destination.post('/api/inkwell/erase', { id: sent.envelope, confirmation: 'ERASE' })
+    assert.deepEqual((await destination.post(activityPath)).value.receipts, [])
+  } finally {
+    await destination.close()
+    await h.close()
+  }
 })

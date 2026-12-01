@@ -546,6 +546,12 @@
       "name": "core-0090_onboarding_tasks.sql",
       "sha256": "3519bc5b4441e375940f93ba45bf988af0914d57ccfa80ea04862ddefd8a0f73",
       "sql": "CREATE TABLE iw_onboarding_rules (\n template_id TEXT PRIMARY KEY REFERENCES iw_templates(id) ON DELETE CASCADE,\n revision TEXT NOT NULL,\n enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),\n title TEXT NOT NULL,\n assignee_id TEXT NOT NULL,\n due_days INTEGER NOT NULL CHECK(due_days BETWEEN 1 AND 365)\n);\n\nCREATE TABLE iw_onboarding_handoffs (\n envelope_id TEXT PRIMARY KEY REFERENCES iw_envelopes(id) ON DELETE CASCADE,\n id TEXT NOT NULL UNIQUE,\n template_id TEXT NOT NULL,\n rule_revision TEXT NOT NULL,\n state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','assigned','rule_revoked','member_inactive')),\n at TEXT,\n signed_sha256 TEXT,\n task_title TEXT,\n assignee_id TEXT,\n due_date TEXT,\n CHECK((state='pending' AND at IS NULL AND signed_sha256 IS NULL)\n    OR (state<>'pending' AND at IS NOT NULL AND signed_sha256 IS NOT NULL)),\n CHECK((state='assigned' AND task_title IS NOT NULL AND assignee_id IS NOT NULL AND due_date IS NOT NULL)\n    OR (state<>'assigned' AND task_title IS NULL AND assignee_id IS NULL AND due_date IS NULL))\n);\nCREATE INDEX iw_onboarding_activity ON iw_onboarding_handoffs(at DESC,id DESC) WHERE state<>'pending';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0091_onboarding_receipt_assignee.sql",
+      "sha256": "6d9de94472e312e4db3ed4c742ca275bbf93d45ff9260456f29bef6ecad55820",
+      "sql": "ALTER TABLE iw_onboarding_handoffs ADD COLUMN assignee_name TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

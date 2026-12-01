@@ -46,7 +46,7 @@ function OnboardingTasks({ onOpen }: { onOpen: (id: string) => void }) {
     <h2 id="iw-onboarding-tasks">Onboarding tasks</h2>
     <ErrorNotice error={action.error} />
     <ul className="iw-activity">{receipts.map(receipt => <li key={receipt.id}>
-      <div>
+      <div style={{ overflowWrap: 'anywhere' }}>
         <strong>{receipt.taskTitle ?? 'Onboarding task not assigned'}</strong>
         {receipt.envelopeId && <>{' · '}<button type="button" className="iw-text-button" onClick={() => onOpen(receipt.envelopeId!)}>{receipt.envelopeTitle}</button></>}
       </div>

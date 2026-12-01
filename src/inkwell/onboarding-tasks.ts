@@ -65,15 +65,19 @@ export async function saveOnboardingRule(env: Env, context: CommandContext, temp
 /** Capture the current standing grant in the same transaction that approves the template envelope for sending. */
 export function onboardingSendWrites(env: Env, envelope: Envelope) {
   if (envelope.testMode || !envelope.template) return []
-  return [env.DB.prepare(`INSERT INTO iw_onboarding_handoffs(envelope_id,id,template_id,rule_revision)
-    SELECT ?,?,template_id,revision FROM iw_onboarding_rules WHERE template_id=? AND enabled=1`)
-    .bind(envelope.id, id(), envelope.template.id)]
+  return [
+    // A held or rejected send can be confirmed again under the rule in force at that new approval.
+    env.DB.prepare("DELETE FROM iw_onboarding_handoffs WHERE envelope_id=? AND state='pending'").bind(envelope.id),
+    env.DB.prepare(`INSERT INTO iw_onboarding_handoffs(envelope_id,id,template_id,rule_revision)
+      SELECT ?,?,template_id,revision FROM iw_onboarding_rules WHERE template_id=? AND enabled=1`)
+      .bind(envelope.id, id(), envelope.template.id),
+  ]
 }
 
 /** Settle the captured handoff in the signing transaction. A changed grant or inactive assignee yields only a receipt. */
 export function onboardingCompletionWrite(env: Env, envelope: Envelope, completedAt: string, signedSha256: string) {
   return env.DB.prepare(`WITH outcome AS (
-    SELECT h.envelope_id,r.title,r.assignee_id,r.due_days,
+    SELECT h.envelope_id,r.title,r.assignee_id,r.due_days,o.display_name,
       CASE WHEN r.revision IS NULL THEN 'rule_revoked' WHEN o.id IS NULL THEN 'member_inactive' ELSE 'assigned' END AS state
     FROM iw_onboarding_handoffs h
     LEFT JOIN iw_onboarding_rules r ON r.template_id=h.template_id AND r.revision=h.rule_revision AND r.enabled=1
@@ -84,6 +88,7 @@ export function onboardingCompletionWrite(env: Env, envelope: Envelope, complete
     SET state=outcome.state,at=?2,signed_sha256=?3,
       task_title=CASE WHEN outcome.state='assigned' THEN outcome.title END,
       assignee_id=CASE WHEN outcome.state='assigned' THEN outcome.assignee_id END,
+      assignee_name=CASE WHEN outcome.state='assigned' THEN outcome.display_name END,
       due_date=CASE WHEN outcome.state='assigned' THEN date(?2,'+'||outcome.due_days||' days') END
     FROM outcome WHERE h.envelope_id=outcome.envelope_id`).bind(envelope.id, completedAt, signedSha256)
 }
@@ -92,8 +97,12 @@ export async function onboardingActivity(env: Env, actor: Actor, cursor: string 
   const [at, receiptId, extra] = cursor?.split('/') ?? []
   insist(!cursor || (at && !Number.isNaN(Date.parse(at)) && receiptId && /^[a-f0-9-]{36}$/.test(receiptId) && extra === undefined), 'Provide a valid activity cursor.')
   const rows = (await env.DB.prepare(`WITH visible AS (
-    SELECT h.*,json_extract(e.data,'$.title') AS envelope_title,o.display_name AS assignee_name,
-      (?1 IN ('owner','admin','viewer') OR json_extract(e.data,'$.createdBy')=?2 OR s.access IS NOT NULL) AS can_open
+    SELECT h.*,json_extract(e.data,'$.title') AS envelope_title,COALESCE(h.assignee_name,o.display_name) AS receipt_assignee_name,
+      (?1 IN ('owner','admin','viewer') OR json_extract(e.data,'$.createdBy')=?2 OR s.access IS NOT NULL
+        OR EXISTS (SELECT 1 FROM json_each(e.data,'$.events') event,
+          json_each(event.value,'$.detail.steps') step
+          WHERE json_extract(event.value,'$.action')='envelope.internal_approval_requested'
+            AND json_extract(step.value,'$.approver')=?2)) AS can_open
     FROM iw_onboarding_handoffs h
     JOIN iw_envelopes e ON e.id=h.envelope_id
     LEFT JOIN oa_operators o ON o.id=h.assignee_id
@@ -102,7 +111,7 @@ export async function onboardingActivity(env: Env, actor: Actor, cursor: string 
       OR (?1='sender' AND (json_extract(e.data,'$.createdBy')=?2 OR s.access='edit')))
       AND (?3 IS NULL OR (h.at,h.id)<(?3,?4))
   )
-  SELECT id,state,at,task_title AS taskTitle,assignee_name AS assigneeName,due_date AS dueDate,
+  SELECT id,state,at,task_title AS taskTitle,receipt_assignee_name AS assigneeName,due_date AS dueDate,
     CASE WHEN can_open THEN envelope_id END AS envelopeId,
     CASE WHEN can_open THEN envelope_title END AS envelopeTitle,
     CASE WHEN can_open THEN signed_sha256 END AS signedSha256

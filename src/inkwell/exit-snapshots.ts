@@ -35,6 +35,15 @@ export function snapshotWrites(db: D1Database, job: string, selected: string[], 
     return db.prepare(`INSERT INTO iw_exit_snapshot_records(job,kind,id,envelope_id,ordinal,signer,data)
       SELECT ?,?,${key},${own ? 'NULL' : 'envelope_id'},rowid,${kind === 'replies' ? 'signer' : 'NULL'},${data} FROM ${source} WHERE ${where}`).bind(job, kind, ...args)
   })
+  records.push(db.prepare(`INSERT INTO iw_exit_snapshot_records(job,kind,id,envelope_id,ordinal,signer,data)
+    SELECT ?,'onboarding',h.id,h.envelope_id,h.rowid,NULL,
+      json_object('id',h.id,'state',h.state,'at',h.at,'signedSha256',h.signed_sha256,'templateId',h.template_id,
+        'ruleRevision',h.rule_revision,'taskTitle',h.task_title,'assigneeId',h.assignee_id,
+        'assigneeName',COALESCE(h.assignee_name,o.display_name),'dueDate',h.due_date)
+    FROM iw_exit_snapshot_records e
+    JOIN iw_onboarding_handoffs h ON h.envelope_id=e.id
+    LEFT JOIN oa_operators o ON o.id=h.assignee_id
+    WHERE e.job=? AND e.kind='envelopes' AND h.state<>'pending'`).bind(job,job))
   records.push(db.prepare(`INSERT INTO iw_exit_snapshot_blobs SELECT ?,b.envelope_id,b.kind,b.part,b.data FROM iw_blobs b
     JOIN iw_exit_snapshot_records e ON e.job=? AND e.kind='envelopes' AND e.id=b.envelope_id`).bind(job, job))
   return records

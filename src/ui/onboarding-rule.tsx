@@ -42,7 +42,7 @@ export function OnboardingRuleEditor({ templateId }: { templateId: string }) {
   }
 
   return <section className="iw-callout iw-stack" aria-label="Onboarding task rule" style={{ width: '100%' }}>
-    <p>Assign one onboarding task when an envelope from this template finishes signing. Changes apply to future sends. Updating or revoking the rule stops any pending assignments under the previous rule.</p>
+    <p>Assign one onboarding task when an envelope from this template finishes signing. Due dates use UTC calendar days. Changes apply to future sends. Updating or revoking the rule stops any pending assignments under the previous rule.</p>
     <ErrorNotice error={action.error} />
     {view && <>
       <p role="status">{rule?.enabled ? 'Onboarding rule enabled.' : rule ? 'Onboarding rule revoked.' : 'No onboarding rule set.'}</p>
