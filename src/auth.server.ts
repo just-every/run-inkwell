@@ -61,6 +61,10 @@ export interface Bindings {
  DROPBOX_ACCESS_TOKEN?: string
  INKWELL_PDF_SEAL_URL?: string
  INKWELL_PDF_SEAL_TOKEN?: string
+ CHEST_ORIGIN?: string
+ CHEST_SOURCE_FOLDER_ID?: string
+ CHEST_SOURCE_ACCESS_TOKEN?: string
+ CHEST_FILING_ACCESS_TOKEN?: string
  TWILIO_ACCOUNT_SID?: string
  TWILIO_AUTH_TOKEN?: string
  TWILIO_FROM?: string

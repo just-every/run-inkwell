@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "fbdbef76da57ad94abae57e6c947c13f74e59a397077d24d7d46dc5412efefac",
+      "sha256": "eaeb493dd86af758acbab0a8fc4f2eac82bb867241ec971847f6d6cfebb1384f",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "56358888bac8f96feaf3ae074b757e34ab2fba8ee901215a790974eba357ca22",
+      "sha256": "11bc470d0c569d20e237b82e04039ab66819332d055c46cde6b59cffb225726c",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "cac89bacf481c2ec1cb524a11082d4f9421f7fbaa7a47b9665cf8dea791c5395",
+      "sha256": "e08b6c8b8253e53be7b2552c5c8a684d93a89190d8f8b5e6f1b46aaeb4c5eebd",
       "executable": false
     },
     "docs/deploy.md": {
@@ -361,7 +361,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "a5a4825bee1e4e64f88d8e5b466dd72bb66a3493c1697d9cb2c1d939fdbdac7a",
+      "sha256": "4b98347d6e757ca001b58805489218ac4786c8e0bef7e988dafcbe3c21721569",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -720,6 +720,10 @@
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
       "executable": false
     },
+    "migrations/core/0090_chest_filing.sql": {
+      "sha256": "a473a68bdc0140f0639e30e69057fd91e58fc79438c811ef3f500fb36b3d3723",
+      "executable": false
+    },
     "migrations/core/0090_signing_brands.sql": {
       "sha256": "9c45d073dbbe626ff746a1ef0b85089a056377bc66d0c4bd548c9796a2c0e1be",
       "executable": false
@@ -913,7 +917,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "da29352601d760fa4da98ea26725fd762769478d78a6d1fb224203f9d4693caf",
+      "sha256": "8a763b17ec75bd1959714ff4d04655d47050a0215fbfc428a3760ac800e96ea7",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1713,7 +1717,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "f4a24107324b2b62adbcf463dfdf8c3ad69c9c8d0a1eec4f20f0ae29b61a73b0",
+      "sha256": "fe685b3d2fe48858a77cf4e1f51d881cebba3eef406898ce2e0740c6d60f1e65",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1917,7 +1921,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "b5dcdf62acbdd9e3a17f0e4366be5c461cd983700d2b34fd1dd307dc1cf42887",
+      "sha256": "8d4ef53f7ebc6fc5959b539e729a9522d36f878ef62ac68c63ae43efe786fb6d",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -1978,6 +1982,10 @@
     },
     "src/inkwell/certificate.ts": {
       "sha256": "d24f7c82bc99c8d49413214bcdeb85eb570d0a2b839b53689a03ceec798a542a",
+      "executable": false
+    },
+    "src/inkwell/chest.ts": {
+      "sha256": "c3aaf2b4cafb4398cdc87a90cf9318e3a9bd7ae9a9f091c356092201732f6448",
       "executable": false
     },
     "src/inkwell/comment-record.d.mts": {
@@ -2173,11 +2181,11 @@
       "executable": false
     },
     "src/inkwell/filing-provider.ts": {
-      "sha256": "6fa17b7a29f8c522af76d8953fc5965e05bb2fb21200d590435797434a394eaf",
+      "sha256": "3bef9296a498e47f4a623335f215c9fbc654a6b44fae5b09657ca90a6a57eda4",
       "executable": false
     },
     "src/inkwell/filing.ts": {
-      "sha256": "6e0819c2e8e2624fe910bc5adb49425c5db5c2daa43091426db304f57900421e",
+      "sha256": "d8774f51cdbfbb9b8549e613c4809536bb6911a8d093ebb25945d7b92a8a54e3",
       "executable": false
     },
     "src/inkwell/followup-engine.ts": {
@@ -5713,7 +5721,7 @@
       "executable": false
     },
     "src/ui/filing.tsx": {
-      "sha256": "442127023f9deb941757302918e01c48637f82b5cf0bff0929b67e775249e433",
+      "sha256": "efd64dd11836e42841b7d12c66c3688f770441de133bb3e6e30fcb4d25b74d6e",
       "executable": false
     },
     "src/ui/followup.tsx": {
@@ -5809,7 +5817,7 @@
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
-      "sha256": "271a6f3803aeb546ca1c16658ef56daab977b10e5e2a7d851b1e140f982cd88a",
+      "sha256": "4ad4658e768295e64d731cf85c24a9c6f4f2dfe291fce9b2c60cacc47335326e",
       "executable": false
     },
     "src/ui/provider-authentication.tsx": {
@@ -6136,6 +6144,10 @@
       "sha256": "7154e3c0009897b066b4d6da38c49a39273a23605d819103ce246181e261e0e0",
       "executable": false
     },
+    "tests/journeys/chest.mjs": {
+      "sha256": "8d9d72c0d6641212b5aa1f731fa43072382a068527e85bfdb2e7637e2bd24ed4",
+      "executable": false
+    },
     "tests/journeys/correct-envelope.mjs": {
       "sha256": "bf4a239e57234f9de8f71fac2b18437653da998190188fe5e1b3908d200feb32",
       "executable": false
@@ -6233,7 +6245,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "67e0f109c166d92f38fdbe9f8d0a97f911365660385794a0e142436e7371c0d7",
+      "sha256": "afd9516af58f90b51895722ca5b19dc286ad87a27eff43de1b11fdee25dc8734",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {

@@ -7,7 +7,7 @@ import { CustomEnvelopeFields } from './envelope-metadata'
 import { RecipientAuthority } from './recipient-authority'
 import { RecipientRoleControls } from './recipient-role-controls'
 import { OrderedDocuments, uploadDocument, type DocumentFile } from './ordered-documents'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { command, fileBase64, request, type Envelope, type EnvelopeDefaults, type Field, type Signer } from './types'
 import type { Template } from './templates'
 import type { TemplateFolder } from './template-sharing'
@@ -52,6 +52,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
   const [freeForm, setFreeForm] = useState(Boolean(draft?.freeForm || correcting?.freeForm))
   const [freeFormAllowed, setFreeFormAllowed] = useState(false)
   const [canConfigurePayments, setCanConfigurePayments] = useState(false)
+  const [chestSource, setChestSource] = useState(false)
   const [tags, setTags] = useState((template?.tags??draft?.tags)?.join(', ') ?? '')
   const [customFields,setCustomFields]=useState(template?.customFields??draft?.customFields??[])
   // ROUTE-004: the template's internal approval rule.
@@ -71,6 +72,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
   const [afterDays, setAfterDays] = useState(2)
   const [everyDays, setEveryDays] = useState(2)
   const [file, setFile] = useState<File>()
+  const localFile = useRef<HTMLInputElement>(null)
   const [pdf, setPdf] = useState<Uint8Array>()
   const [signers, setSigners] = useState<Recipient[]>([{ name: '', email: '', accessCode: '', order: 1 }, { name: '', email: '', accessCode: '', order: 2 }])
   const [copies, setCopies] = useState<Copy[]>([])
@@ -84,7 +86,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
   const source = draft ?? correcting
   const recipientLimit = 100
   const recipientCount = signers.reduce((n, r, i) => r.removed ? n : n + 1 + Math.max(0, (r.witnesses?.maximum ?? 0) - signers.filter(w => !w.removed && w.witnessFor === i).length), copies.length)
-  useEffect(() => { void action.run(async () => { const [result, settings] = await Promise.all([request<{ policy: { enabled: boolean } }>('/api/inkwell/freeform-policy'), request<{ defaults: EnvelopeDefaults; canConfigurePayments?: boolean }>('/api/inkwell/envelope-defaults')]); setCanConfigurePayments(settings.canConfigurePayments === true); setFreeFormAllowed(result.policy.enabled); setDefaultLinkOnly(settings.defaults.authentication === 'link'); if (!source && !template) { setSigners(current => current.map(s => ({ ...s, linkOnly: settings.defaults.authentication === 'link' }))); setAllowReassign(Boolean(settings.defaults.allowReassignment)); setExpiryDays(settings.defaults.expiryDays); setRemind(Boolean(settings.defaults.reminders)); setAfterDays(settings.defaults.reminders?.afterDays ?? 2); setEveryDays(settings.defaults.reminders?.everyDays ?? 2) } }) }, [])
+  useEffect(() => { void action.run(async () => { const [result, settings] = await Promise.all([request<{ policy: { enabled: boolean } }>('/api/inkwell/freeform-policy'), request<{ defaults: EnvelopeDefaults; canConfigurePayments?: boolean; chestSource?: boolean }>('/api/inkwell/envelope-defaults')]); setCanConfigurePayments(settings.canConfigurePayments === true); setChestSource(settings.chestSource === true); setFreeFormAllowed(result.policy.enabled); setDefaultLinkOnly(settings.defaults.authentication === 'link'); if (!source && !template) { setSigners(current => current.map(s => ({ ...s, linkOnly: settings.defaults.authentication === 'link' }))); setAllowReassign(Boolean(settings.defaults.allowReassignment)); setExpiryDays(settings.defaults.expiryDays); setRemind(Boolean(settings.defaults.reminders)); setAfterDays(settings.defaults.reminders?.afterDays ?? 2); setEveryDays(settings.defaults.reminders?.everyDays ?? 2) } }) }, [])
   useEffect(() => {
     if (!template) return
     void action.run(async () => {
@@ -173,6 +175,31 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     await changeDocuments([...primary,{key,file:selected,mode:'sign',pages:source.getPageCount()}]);setMatchingDocument(key)
     if(!freeForm)setMatches(await findMatches(selected.size>2*1024*1024?{uploadId:await uploadDocument(selected)}:{pdfBase64:await fileBase64(selected)}))
   }
+  async function loadPrimary(selected: File) {
+    if (selected.size > 25_000_000) throw new Error('A document must be no larger than 25 MB.')
+    const bytes = new Uint8Array(await selected.arrayBuffer())
+    const uploadInput = selected.size > 2 * 1024 * 1024 ? {uploadId:await uploadDocument(selected)} : {pdfBase64:await fileBase64(selected)}
+    const { fields: found } = await request<{ fields: Field[] }>('/api/inkwell/documents/fields', uploadInput)
+    const { PDFDocument } = await import('pdf-lib')
+    const pages = (await PDFDocument.load(bytes)).getPageCount()
+    setMicrosoftUploadId(undefined); setFile(selected); setPdf(bytes)
+    setDocuments([{key:'primary', file:selected, mode:'sign', pages}])
+    setMatchingDocument(undefined); setMatches([]); setFields(freeForm ? [] : found)
+    setCarried(freeForm ? 0 : found.length)
+    if (!title) setTitle(selected.name.replace(/\.pdf$/i, ''))
+    if (found.length) {
+      const needed = Math.min(recipientLimit, Math.max(...found.map(field => field.signer)) + 1)
+      setSigners(current => current.length >= needed ? current : [...current, ...Array.from({ length: needed - current.length }, (_, k) => ({ name: '', email: '', accessCode: '', order: current.length + k + 1 }))])
+    }
+    if (!asTemplate && !freeForm) setMatches(await findMatches(uploadInput))
+  }
+  async function importChest(id: string) {
+    const { filename, pdfBase64 } = await request<{ filename: string; pdfBase64: string }>('/api/inkwell/chest/sources', { id })
+    const bytes = Uint8Array.from(atob(pdfBase64), character => character.charCodeAt(0))
+    await loadPrimary(new File([bytes], filename, { type: 'application/pdf' }))
+    if (localFile.current) localFile.current.value = ''
+    setGoogleStatus('')
+  }
   function updateSigner(index: number, key: keyof Recipient, value: string | number) { setSigners(current => current.map((recipient, i) => i === index ? { ...recipient, [key]: value } : recipient)) }
   async function importGoogle(attachmentId?:string,self=false) {
    const value=await request<{filename:string;pdfBase64:string;sha256:string;participants?:{name:string;email:string}[];attachments?:{id:string;filename:string}[]}>('/api/inkwell/google',{kind:attachmentId?'attachment':googleKind,id:googleId,...(attachmentId?{attachmentId}:{})})
@@ -187,7 +214,13 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     <form onSubmit={submit} className="iw-stack">
       {!source&&!template&&googleAdministrator&&<fieldset className="iw-stack"><legend>Google Workspace</legend><p>Import a Drive PDF, Google Doc or Gmail attachment. Importing sends no invitation. Replies require a separately configured authenticated connection and an explicit envelope follow-up grant.</p><label>Google source<select aria-label="Google source" value={googleKind} onChange={event=>{setGoogleKind(event.target.value);setGoogleAttachments([])}}><option value="drive">Drive or Google Docs</option><option value="message">Gmail message</option></select></label><label>Google source ID<input value={googleId} onChange={event=>{setGoogleId(event.target.value);setGoogleAttachments([])}} maxLength={200}/></label><button type="button" className="iw-fit" disabled={!googleId||action.busy} onClick={()=>void action.run(()=>importGoogle())}>Open Google source</button>{googleAttachments.map(attachment=><div className="iw-actions" key={attachment.id}><span>{attachment.filename}</span><button type="button" disabled={action.busy} onClick={()=>void action.run(()=>importGoogle(attachment.id))}>Use attachment</button><button type="button" disabled={action.busy} onClick={()=>void action.run(()=>importGoogle(attachment.id,true))}>Sign attachment myself</button></div>)}{googleStatus&&<p role="status" style={{overflowWrap:'anywhere'}}>{googleStatus}</p>}</fieldset>}
       {!source&&!asTemplate&&canConfigurePayments&&<MicrosoftSource onLoad={proposal=>{const bytes=Uint8Array.from(atob(proposal.pdfBase64),c=>c.charCodeAt(0));setMicrosoftUploadId(proposal.uploadId);setFile(new File([bytes],proposal.filename,{type:'application/pdf'}));setPdf(bytes);setDocuments([]);setFields(proposal.fields);setCarried(proposal.fields.length);setTitle(proposal.filename.replace(/\.pdf$/i,''));setMatches([]);if(proposal.participants.length)setSigners(proposal.participants.map((p,i)=>({...p,accessCode:'',order:i+1,linkOnly:defaultLinkOnly})))}}/>}
-      <div className="iw-two"><label>{asTemplate ? 'Template name' : 'Envelope title'}<input required maxLength={200} disabled={Boolean(correcting)} value={title} onChange={event => setTitle(event.target.value)} /></label><label>Fixed PDF document<input type="file" required={!file} hidden={Boolean(correcting)} accept="application/pdf,.pdf" disabled={action.busy} onChange={event => { const selected = event.target.files?.[0]; setMicrosoftUploadId(undefined); setFile(undefined); setPdf(undefined); setDocuments([]);setMatchingDocument(undefined); setFields([]); setMatches([]); setCarried(0); if (selected) void action.run(async () => { if(selected.size>25_000_000)throw new Error('A document must be no larger than 25 MB.'); const bytes = new Uint8Array(await selected.arrayBuffer()), uploadInput=selected.size>2*1024*1024?{uploadId:await uploadDocument(selected)}:{pdfBase64:await fileBase64(selected)}; const found = (await request<{ fields: Field[] }>('/api/inkwell/documents/fields', uploadInput)).fields; setFile(selected); setPdf(bytes);{const {PDFDocument}=await import('pdf-lib');setDocuments([{key:'primary',file:selected,mode:'sign',pages:(await PDFDocument.load(bytes)).getPageCount()}])} if (!title) setTitle(selected.name.replace(/\.pdf$/i, '')); if (found.length) { const needed = Math.min(recipientLimit, Math.max(...found.map(field => field.signer)) + 1); if (!freeForm) setFields(found); setSigners(current => current.length >= needed ? current : [...current, ...Array.from({ length: needed - current.length }, (_, k) => ({ name: '', email: '', accessCode: '', order: current.length + k + 1 }))]) } setCarried(freeForm ? 0 : found.length); if (!asTemplate && !freeForm) setMatches(await findMatches(uploadInput)) }) }} /></label></div>
+      {!source && !template && chestSource && <ChestSourcePicker busy={action.busy} run={action.run} onPick={importChest}/>}
+      <div className="iw-two"><label>{asTemplate ? 'Template name' : 'Envelope title'}<input required maxLength={200} disabled={Boolean(correcting)} value={title} onChange={event => setTitle(event.target.value)} /></label><label>Fixed PDF document<input ref={localFile} type="file" required={!file} hidden={Boolean(correcting)} accept="application/pdf,.pdf" disabled={action.busy} onChange={event => {
+        const selected = event.target.files?.[0]
+        setMicrosoftUploadId(undefined); setFile(undefined); setPdf(undefined); setDocuments([])
+        setMatchingDocument(undefined); setFields([]); setMatches([]); setCarried(0)
+        if (selected) void action.run(() => loadPrimary(selected))
+      }} /></label></div>
       {file&&pdf&&!correcting&&!microsoftUploadId&&<OrderedDocuments signers={signers} copies={copies} documents={documents} busy={action.busy} onChange={next=>{if(next.length===documents.length&&next.every((d,i)=>d.key===documents[i].key&&d.mode===documents[i].mode)){setDocuments(next);return}void action.run(()=>changeDocuments(next))}} onAdd={selected=>void action.run(()=>addDocument(selected))}/>}
       {microsoftUploadId&&file&&<p role="status">Loaded Microsoft document: {file.name}</p>}
       {carried > 0 && <p className="iw-muted" role="status">Placed {carried} {carried === 1 ? 'field' : 'fields'} from the document’s own text tags and form fields. Check each one below; you can move, change or remove any of them.</p>}
@@ -219,4 +252,38 @@ function LanguageChoice({ label, value = 'en', disabled, onChange }: { label: st
     const language = event.target.value
     if (isSigningLanguage(language)) onChange(language)
   }}><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></label>
+}
+
+type ChestPage = { files: {id:string; name:string}[]; nextCursor:string|null }
+
+function ChestSourcePicker({ busy, run, onPick }: {
+  busy: boolean; run: (action: () => Promise<void>) => Promise<void>; onPick: (id: string) => Promise<void>
+}) {
+  const [page, setPage] = useState<ChestPage>()
+  const [selected, setSelected] = useState('')
+  const [previous, setPrevious] = useState<string[]>([])
+  async function show(cursor?: string) {
+    setPage(await request<ChestPage>('/api/inkwell/chest/sources' + (cursor ? '?' + new URLSearchParams({ cursor }) : '')))
+    setSelected('')
+  }
+  return <fieldset className="iw-stack" disabled={busy}>
+    <legend>Chest</legend>
+    {!page ? <button type="button" className="iw-fit" onClick={() => void run(() => show())}>Browse Chest PDFs</button> : <>
+      {page.files.length ? <label>Chest PDF<select aria-label="Chest PDF" value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">Choose a PDF</option>
+        {page.files.map(file => <option key={file.id} value={file.id}>{file.name}</option>)}
+      </select></label> : <p role="status">No PDFs on this page.</p>}
+      <div className="iw-actions">
+        <button type="button" disabled={!selected} onClick={() => void run(() => onPick(selected))}>Use Chest PDF</button>
+        {previous.length > 0 && <button type="button" onClick={() => void run(async () => {
+          await show(previous.at(-2))
+          setPrevious(previous.slice(0, -1))
+        })}>Previous Chest page</button>}
+        {page.nextCursor && <button type="button" onClick={() => {
+          const cursor = page.nextCursor!
+          void run(async () => { await show(cursor); setPrevious([...previous, cursor]) })
+        }}>Next Chest page</button>}
+      </div>
+    </>}
+  </fieldset>
 }
