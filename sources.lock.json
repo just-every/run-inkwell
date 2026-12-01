@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "3e8093542db6e4890a6e573f4328027bc24e7e693d0df75ef6653be3f831bc39",
+      "sha256": "d089a639d9e6d52af0104d198e02df12ba8d15f026292cf6ce8cc4f64d3d0055",
       "executable": false
     },
     "docs/bulk-send.md": {
@@ -321,11 +321,11 @@
       "executable": false
     },
     "docs/team-access.md": {
-      "sha256": "5d64e302a7fa29dca9df2a78dc0525cebf3f15289e183c19d42d435f887a3adc",
+      "sha256": "26a4dd9ff85aa8a660ef2147d3e7529628150155bf6d16f6faee1a7a11079b34",
       "executable": false
     },
     "docs/upgrading.md": {
-      "sha256": "93aca2f04a3aece2071f7c4767dfe0388d5790483f6b7065b356c7a9dd26eaec",
+      "sha256": "dc4db6a802e1e8ded9561650fc181697b1b1c8eeadb3dcecaae440bbd05509ea",
       "executable": false
     },
     "docs/verify-and-download.md": {
@@ -345,7 +345,7 @@
       "executable": false
     },
     "examples/northwind-freight/README.md": {
-      "sha256": "e15efadbc072d042229f49e3532d89665b193ab995b5838ff09687589b810952",
+      "sha256": "dc0727a21d042e5b7f03b2118228ab5ac6188a81f3172e67e093fc73e80195b6",
       "executable": false
     },
     "examples/test-mode-flow.mjs": {
@@ -741,7 +741,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "66e4e6fe77f8ef2199177f504faffadeecd42471ff30cc0dcd5faeedc08533aa",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -913,7 +913,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "b6fd0d990dde33318c7060eda6c86e66da3773cff239bc32455475f1d271e0aa",
+      "sha256": "009b72a92dfc82156269c34184cad0b072ff90cc68405396fc9ceb0008953ebf",
       "executable": false
     },
     "RELEASE.json": {
@@ -5761,7 +5761,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "322b135c9031cc297a3f20661c2fb001cb80d559cf6465bd1d92c0369d230e00",
+      "sha256": "484b8c8621eaab730c766dba60d773e54815232fe421ded55f75e66ca2128041",
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
@@ -6173,7 +6173,7 @@
       "executable": false
     },
     "tests/journeys/team-access.mjs": {
-      "sha256": "bd8300b4b6908fcac80621789e027589cbee7a1ab411ff0cef2d17c4f4354913",
+      "sha256": "62a13655407342c09880b095625d83093c3cdb82fb6b4c9f75b674095a2e3192",
       "executable": false
     },
     "tests/journeys/template-composition.mjs": {

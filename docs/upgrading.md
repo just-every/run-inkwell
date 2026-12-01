@@ -30,9 +30,10 @@ Use `git merge --abort` if you need to stop a merge before committing.
 - Retain upstream tool pins and release metadata together. If both sides edited
   a generated file such as `sources.lock.json`, resolve its source inputs
   first, then regenerate it and check it with the edition-authoring CLI from
-  the installed, pinned `@runeditrun/rer` package:
+  the installed, pinned `@runeditrun/rer` package.
 
   ```sh
+  rer install
   node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
   node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
   ```
@@ -60,7 +61,9 @@ source release. Stop that app, merge the candidate in that rehearsal checkout
 and run setup with the saved owner to apply its forward migrations.
 
 Test one known record's hashes, a new draft from your template, and a second
-person's actual role. With dev stopped, run `rer verify` in the candidate.
+person's actual role. With dev stopped, regenerate and check the source lock
+again if setup rewrote `src/branding.json` or you changed any other tracked
+recipe files. Then run `rer verify` in the candidate.
 Review the staged merge, stage any conflict resolutions and regenerated lock,
 then commit the merge.
 

@@ -27,14 +27,15 @@ sign. The following template supplies the customer-facing email wording.
 1. Under **Settings → Envelope defaults**, enable **Enable automatic reminders
    by default**. Set the first reminder to **1** business day and repeat every
    **2** business days. Save the defaults before making the template. The
-   reminders are copied to new work and only go to recipients whose turn is
-   open. Existing drafts and templates retain their saved settings.
+   reminders are copied to new work. With a configured mail provider, they go
+   to recipients whose turn is open. Existing drafts and templates retain
+   their saved settings.
 2. Under **Templates → New template**, upload `exports/northwind-rate-confirmation.pdf`. Add the signer role **Carrier representative** and place
    its signature field. Under **Custom envelope fields**, add a required
    **Load number** with an empty value. This is envelope metadata for dispatch.
    Under **Message**, set **Email subject** to
-   **Northwind Freight rate confirmation for signature** and enter this
-   message for everyone:
+   **Northwind Freight rate confirmation for signature**. Paste this text into
+   **Message to everyone**.
 
    > Please sign the attached rate confirmation before pickup. If the load
    > details differ from your dispatch instructions, contact your Northwind
@@ -46,19 +47,19 @@ sign. The following template supplies the customer-facing email wording.
    see **Load number** in its details. Use **Export matching envelopes** to
    download the filtered rows. The value is in the `custom_fields` column.
    Approve the draft when ready. A mail-enabled installation sends the saved
-   subject and message. With the local mail default, use **Create new
-   signing link** on the envelope to open and verify the branded agreement from a signer session.
-   Consent and recipient verification use their standard controls.
+   subject and message. With default development mail, copy the owner’s
+   one-time signing link and verification code into a separate signer session
+   to review the branded PDF and consent before signing. Use **Create new
+   signing link** if you need a replacement.
 4. Under **Settings → People**, invite **Casey Reed** at
    `dispatch@northwind-freight.example`. Use the [local dev sign-in steps](../../docs/team-access.md)
    to join as Casey in a separate browser context. Choose **Sender** for
    Casey after joining. Use synthetic documents during this exercise, since
-   the initial Viewer can read every envelope. A Sender starts with access to their own envelopes and can
-   receive individual shares. Share the rate confirmation with **Can view**
+   the initial Viewer can read every native envelope. Share the rate
+   confirmation with **Can view**
    access and have Casey find it by load number. Check that Casey cannot
    approve or void it, open the archive, or see an unrelated unshared
-   envelope. A Viewer can read every envelope, so Sender with an explicit
-   view share is the narrower record scope for this example.
+   envelope.
 5. As owner export the document TAR for an ordinary-files copy and a separate
    installation archive for restore. Restore into a fresh checkout following
    [backup and restore](../../docs/backup-and-restore.md), and compare the

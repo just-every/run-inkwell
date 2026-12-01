@@ -3,6 +3,17 @@ import { command, request, type Person } from './types'
 import { ErrorNotice, useAction } from './feedback'
 import { roleLabel } from './shell'
 
+const invitationErrors: Record<string, string> = {
+  invitation_conflict: 'This email already belongs to a workspace account. Check the People list and confirm the address.',
+  invalid_display_name: 'Enter the member’s name.',
+  invalid_email: 'Enter a complete email address.',
+  email_not_allowed: 'This email address is outside the workspace’s sign-in policy.',
+  mail_unavailable: 'Invitation email is unavailable. Check the workspace mail settings, then try again.',
+  rate_limited: 'Too many invitation requests. Wait a few minutes and try again.',
+  unauthenticated: 'Sign in again before inviting a member.',
+  forbidden: 'Only an owner or admin can invite a member.',
+}
+
 export function PeopleRoles({ people, refresh }: { people: Person[]; refresh: () => Promise<void> }) {
   const action = useAction()
   const invitation = useAction()
@@ -10,25 +21,31 @@ export function PeopleRoles({ people, refresh }: { people: Person[]; refresh: ()
   const [email, setEmail] = useState('')
   const [invitedEmail, setInvitedEmail] = useState('')
   return <section className="iw-panel iw-stack"><h2>People</h2>
-    <p className="iw-muted">Senders work on their own envelopes and can open envelopes shared with them or assigned to them for approval. Viewers can read every envelope without editing it. Owners and admins act on every envelope.</p>
+    <p className="iw-muted">Senders work on their own envelopes and can open envelopes shared with them or assigned to them for approval. Viewers can read every native envelope. Owners and admins manage every native envelope.</p>
     <form className="iw-stack" onSubmit={event => {
       event.preventDefault()
       setInvitedEmail('')
       void invitation.run(async () => {
-        await request('/auth/invite', { displayName: name.trim(), email: email.trim(), role: 'member', returnTo: '/app' })
-        setInvitedEmail(email.trim())
+        const address = email.trim()
+        try {
+          await request('/auth/invite', { displayName: name.trim(), email: address, role: 'member', returnTo: '/app' })
+        } catch (error) {
+          const code = error instanceof Error ? error.message : ''
+          throw new Error(Object.hasOwn(invitationErrors, code) ? invitationErrors[code] : 'Could not request the invitation. Try again.')
+        }
+        setInvitedEmail(address)
         setName('')
         setEmail('')
       })
     }}>
       <h3>Invite a member</h3>
-      <p>After accepting the email invitation, the member joins as a viewer. Refresh this page to see them and choose their role.</p>
+      <p>New members join as Viewers with access to every native envelope. Once they join, refresh this page to change their role.</p>
       <div className="iw-two">
         <label>Member name<input required maxLength={120} value={name} disabled={invitation.busy} onChange={event => setName(event.target.value)} /></label>
         <label>Member email<input required type="email" value={email} disabled={invitation.busy} onChange={event => setEmail(event.target.value)} /></label>
       </div>
-      <button className="iw-fit" disabled={invitation.busy}>{invitation.busy ? 'Inviting…' : 'Send member invitation'}</button>
-      {invitedEmail && <p role="status">Invitation requested for {invitedEmail}.</p>}
+      <button type="submit" className="iw-fit" disabled={invitation.busy}>{invitation.busy ? 'Inviting…' : 'Send member invitation'}</button>
+      <p role="status" className={invitedEmail ? undefined : 'iw-sr'}>{invitedEmail && `Invitation requested for ${invitedEmail}.`}</p>
       <ErrorNotice error={invitation.error} />
     </form>
     <ErrorNotice error={action.error} />

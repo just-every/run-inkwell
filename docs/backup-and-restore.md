@@ -6,7 +6,9 @@ Under **Export document records**, choose all records or search for and select e
 
 The download uses a stable snapshot: later edits do not change it. It streams directly to disk without loading the complete archive into browser memory. A download client can resume with a single HTTP byte range on the same URL; its ETag identifies the export snapshot. **Discard document export** removes that snapshot. Permanent erasure or retention purge invalidates any snapshot containing the erased record.
 
-To inspect a download, run `tar -tf inkwell-documents.tar`. Compare an extracted file’s SHA-256 with its entry in `fingerprints.ndjson`. Envelope custom fields are in each record’s custody and audit JSON.
+To inspect a download, run `tar -tf PATH` with the downloaded TAR's path.
+Compare an extracted file’s SHA-256 with its entry in `fingerprints.ndjson`.
+Envelope custom fields are in native records' custody and audit JSON.
 
 Owners and admins export native envelopes. Imported archives retain their existing owner-only custody access. Preparation tokens, API keys, senders and viewers cannot use this export door.
 
@@ -14,7 +16,7 @@ Owners and admins export native envelopes. Imported archives retain their existi
 
 Only the owner builds or restores a whole-installation archive. Under **Whole installation archive**, choose **Build installation archive**. Progress is saved after each bounded part. **Pause transfer**, a network interruption or leaving the page preserves the cursor; return and choose **Resume building archive**. When it is ready, choose **Download installation archive** for the streamed NDJSON file. Interrupted downloads support byte-range resume. **Discard archive job** removes the saved transfer.
 
-The archive holds document custody, fields, certificates, audit history, templates, imported records and journals, and the erasure journal. It omits installation authentication, keys, codes, sessions, member permissions, settings and unsent mail. Contact lists, folders, sharing, send policies, reminder defaults for new drafts and external filing configuration are installation state. Existing documents and templates retain the values saved in them. Keep a separate private record of the installation configuration and access grants to rebuild them. The destination keeps its own owner, sign-in and settings. Restoring custody does not grant interactive access to a comment thread outside its chosen audience.
+The archive holds document custody, fields, certificates, audit history, templates, imported records and journals, and the erasure journal. It omits installation authentication, keys, codes, sessions, member permissions, settings, mail queues and delivery state, unsigned signer progress, and sealed signing-link copies. Contact lists, folders, sharing, send policies, reminder defaults for new drafts and external filing configuration are installation state. Existing documents and templates retain the values saved in them. Keep a separate private record of the installation configuration and access grants to rebuild them. The destination keeps its own owner, sign-in and settings. Restoring custody does not grant interactive access to a comment thread outside its chosen audience.
 
 ## Restore into an empty Inkwell
 
@@ -40,7 +42,7 @@ confirm that the source app has stopped before taking the export.
 umask 077
 mkdir -p "$HOME/inkwell-backups"
 rer dev --stop
-rer export --output "$HOME/inkwell-backups/inkwell.rer"
+rer export --output "$HOME/inkwell-backups/inkwell.rer" --json
 
 # Fresh destination checkout
 rer install
@@ -53,8 +55,8 @@ Use your private setup answers instead of the owner-email example when you
 need the same branding or custom mail settings. Finish owner setup, check a
 known record and its artifact fingerprints, then restore installation
 settings and team access. To verify a round trip, stop the destination and
-export it to a second path. Use `rer export --json` to retain each export
-receipt, and compare the `contentHash` values in the final result events.
+export it to a second path using the same flags. Compare the `contentHash`
+values in the final JSON result events before retrying in-flight work.
 Whole-file checksums can differ because the archives include their own export
 time and installation identity.
 

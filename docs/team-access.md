@@ -27,9 +27,10 @@
 
 A Viewer is suitable when someone needs workspace-wide read access. Choose a
 Sender and share individual records when someone needs a smaller record scope.
-If a teammate must never have workspace-wide read access, set their Sender role
-before adding any records to a new workspace. The initial Viewer role takes
-effect as soon as they join.
+The initial Viewer role takes effect as soon as the invitation is accepted. To
+give a teammate access only to selected records from their first session, use
+this flow in an empty workspace and set their Sender role before adding
+records. The invitation form always starts members as Viewers.
 Membership, roles and shares are tied to an installation. After restoring
 document custody elsewhere, invite each teammate again, apply their role and
 review what should be shared. An old sender ID recorded on an envelope stays
