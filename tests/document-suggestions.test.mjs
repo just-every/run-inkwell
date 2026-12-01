@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { harness } from './harness.mjs'
+import { parties, targets, unmarkedAgreement } from './fixtures/unmarked-agreement.mjs'
+
+test('PREP-006: company opt-in, six detected boxes and only accepted fields in the unsent draft', async () => {
+  const h = await harness()
+  try {
+    const path = '/api/inkwell/documents/suggestions'
+    const bytes = await unmarkedAgreement()
+    const sha = createHash('sha256').update(bytes).digest('hex')
+    const pdfBase64 = Buffer.from(bytes).toString('base64')
+    const suggest = async (options = {}) => {
+      const response = await h.mf.dispatchFetch(h.origin + path + (options.query ?? ''), {
+        method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/pdf', ...options.headers }, body: bytes,
+      })
+      assert.equal(response.status, options.status ?? 200)
+      return response.json()
+    }
+    const count = async () => Number(await h.db.prepare('SELECT count(*) AS total FROM iw_envelopes').first('total'))
+    assert.deepEqual((await h.send(path, undefined, h.owner)).value.policy, { enabled: false, healthcare: false })
+    assert.deepEqual((await h.post('/api/inkwell/documents/fields', { pdfBase64 })).value.fields, [], 'ordinary upload makes no placements')
+    await suggest({ status: 403 })
+    await suggest({ headers: { cookie: '' }, status: 401 })
+    await suggest({ headers: { origin: 'https://outside.example' }, status: 403 })
+
+    const sender = await h.invite('sender@harbour.example', 'member')
+    const senderId = (await h.send('/api/inkwell', undefined, sender)).value.actor.id
+    await h.command('member.role', { operatorId: senderId, role: 'sender' })
+    const viewer = await h.invite('viewer@harbour.example', 'member')
+    const viewerId = (await h.send('/api/inkwell', undefined, viewer)).value.actor.id
+    await h.command('member.role', { operatorId: viewerId, role: 'viewer' })
+    await h.command('account.document_detection', { enabled: true, healthcare: false }, sender, 403)
+    await h.command('account.document_detection', { enabled: true, healthcare: false })
+    await h.post('/api/inkwell/contacts', { name: parties[0].name, email: parties[0].email })
+    await suggest({ headers: { cookie: viewer }, status: 403 })
+    await suggest({ headers: { authorization: 'Bearer invalid' }, status: 403 })
+    const suggestions = await suggest({ headers: { cookie: sender } })
+    assert.equal(await count(), 0)
+    assert.equal(suggestions.fields.length, targets.length, 'only the six recorded positions are proposed')
+    assert.deepEqual(suggestions.recipients.map(({ party, name, email, page }) => ({ party, name, email, page })),
+      parties.map(({ name, email }, party) => ({ party, name, email, page: party })))
+    for (const target of targets) {
+      const { field, confidence } = suggestions.fields.find(({ field }) => field.type === target.type && field.signer === target.signer) ?? {}
+      assert.ok(field, `missing ${target.type} for party ${target.signer + 1}`)
+      assert.equal(field.page, target.page)
+      assert.ok(['high', 'moderate'].includes(confidence))
+      const x = field.x * 612, y = field.y * 792, width = field.width * 612, height = field.height * 792
+      assert.ok(Math.hypot(x + width / 2 - target.x - target.width / 2, y + height / 2 - target.y - target.height / 2) <= 12)
+      assert.ok(Math.abs(width - target.width) <= target.width * .25 && Math.abs(height - target.height) <= target.height * .25)
+      assert.deepEqual(field.detection, { provider: 'local', model: 'inkwell-layout-v1', documentSha256: sha })
+      assert.equal(field.prefill, undefined)
+    }
+
+    const { fields: proposed } = suggestions
+    const fields = proposed.filter(({ field }) => !(field.type === 'date_signed' && field.signer === 1)).map(({ field }) => field)
+    fields.find(field => field.type === 'full_name').label = 'Name reviewed by sender'
+    const input = { title: 'Unmarked service agreement', filename: 'agreement.pdf', pdfBase64, signers: parties.map(({ name, email }) => ({ name, email })), fields }
+    const id = (await h.command('envelope.prepare', input)).result.id
+    const saved = (await h.send('/api/inkwell/envelopes/' + id, undefined, h.owner)).value.envelope
+    assert.equal(saved.status, 'prepared')
+    assert.deepEqual(saved.fields, fields)
+    assert.equal((await suggest({ query: '?draft=' + id })).fields.length, 6, 'a human may review suggestions on an editable saved draft')
+    await suggest({ query: '?draft=' + id, headers: { cookie: sender }, status: 403 })
+    await h.command('account.healthcare', { enabled: true })
+    assert.deepEqual((await h.send(path, undefined, h.owner)).value.policy, { enabled: false, healthcare: true })
+    await suggest({ status: 403 })
+    await h.command('account.document_detection', { enabled: true, healthcare: false }, h.owner, 409)
+    await h.command('account.document_detection', { enabled: true, healthcare: true })
+    await suggest()
+    assert.ok(!h.logs().some(log => log.includes('Harbour Studio service agreement') || log.includes(parties[0].name)))
+    await h.command('envelope.approve', { id, eligible: true })
+    await suggest({ query: '?draft=' + id, status: 409 })
+  } finally {
+    await h.close()
+  }
+})

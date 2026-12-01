@@ -8,7 +8,7 @@
 import { PDFCheckBox, PDFDropdown, PDFName, PDFOptionList, PDFRadioGroup, PDFSignature, PDFTextField, type PDFDocument, type PDFField, type PDFWidgetAnnotation } from 'pdf-lib'
 import { fieldTypes } from './business-fields'
 import { insist, object, type Field } from './model'
-import { pageTexts, type PageText } from './pdf-layout'
+import { pageLayouts, pageTexts, type LayoutBox, type LayoutMark, type PageText } from './pdf-layout'
 
 /** The field types a text tag or an anchor may name: every type that needs no options or stamp image. */
 export const taggableTypes = ['signature', 'initials', 'date_signed', 'full_name', 'email', 'company', 'title', 'text', 'date', 'checkbox', 'number'] as const
@@ -119,4 +119,108 @@ export const importsFormFields = (fields: Field[]) => fields.some(field => field
 /** Where the document shows a text tag, in points from the displayed page's top-left corner. */
 export async function tagBoxes(document: PDFDocument) {
   return spans(await pageTexts(document), text => [...text.matchAll(tagPattern)].map(match => ({ index: match.index!, length: match[0].length, match }))).map(hit => hit.box)
+}
+
+// PREP-006's local layout model classifies nearby visible labels and empty marks. A label alone never places a field.
+export const detectionModel = 'inkwell-layout-v1'
+export type DetectedRecipient = { party: number; role: string; name: string; email: string; page: number; confidence: 'high' | 'moderate' }
+export type FieldSuggestion = { field: Field; confidence: 'high' | 'moderate' }
+export type DocumentSuggestions = { fields: FieldSuggestion[]; recipients: DetectedRecipient[]; pageSizes: { width: number; height: number }[] }
+type DetectionType = 'signature' | 'date_signed' | 'full_name' | 'title' | 'initials' | 'checkbox'
+const detectionLabels: [RegExp, DetectionType][] = [
+  [/^(?:(?:authorized|authorised|signer'?s?) )?signature\b/i, 'signature'],
+  [/^(?:date signed|signing date|date)\b/i, 'date_signed'],
+  [/^(?:(?:printed|print|full|signer'?s?) name|name)\b/i, 'full_name'],
+  [/^(?:(?:job )?title|position)\b/i, 'title'],
+  [/^initials\b/i, 'initials'],
+  [/^check ?box\b/i, 'checkbox'],
+]
+const detectionHeights: Record<DetectionType, number> = { signature: 28, date_signed: 18, full_name: 18, title: 18, initials: 21, checkbox: 14 }
+const partyLabel = /^(party\s+\d{1,2}|client|customer|contractor|consultant|service provider|provider|seller|buyer|vendor|employer|employee|landlord|tenant|licensor|licensee|witness|signer\s+\d{1,2}|recipient\s+\d{1,2})\s*:?\s*$/i
+const emailAtEnd = /(?:^|\s|<)([a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9.-]+\.[a-z]{2,})(?:>|\s)*$/i
+const midY = (box: LayoutBox) => (box.top + box.bottom) / 2
+const horizontalGap = (a: LayoutBox, b: LayoutBox) => Math.max(0, a.left - b.right, b.left - a.right)
+
+function markDistance(label: LayoutBox, mark: LayoutMark) {
+  const dy = midY(label) - midY(mark)
+  const sideGap = mark.left - label.right
+  if (Math.abs(dy) <= 8 && sideGap >= -4 && sideGap <= 96) return { distance: Math.abs(dy) * 3 + Math.max(0, sideGap), confidence: sideGap <= 55 ? 'high' as const : 'moderate' as const }
+  // Labels printed beneath a signature rule and labels printed directly over an empty rule.
+  const dx = Math.abs(mark.left - label.left)
+  if (mark.kind === 'line' && dx <= 36 && Math.abs(dy) <= 25 && horizontalGap(label, mark) <= 4) return { distance: 24 + Math.abs(dy) + dx, confidence: 'moderate' as const }
+  if (mark.kind === 'box' && Math.abs(dy) <= 8 && label.left - mark.right >= -1 && label.left - mark.right <= 18) return { distance: 5 + Math.abs(dy) * 3 + Math.max(0, label.left - mark.right), confidence: 'high' as const }
+}
+
+export async function suggestDocumentFields(document: PDFDocument, pageSizes: DocumentSuggestions['pageSizes'], documentSha256: string): Promise<DocumentSuggestions> {
+  const fields: FieldSuggestion[] = [], recipients: DetectedRecipient[] = []
+  const parties = new Map<string, number>()
+  const partyIndex = (key: string) => {
+    if (!parties.has(key)) parties.set(key, parties.size)
+    return parties.get(key)!
+  }
+  for (const [page, layout] of (await pageLayouts(document)).entries()) {
+    const drawn = (pattern: RegExp) => spans([layout], text => [...text.matchAll(pattern)].slice(0, 2000)
+      .map(match => ({ index: match.index!, length: match[0].length, match })))
+    const rows = drawn(/^[^\n]{1,240}$/gm)
+    const headings = rows.flatMap(({ box, match }) => {
+      const row = match![0].trim(), colon = row.indexOf(':'), role = (colon < 0 ? row : row.slice(0, colon)).trim()
+      if (!partyLabel.test(role)) return []
+      return [{ box, role, text: colon < 0 ? '' : row.slice(colon + 1).trim() }]
+    })
+    const labels = rows.flatMap(({ box, match }) => {
+      const row = match![0].trim()
+      for (const [pattern, type] of detectionLabels) {
+        const prefix = pattern.exec(row)?.[0]
+        if (!prefix) continue
+        const suffix = row.slice(prefix.length)
+        if (!/^\s*:?\s*_*\s*$/.test(suffix)) continue
+        // Underscores in the same text run belong to the mark, outside the label's box.
+        const start = match!.index! + match![0].indexOf(prefix), last = layout.glyphs[start + prefix.length - 1]
+        return [{ type, box: { ...box, right: last?.right ?? box.right } }]
+      }
+      return []
+    })
+    const underlines = drawn(/_{3,120}(?!_)/g).map(({ box }): LayoutMark => ({ kind: 'line', left: box.left, right: box.right, top: box.bottom, bottom: box.bottom }))
+    const marks = [...layout.marks, ...underlines].filter(mark => mark.left >= 0 && mark.right <= pageSizes[page].width && mark.top >= 0 && mark.bottom <= pageSizes[page].height)
+    const candidates = labels.flatMap((label, index) => marks.flatMap((mark, markIndex) => {
+      if ((label.type === 'checkbox') !== (mark.kind === 'box')) return []
+      const rank = markDistance(label.box, mark)
+      return rank ? [{ ...rank, index, markIndex, mark, type: label.type }] : []
+    })).sort((a, b) => a.distance - b.distance)
+    const usedLabels = new Set<number>(), usedMarks = new Set<number>()
+    const matches = candidates.filter(candidate => {
+      if (usedLabels.has(candidate.index) || usedMarks.has(candidate.markIndex)) return false
+      usedLabels.add(candidate.index); usedMarks.add(candidate.markIndex)
+      return true
+    }).sort((a, b) => a.mark.top - b.mark.top || a.mark.left - b.mark.left)
+    const signatures = matches.filter(item => item.type === 'signature')
+    const headingFor = (mark: LayoutBox) => headings
+      .filter(heading => heading.box.top < mark.top && mark.top - heading.box.top <= 240)
+      .map(heading => ({ heading, score: mark.top - heading.box.top + horizontalGap(heading.box, mark) * 2 }))
+      .sort((a, b) => a.score - b.score)[0]?.heading
+    for (const { mark, type, confidence, index } of matches) {
+      if (fields.length >= 100) break
+      const signature = signatures.map((item, index) => ({ index, score: Math.abs(mark.top - item.mark.top) + horizontalGap(mark, item.mark) * .4 }))
+        .sort((a, b) => a.score - b.score)[0]
+      const heading = headingFor(labels[index].box)
+      const signer = partyIndex(heading?.role.toLowerCase().replace(/\s+/g, ' ') ?? String(signature?.index ?? 0))
+      if (heading && !recipients.some(recipient => recipient.party === signer)) {
+        const identityRow = rows.find(row => row.box.top > heading.box.top && row.box.top - heading.box.top <= 54 &&
+          Math.abs(row.box.left - heading.box.left) < 32 && /^(?:(?:printed|full|signer'?s?) )?name\s*:\s*[\p{L}]/iu.test(row.match![0].trim()))
+        const identity = heading.text || identityRow?.match?.[0].trim().replace(/^[^:]+:\s*/, '') || ''
+        const foundEmail = emailAtEnd.exec(identity)
+        const emailRow = rows.find(row => row.box.top > heading.box.top && row.box.top - heading.box.top <= 72 &&
+          Math.abs(row.box.left - heading.box.left) < 32 && /^e-?mail\s*:/i.test(row.match![0].trim()))
+        const email = (foundEmail?.[1] ?? emailAtEnd.exec(emailRow?.match?.[0].trim() ?? '')?.[1] ?? '').toLowerCase()
+        const name = oneLine((foundEmail ? identity.slice(0, foundEmail.index) : identity).replace(/[\x00-\x1f\x7f]/g, ''), 100)
+        if (name || email) recipients.push({ party: signer, role: heading.role, name, email: email.length <= 254 ? email : '', page, confidence: name && email ? 'high' : 'moderate' })
+      }
+      const bottom = mark.bottom + (mark.kind === 'line' ? 2 : 0)
+      const at = place({ ...mark, page, top: mark.kind === 'box' ? mark.top : bottom - detectionHeights[type], bottom }, pageSizes)
+      if (!at) continue
+      const field: Field = { id: 'detected-' + (fields.length + 1), label: typeLabel(type), type, signer, ...at, origin: 'detection', detection: { provider: 'local', model: detectionModel, documentSha256 } }
+      fields.push({ field, confidence })
+    }
+  }
+  return { fields, recipients, pageSizes }
 }

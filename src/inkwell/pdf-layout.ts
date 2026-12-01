@@ -5,9 +5,12 @@
 // standard 14 fonts' metrics). Boxes are in the page's displayed orientation, top-left origin, in points.
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts, decodePDFRawStream, type PDFFont, type PDFObject, type PDFPage } from 'pdf-lib'
 
-export interface Glyph { char: string; left: number; top: number; right: number; bottom: number }
+export interface LayoutBox { left: number; top: number; right: number; bottom: number }
+export interface Glyph extends LayoutBox { char: string }
+export interface LayoutMark extends LayoutBox { kind: 'line' | 'box' }
 /** One page's text in reading order: `text[i]` is drawn at `glyphs[i]`; a line break or added space has no glyph. */
 export interface PageText { text: string; glyphs: (Glyph | undefined)[] }
+export interface PageLayout extends PageText { marks: LayoutMark[] }
 
 type Matrix = [number, number, number, number, number, number]
 const identity: Matrix = [1, 0, 0, 1, 0, 0]
@@ -124,19 +127,42 @@ function* operations(bytes: Uint8Array): Generator<[string, Operand[]]> {
 
 /** Every character each page shows, with its box, in content order; text across lines is separated by line breaks. */
 export async function pageTexts(document: PDFDocument): Promise<PageText[]> {
+  return readPages(document, false)
+}
+
+/** Text, ruled lines and small outlined boxes in the displayed page's coordinate space. */
+export async function pageLayouts(document: PDFDocument): Promise<PageLayout[]> {
+  return readPages(document, true)
+}
+
+async function readPages(document: PDFDocument, withMarks: boolean): Promise<PageLayout[]> {
   const fonts = new Map<PDFDict, Promise<Font>>()
   const fontOf = (dict: PDFDict) => fonts.get(dict) ?? fonts.set(dict, readFont(document, dict)).get(dict)!
   return Promise.all(document.getPages().map(async page => {
-    const glyphs: Glyph[] = []
-    await run(document, page.node.Resources(), streamBytes(document, page.node.get(PDFName.of('Contents'))), identity, glyphs, fontOf, 0)
-    return lines(glyphs.map(glyph => displayed(page, glyph)))
+    const glyphs: Glyph[] = [], marks: LayoutMark[] = []
+    const mark = withMarks ? (path: number[][], closed: boolean) => {
+      if (marks.length >= 2000 || path.some(point => !point.every(Number.isFinite))) return
+      const points = path.map(([x, y]) => displayedPoint(page, x, y))
+      const left = Math.min(...points.map(p => p[0])), right = Math.max(...points.map(p => p[0]))
+      const top = Math.min(...points.map(p => p[1])), bottom = Math.max(...points.map(p => p[1]))
+      const width = right - left, height = bottom - top
+      if (points.length === 2 && height <= 1 && width >= 18 && width <= 420) marks.push({ kind: 'line', left, top, right, bottom })
+      if (closed && points.length === 4 && width >= 6 && width <= 26 && height >= 6 && height <= 26 &&
+          Math.abs(width - height) <= 3 && new Set(points.map(point => point.join(','))).size === 4 &&
+          points.every(([x, y]) => (x === left || x === right) && (y === top || y === bottom))) {
+        marks.push({ kind: 'box', left, top, right, bottom })
+      }
+    } : undefined
+    await run(document, page.node.Resources(), streamBytes(document, page.node.get(PDFName.of('Contents'))), identity, glyphs, fontOf, 0, mark)
+    return { ...lines(glyphs.map(glyph => displayed(page, glyph)), withMarks), marks }
   }))
 }
 
-async function run(document: PDFDocument, resources: PDFDict | undefined, streams: Uint8Array[], base: Matrix, glyphs: Glyph[], fontOf: (dict: PDFDict) => Promise<Font>, depth: number) {
+async function run(document: PDFDocument, resources: PDFDict | undefined, streams: Uint8Array[], base: Matrix, glyphs: Glyph[], fontOf: (dict: PDFDict) => Promise<Font>, depth: number, mark?: (points: number[][], closed: boolean) => void) {
   const lookup = (kind: string, name: string) => { const group = resources ? document.context.lookup(resources.get(PDFName.of(kind))) : undefined; return group instanceof PDFDict ? document.context.lookup(group.get(PDFName.of(name))) : undefined }
   type State = { ctm: Matrix; font: Font | undefined; size: number; charSpace: number; wordSpace: number; scale: number; leading: number; rise: number }
   const states: State[] = []
+  let paths: { points: number[][]; closed: boolean }[] = []
   let state: State = { ctm: base, font: undefined, size: 0, charSpace: 0, wordSpace: 0, scale: 1, leading: 0, rise: 0 }, tm: Matrix = identity, tlm: Matrix = identity
   const moveLine = (x: number, y: number) => { tlm = multiply([1, 0, 0, 1, x, y], tlm); tm = tlm }
   const show = (value: string) => {
@@ -153,6 +179,24 @@ async function run(document: PDFDocument, resources: PDFDict | undefined, stream
   }
   for (const bytes of streams) for (const [op, args] of operations(bytes)) {
     const n = (i: number) => typeof args[i] === 'number' ? args[i] as number : 0
+    if (mark) {
+      const path = paths.at(-1), point = (x: number, y: number) => apply(state.ctm, x, y)
+      if (op === 'm') paths.push({ points: [point(n(0), n(1))], closed: false })
+      else if (op === 're') {
+        const x = n(0), y = n(1), right = x + n(2), top = y + n(3)
+        paths.push({ points: [point(x, y), point(right, y), point(right, top), point(x, top)], closed: true })
+      } else if (path && op === 'l' && path.points.length < 5) path.points.push(point(n(0), n(1)))
+      else if (path && (op === 'c' || op === 'v' || op === 'y')) path.points = Array.from({ length: 5 }, () => [NaN, NaN])
+      else if (path && op === 'h') path.closed = true
+      else if (['S', 's', 'B', 'B*', 'b', 'b*', 'f', 'F', 'f*', 'n'].includes(op)) {
+        if (['S', 's', 'B', 'B*', 'b', 'b*'].includes(op)) for (const item of paths) {
+          const { points } = item
+          if (points.length === 5 && points[0][0] === points[4][0] && points[0][1] === points[4][1]) mark(points.slice(0, 4), true)
+          else if (points.length <= 4 && points.length >= 2) mark(points, item.closed || ['s', 'b', 'b*'].includes(op))
+        }
+        paths = []
+      }
+    }
     if (op === 'q') states.push({ ...state })
     else if (op === 'Q') state = states.pop() ?? state
     else if (op === 'cm') state.ctm = multiply([n(0), n(1), n(2), n(3), n(4), n(5)], state.ctm)
@@ -176,29 +220,31 @@ async function run(document: PDFDocument, resources: PDFDict | undefined, stream
       if (form instanceof PDFRawStream && form.dict.get(PDFName.of('Subtype'))?.toString() === '/Form') {
         const matrix = document.context.lookup(form.dict.get(PDFName.of('Matrix'))), inner = document.context.lookup(form.dict.get(PDFName.of('Resources')))
         const m = matrix instanceof PDFArray && matrix.size() === 6 ? matrix.asArray().map(v => number(document.context.lookup(v))) as Matrix : identity
-        await run(document, inner instanceof PDFDict ? inner : resources, streamBytes(document, form), multiply(m, state.ctm), glyphs, fontOf, depth + 1)
+        await run(document, inner instanceof PDFDict ? inner : resources, streamBytes(document, form), multiply(m, state.ctm), glyphs, fontOf, depth + 1, mark)
       }
     }
   }
 }
 
 /** A user-space box as the page is displayed: crop box origin, page rotation applied, y measured down from the top. */
-function displayed(page: PDFPage, glyph: Glyph): Glyph {
+function displayedPoint(page: PDFPage, ux: number, uy: number) {
   const { x, y, width, height } = page.getCropBox(), rotation = ((page.getRotation().angle % 360) + 360) % 360
-  const map = (ux: number, uy: number) => rotation === 90 ? [uy - y, ux - x] : rotation === 180 ? [x + width - ux, uy - y] : rotation === 270 ? [y + height - uy, x + width - ux] : [ux - x, y + height - uy]
-  const a = map(glyph.left, glyph.bottom), b = map(glyph.right, glyph.top)
+  return rotation === 90 ? [uy - y, ux - x] : rotation === 180 ? [x + width - ux, uy - y] : rotation === 270 ? [y + height - uy, x + width - ux] : [ux - x, y + height - uy]
+}
+function displayed(page: PDFPage, glyph: Glyph): Glyph {
+  const a = displayedPoint(page, glyph.left, glyph.bottom), b = displayedPoint(page, glyph.right, glyph.top)
   return { char: glyph.char, left: Math.min(a[0], b[0]), right: Math.max(a[0], b[0]), top: Math.min(a[1], b[1]), bottom: Math.max(a[1], b[1]) }
 }
 
 /** Glyphs joined in content order: a gap wider than a quarter of the text height adds a space, a new baseline a line break. */
-function lines(glyphs: Glyph[]): PageText {
+function lines(glyphs: Glyph[], splitColumns = false): PageText {
   let text = ''
   const placed: (Glyph | undefined)[] = []
   glyphs.forEach((glyph, i) => {
     const previous = glyphs[i - 1], height = glyph.bottom - glyph.top
     if (previous) {
       const sameLine = Math.abs((previous.top + previous.bottom) - (glyph.top + glyph.bottom)) / 2 < height * .5 && glyph.left > previous.right - height
-      if (!sameLine) { text += '\n'; placed.push(undefined) }
+      if (!sameLine || splitColumns && glyph.left - previous.right > height * 2) { text += '\n'; placed.push(undefined) }
       else if (glyph.left - previous.right > height * .25 && previous.char !== ' ' && glyph.char !== ' ') { text += ' '; placed.push(undefined) }
     }
     text += glyph.char; placed.push(glyph)

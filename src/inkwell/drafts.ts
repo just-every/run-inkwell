@@ -101,6 +101,14 @@ export async function readDraft(env: Env, input: Record<string, unknown>, base: 
   validateActionDocuments(signers,multiple?.documents)
   mapDocumentFields(fields,multiple?.documents,signers.length,freeForm,signers.flatMap((s,i)=>s.role && s.role!=='signer' && s.role!=='witness'?[i]:[]))
   if(multiple)insist(signers.every((_,i)=>multiple.documents.some(d=>!d.visibleTo||d.visibleTo.signers.includes(i))),'Every signer needs at least one visible document. Free-form drafts have no fields: turn off the hide-without-fields default before preparing one.')
+  const originalSha256 = await sha256(bytes)
+  for (const field of fields) {
+    const fingerprint = field.document === undefined ? originalSha256 : multiple?.documents[field.document]?.sha256
+    if (field.detection && field.detection.documentSha256 !== fingerprint) {
+      delete field.origin
+      delete field.detection
+    }
+  }
   validateRouting(signers, fields)
   validateCopyRouting(copies, fields)
   await validatePdfText([...signers, ...copies].flatMap(person=>person.includeWhen?[person.includeWhen.value]:[]))
@@ -116,7 +124,7 @@ export async function readDraft(env: Env, input: Record<string, unknown>, base: 
   const accountMethods = defaults?.adoptionMethods ?? ['typed','drawn','uploaded']
   const adoptionMethods = previous ? previous.adoptionMethods ?? ['typed','drawn','uploaded'] : (savedMethods ?? accountMethods).filter(method => accountMethods.includes(method))
   insist(adoptionMethods.length > 0, 'This template and the account allow no common signature adoption method. An editor must prepare a new compatible template.',409)
-  const draft: Draft = { tags:envelopeTags(input.tags??previous?.tags),customFields:customEnvelopeFields(input.customFields??previous?.customFields,previous?.customFields), ...(consumerDisclosure ? {consumerDisclosure:structuredClone(consumerDisclosure)} : {}), adoptionMethods: structuredClone(adoptionMethods) as import('./model').AdoptionMethod[], ...(previous?.part11?{part11:structuredClone(previous.part11)}:{}), ...(multiple?{documents:multiple.documents}:{}), ...(freeForm ? { freeForm: true } : {}), title, filename, signers, fields, pageSizes, originalSha256: await sha256(bytes), expiresAt: chooseExpiry(input.expiresAt, base, defaults?.expiryDays), ...(allowPaper ? { allowPaper } : {}), ...(allowReassign ? { allowReassign } : {}), ...(reminders ? { reminders } : {}), ...(copies.length ? { copies } : {}), ...(subject ? { subject } : {}), ...(message ? { message } : {}) }
+  const draft: Draft = { tags:envelopeTags(input.tags??previous?.tags),customFields:customEnvelopeFields(input.customFields??previous?.customFields,previous?.customFields), ...(consumerDisclosure ? {consumerDisclosure:structuredClone(consumerDisclosure)} : {}), adoptionMethods: structuredClone(adoptionMethods) as import('./model').AdoptionMethod[], ...(previous?.part11?{part11:structuredClone(previous.part11)}:{}), ...(multiple?{documents:multiple.documents}:{}), ...(freeForm ? { freeForm: true } : {}), title, filename, signers, fields, pageSizes, originalSha256, expiresAt: chooseExpiry(input.expiresAt, base, defaults?.expiryDays), ...(allowPaper ? { allowPaper } : {}), ...(allowReassign ? { allowReassign } : {}), ...(reminders ? { reminders } : {}), ...(copies.length ? { copies } : {}), ...(subject ? { subject } : {}), ...(message ? { message } : {}) }
   return { draft, bytes, accessCodes, originals:multiple?.originals }
 }
 /** The event detail a saved draft records (prepared or updated). */

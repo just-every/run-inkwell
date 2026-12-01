@@ -32,7 +32,14 @@ export function normalizeFieldSchema(value: unknown): Field[] {
     if(f.documentPage!==undefined){insist(Number.isInteger(f.documentPage)&&f.documentPage>=0,'Choose a document page.');field.documentPage=f.documentPage}
     // PREP-007: the document's own name for the field and where it came from, kept through drafts, templates and copies.
     if (f.name !== undefined) { insist(typeof f.name === 'string' && f.name.trim().length > 0 && f.name.length <= 200 && !/[\x00-\x1f\x7f]/.test(f.name), `Keep ${field.label}'s document name to one line of at most 200 characters.`); field.name = f.name.trim() }
-    if (f.origin !== undefined) { insist(['text_tag', 'anchor', 'form_field'].includes(f.origin), `Name where ${field.label} came from: a text tag, an anchor or a form field.`); field.origin = f.origin }
+    if (f.origin !== undefined) { insist(['text_tag', 'anchor', 'form_field', 'detection'].includes(f.origin), `Choose a recognized origin for ${field.label}.`); field.origin = f.origin }
+    if (f.origin === 'detection' || f.detection !== undefined) {
+      const source = f.detection
+      insist(f.origin === 'detection' && source?.provider === 'local' && typeof source.model === 'string' &&
+        /^inkwell-layout-v[1-9]\d{0,3}$/.test(source.model) && typeof source.documentSha256 === 'string' &&
+        /^[a-f0-9]{64}$/.test(source.documentSha256), 'Give valid source information for a detected field.')
+      field.detection = { provider: source.provider, model: source.model, documentSha256: source.documentSha256 }
+    }
     if (f.required !== undefined) { insist(typeof f.required === 'boolean', 'Required must be true or false.'); field.required = f.required }
     for (const key of ['condition', 'requiredWhen'] as const) if (f[key] !== undefined) {
       const condition = f[key]
