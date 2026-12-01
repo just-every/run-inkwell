@@ -36,9 +36,11 @@ Nightly journeys runs the nightly shard, the 100-recipient capacity journey,
 on Monday and Thursday at 05:57 UTC. Release tags beginning with `v` and a
 manual Nightly journeys dispatch run every push and nightly shard.
 
-`tests/run-api.mjs` discovers every file ending in `.test.mjs` in `tests/`.
-The test budget covers these registrations, the selected browser journeys, and the
-hosted-output and runtime checks. The current browser set keeps the owner and
+`node scripts/check-test-budget.mjs` checks the count and cap in
+`test-budget.json` on partition 1. It counts the API registrations discovered
+by `tests/run-api.mjs`, one per configured browser journey, the runtime smoke
+test and standalone nightly journey, and the four checks run by `rer verify`
+after the application suite. The current browser set keeps the owner and
 signer journeys, with overlapping integration scenarios covered through HTTP.
 `tests/journeys/run.mjs` lists every ordinary browser journey explicitly,
 including the HubSpot configuration, import, launch and completion journey.

@@ -5,7 +5,11 @@ import { remoteImportFake } from './fixtures/remote-import.mjs'
 const address=(name,domain='example.test')=>[name,domain].join('@')
 
 const day=86400000,at=Date.parse('2026-06-01T00:00:00.000Z')
-for(const provider of ['acrobat','dropbox'])test(`${provider}: reviewed API imports preserve sender custody, usable templates and retention through erasure and restore`,async()=>{
+test('Reviewed Acrobat and Dropbox imports preserve sender custody, usable templates and retention through erasure and restore', async () => {
+ for (const provider of ['acrobat', 'dropbox']) await reviewedImportJourney(provider)
+})
+
+async function reviewedImportJourney(provider) {
  const fake=await remoteImportFake(provider),h=await harness({networkEdge:fake.edge,now:at-120_000})
  try {
   const first=await h.invite(address('first'),'member'),second=await h.invite(address('second'),'member')
@@ -118,7 +122,7 @@ for(const provider of ['acrobat','dropbox'])test(`${provider}: reviewed API impo
   assert.ok(!h.logs().join('\n').includes('synthetic-inkwell-99'))
  }finally{await h.close()}
  if(provider==='dropbox')await accountImportJourney()
-})
+}
 
 async function accountImportJourney(){
  const fake=await remoteImportFake('dropbox');fake.paginate()

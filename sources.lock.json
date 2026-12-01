@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "ceccbcfa1370d4da20f2bd05163f946ac196fd61260eb2d6afcc80823e188a54",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "6198873ae6aae65db03d4e07a7816f2a854a968cf269f600d0fd87708ef8e9a2",
       "executable": false
     },
     "DEMO.md": {
@@ -914,6 +914,10 @@
     },
     "scripts/build-deployment-spec.mjs": {
       "sha256": "8544841cba1c4e70bcf7ac2a2b1c9e96c641626a3159d6ad1257884190a662fd",
+      "executable": false
+    },
+    "scripts/check-test-budget.mjs": {
+      "sha256": "16b9688f4232c50addd6a9b9a485f4fa0ec8af3e75cdd4bfaddac9ad8bfba2c8",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
@@ -5873,7 +5877,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "95a1724ca4c0b8866cfe7f4395ce80e29a719e6c01c7569de4df658d0eccb6bf",
+      "sha256": "5922bacfbf9572b67b0ab01ddfe9256eef5c52fabd31be6ebc7cc8dfe9f40981",
       "executable": false
     },
     "tests/account-audit.test.mjs": {
@@ -5913,7 +5917,7 @@
       "executable": false
     },
     "tests/delivery.test.mjs": {
-      "sha256": "606efe5d2b81c7617bcb3bd38480086212be0a497b997159b7e2ebbf5ef66964",
+      "sha256": "1dddae5bc17d8559421fa47e8f4256e82f36ee3b171fe227c914a97db2845f9f",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
@@ -6009,7 +6013,7 @@
       "executable": false
     },
     "tests/hubspot-sync.test.mjs": {
-      "sha256": "8d81af83a75ccae38a916c72c528aade8f627a396b50a84822a4486a283aa62c",
+      "sha256": "82d63f5b1c5ed22fc70213213e6c580a4aa64e36963e90527f32308eaafd0dd1",
       "executable": false
     },
     "tests/import-retention.test.mjs": {
@@ -6137,7 +6141,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "f957682ecda37b9fb758ab7d7ec8aa4b45c2e7140e61893817cafab5094bc882",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
@@ -6165,7 +6169,7 @@
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {
-      "sha256": "d87b6ce6fd2f671a17bcd7791897a576238bcec9e4c7316893980ae953e1033f",
+      "sha256": "c72a65be491028cde4883a40065d07d472e4d463e4eb1b7834bb3ae05256869a",
       "executable": false
     },
     "tests/microsoft-edge.mjs": {
@@ -6177,7 +6181,7 @@
       "executable": false
     },
     "tests/own-signing.test.mjs": {
-      "sha256": "7aee264b91ff0d419961ab691f0e0f06c42b0e71218922a9940b0ed785fb80a5",
+      "sha256": "95d4f8f318dc879de6f7048dfc163009774a5cb21770d671d5ec92535e490ec4",
       "executable": false
     },
     "tests/payment-edge.mjs": {
@@ -6201,7 +6205,7 @@
       "executable": false
     },
     "tests/remote-import.test.mjs": {
-      "sha256": "588153f073c3518574bb7f73b6f3892855258bff02e3e36ac6730a7612b9cf9e",
+      "sha256": "5b5d8d8866c317a4389ad558ff5b57cb7bc52da0b335c1db773600d766cca4d5",
       "executable": false
     },
     "tests/routing.test.mjs": {
@@ -6209,7 +6213,7 @@
       "executable": false
     },
     "tests/run-api.mjs": {
-      "sha256": "5d55fbff90cdf2e41bf91de0b36bf02d881cae53d425e3c8c01c131bfe994ce2",
+      "sha256": "3d6bd00937d14095da68510a6e8c38b99bbe9167a7972106dd478ae2975dc16f",
       "executable": false
     },
     "tests/runtime.mjs": {
@@ -6253,11 +6257,11 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "c06549415ced480affcb609b45eb570179ee386f09ba5f9f1de3a2b20930b0f4",
+      "sha256": "2628c7b6a22daf6dd8d23fe91bacf641a3a3cb2b1f453bde4a1f0c63847fb419",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "0953e541e0337167aecce4793e939f81cd4ee1aa82e81de9e9b39611c1d54a16",
+      "sha256": "4b9f91c2967629f434202c3a2872dc1c7305b8f6b8f3298432f5063399567bc4",
       "executable": false
     },
     "vite.config.ts": {

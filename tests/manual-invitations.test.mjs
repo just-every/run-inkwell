@@ -4,8 +4,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
 
-for (const mailProvider of ['development', 'none']) {
- test(`suppressed mail (${mailProvider}) supports private ordered signing and revocation`, async () => {
+test('Suppressed mail supports private ordered signing and revocation in development and with mail off', async () => {
+ for (const mailProvider of ['development', 'none']) {
   const h = await harness({ mailProvider })
   try {
    if (mailProvider === 'none') {
@@ -82,5 +82,5 @@ for (const mailProvider of ['development', 'none']) {
    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM iw_mail').first()).n,0,'suppressed mail is never captured')
    assert.equal(h.sent(), 0)
   } finally { await h.close() }
- })
-}
+ }
+})

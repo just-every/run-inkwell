@@ -5,6 +5,7 @@
       "browser": true,
       "hosted": true,
       "commands": [
+        "node scripts/check-test-budget.mjs",
         "pnpm exec rer check --profile first-party",
         "node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check",
         "pnpm run build",

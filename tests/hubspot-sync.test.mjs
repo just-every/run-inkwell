@@ -36,7 +36,8 @@ test('INTEG-001 ROUTE-008: one versioned recurring authorization spans provider 
   await resume(h, first, h.owner, 409); assert.equal(calls, 1, 'a live continuation lease prevents a duplicate provider read')
   await h.db.prepare('UPDATE iw_hubspot_runs SET lease_at=? WHERE id=?').bind(clock - 61_000, first.id).run()
   h.advanceTo(clock + 120_000)
-  await resume(h, first, h.owner, 502)
+  const failedPage = await resume(h, first, h.owner, 502)
+  assert.ok(!JSON.stringify(failedPage).includes('untrusted-provider-body'), 'sync failures keep provider responses private')
   let state = await progress(h); assert.equal(state.runs[0].failures, 1); assert.equal(state.runs[0].pages, 1); assert.equal((await contacts(h)).length, 1)
   h.advanceTo(clock + 180_000)
   const complete = await resume(h, first); assert.equal(complete.status, 'completed'); assert.equal(complete.pages, 2); assert.equal(complete.records, 2); assert.equal(complete.applied, 2)
@@ -149,9 +150,14 @@ test('INTEG-001: native configuration refuses unconsented, sender, viewer, beare
   const viewerId = (await h.db.prepare('SELECT id FROM oa_operators WHERE email=?').bind('synthetic-inkwell-viewer@example.test').first()).id
   await h.command('member.role', { operatorId: viewerId, role: 'sender' }); await h.post('/api/inkwell/hubspot/sync', request, viewer, 403)
   await h.post('/api/inkwell/hubspot/sync', request, h.owner, 403, { authorization: 'Bearer synthetic-inkwell-2' })
+  const delegated = (await h.command('agent.issue')).result.token
+  await h.post('/api/inkwell/hubspot/sync', request, h.owner, 403, { authorization: 'Bearer ' + delegated })
   await h.post('/api/inkwell/hubspot/sync', request, h.owner, 403, { origin: 'https://synthetic-inkwell-1.invalid' })
   await h.post('/api/inkwell/hubspot/sync', { ...request, consent: false }, h.owner, 400)
   await h.post('/api/inkwell/hubspot/sync', { ...request, definition: { ...request.definition, accountId: '999' } }, h.owner, 400)
+  await h.post('/api/inkwell/hubspot/sync', {
+   ...request, definition: { ...request.definition, scope: { kind: 'selected', recordIds: ['https://untrusted.invalid/contact'] } },
+  }, h.owner, 400)
   assert.equal(calls, 0, 'all admission failures precede CRM reads')
   const auth = await authorize(h); await start(h, auth, 'synthetic-inkwell-invalid-page', h.owner, 502)
   assert.equal((await contacts(h)).length, 0, 'one malformed row prevents every write in the page')
