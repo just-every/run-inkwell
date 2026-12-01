@@ -295,6 +295,60 @@ were starting finish starting, and open tabs reconnect. After a reboot or logout
 `rer dev` in a checkout that uses it); `rer door stop` and `rer door disable`
 stop it and opt this computer out.
 
+## Seal executed PDFs
+
+Configure a dedicated PDF sealing process for each Inkwell installation. The
+process reads its own certificate and private key and uses pyHanko to add a
+PAdES baseline signature. Inkwell sends the rendered PDF over an authenticated
+connection, then fingerprints and publishes the returned bytes. The envelope
+detail shows the seal and signing certificate fingerprint next to the executed PDF fingerprint.
+
+From the checkout root, create a Python environment and install the service
+dependency:
+
+```sh
+python3 -m venv .cache/pdf-seal
+.cache/pdf-seal/bin/pip install -r services/pdf-seal/requirements.txt
+```
+
+Provide these settings through the sealing process's private environment.
+
+| Setting | Value |
+| --- | --- |
+| `INKWELL_PDF_SEAL_CERT` | Installation signing certificate path, PEM or DER |
+| `INKWELL_PDF_SEAL_KEY` | Matching private key path, readable only by the sealing account |
+| `INKWELL_PDF_SEAL_KEY_PASSWORD` | Password for an encrypted private key, when required |
+| `INKWELL_PDF_SEAL_CHAIN` | Optional PEM bundle with intermediate certificates |
+| `INKWELL_PDF_SEAL_TOKEN` | A randomly generated 32-byte value encoded as 64 lowercase hex characters, unique to the installation |
+| `INKWELL_PDF_SEAL_HOST`, `INKWELL_PDF_SEAL_PORT` | Listener address and port, defaulting to `127.0.0.1:8792` |
+
+Run `.cache/pdf-seal/bin/python services/pdf-seal/server.py` under a separate
+service account in production, behind an HTTPS proxy that accepts PDFs up to
+128 MiB and forwards the authorization header to `POST /seal`. Use private
+temporary disk for the request and response files. Keep the key, chain files
+and key password on the sealing host. Give the Inkwell Worker the same
+`INKWELL_PDF_SEAL_TOKEN` as a secret and set `INKWELL_PDF_SEAL_URL` to the
+installation's HTTPS `/seal` endpoint. For local use, put both settings in the
+private `.dev.vars` file and use `http://127.0.0.1:8792/seal`.
+
+When configured, sealing must succeed for the executed envelope and its
+individual documents before completion is committed. A failed seal leaves the
+last action available to retry. Existing unsealed records keep their original
+bytes. If both Worker settings are absent, new completions use the
+installation's existing unsealed flow. A restricted download reuses a stored
+component when it contains exactly the permitted pages. Assembling a new
+recipient extract requires the service, which signs those pages with its
+currently configured certificate. Configure the certificate chain and viewer
+trust according to your installation's certificate issuer.
+
+To run the local signing proof, install OpenSSL and Poppler's `pdfsig` and `pdftotext`
+(`openssl` and `poppler-utils` on Debian and Ubuntu).
+The test creates temporary certificates and starts its own sealing process.
+
+```sh
+INKWELL_SEAL_PYTHON=.cache/pdf-seal/bin/python pnpm run test:pdf-seal
+```
+
 ## Completed record filing
 
 Box and Dropbox filing uses an existing provider folder and an installation-held access token. Configure `BOX_ACCESS_TOKEN` for Box and `DROPBOX_ACCESS_TOKEN` for Dropbox through the installation's private environment. Use credentials authorized to upload and read file metadata in the selected folder. Never put credentials in source, templates or filing rules. Token expiry requires the installation administrator to reconnect the provider; no automatic credential refresh is claimed.

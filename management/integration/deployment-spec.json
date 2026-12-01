@@ -573,7 +573,9 @@
     "MAIL_INBOUND_API_KEY",
     "TWILIO_AUTH_TOKEN",
     "TURNSTILE_SECRET_KEY",
-    "INSTALLATION_KEY_PREVIOUS"
+    "INSTALLATION_KEY_PREVIOUS",
+    "INKWELL_PDF_SEAL_URL",
+    "INKWELL_PDF_SEAL_TOKEN"
   ],
   "schedules": [
     "17 * * * *",
@@ -584,7 +586,8 @@
   "recovery": "Follow OPERATIONS.md: retain the exact source and private settings, pause writes and scheduled work, export the installation, restore into an empty destination, run owner setup and re-export to compare fingerprints before routing traffic. Preserve applied migration names and bytes.",
   "providerEffects": [
     "outbound-mail",
-    "outbound-webhooks"
+    "outbound-webhooks",
+    "outbound-pdf-sealing"
   ],
   "surfaces": {
     "app": {

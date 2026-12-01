@@ -6,6 +6,7 @@ import { blobFingerprint, fromBase64, readBlob } from './blobs'
 import { parsePdf, validatePdfText } from './pdf'
 import { atomic, roleGuard } from './storage'
 import { readBytes } from './body'
+import type { PdfSealer } from './pdf-seal'
 export const MAX_DOCUMENT_BYTES=25_000_000
 export const MAX_ENVELOPE_BYTES=100*1024*1024
 function documentSize(size:number) { insist(Number.isSafeInteger(size)&&size>0&&size<=MAX_DOCUMENT_BYTES,'A document must be nonempty and no larger than 25 MB.') }
@@ -100,13 +101,19 @@ export async function documentWrites(env:Env,envelopeId:string,originals:(Uint8A
 export function copiedDocumentWrites(env:Env,source:Envelope,destination:string) {
  return (source.documents??[]).map((_,i)=>env.DB.prepare('INSERT INTO iw_blobs(envelope_id,kind,part,data) SELECT ?,kind,part,data FROM iw_blobs WHERE envelope_id=? AND kind=?').bind(destination,source.id,documentKind(i)))
 }
-export async function executedDocuments(env:Env,e:Envelope,combined:Uint8Array) {
+export async function executedDocuments(env:Env,e:Envelope,combined:Uint8Array,seal?:PdfSealer) {
  const writes:D1PreparedStatement[]=[]
  if(!e.documents)return writes
  const pdf=await PDFDocument.load(combined)
  for(const [i,d] of e.documents.entries()){
   const output=await PDFDocument.create();for(const page of await output.copyPages(pdf,[...Array.from({length:d.pages},(_,n)=>d.pageStart+n),...Array.from({length:pdf.getPageCount()-e.pageSizes.length},(_,n)=>e.pageSizes.length+n)]))output.addPage(page)
-  const bytes=new Uint8Array(await output.save());d.signedSha256=await sha256(bytes);writes.push(...await stagedBlobWrites(env,e.id,documentKind(i,true),bytes))
+  const rendered = await output.save()
+  const sealed = await seal?.(rendered)
+  insist(!sealed || sealed.signerCertificateSha256 === e.pdfSeal?.signerCertificateSha256,
+    'The installation’s signing certificate changed during completion. Try again.', 503)
+  const bytes = sealed?.bytes ?? rendered
+  d.signedSha256=await sha256(bytes)
+  writes.push(...await stagedBlobWrites(env,e.id,documentKind(i,true),bytes))
  }
  return writes
 }
