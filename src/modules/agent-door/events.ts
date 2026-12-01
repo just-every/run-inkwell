@@ -30,7 +30,11 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
     const saved = JSON.parse(row.saved)
     return (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
   }
-  if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return !!businessRole(rt.options.people, person)
+  if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) {
+    return rt.options.trust
+      ? Boolean((await rt.options.people.businessMember?.(person))?.role)
+      : Boolean(businessRole(rt.options.people, person))
+  }
   return false
 }
 export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number) {

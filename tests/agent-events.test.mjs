@@ -134,7 +134,9 @@ test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in orde
 
     await app.command('envelope.unshare', { id: first, operatorId })
     assert.equal((await app.send('/api/inkwell/envelopes/' + first, undefined, member)).status, 403)
-    assert.equal((await read(uris[0])).error.data.code, 'resource_unavailable')
+    const unavailable = (await read(uris[0])).error
+    assert.equal(unavailable.data.code, 'resource_unavailable')
+    assert.deepEqual(unavailable, (await read('inkwell://agreement/' + crypto.randomUUID())).error)
     await app.command('envelope.void', { id: first, reason: 'Private cancellation reason' })
     const deadline = performance.now() + 10_000
     await app.command('envelope.void', { id: second, reason: 'Private cancellation reason' })
