@@ -15,4 +15,9 @@ export const disclosureConsent = {
   es: 'He leído el aviso sobre registros y firmas electrónicas y acepto recibir documentos y firmar electrónicamente.',
 }
 
+export const recipientDisclosureConsent = {
+  en: 'I have read the disclosure and agree to receive and act on these electronic records.',
+  es: 'He leído el aviso y acepto recibir estos registros electrónicos y actuar sobre ellos.',
+}
+
 export const localized = (language?: SigningLanguage) => (english: string, spanish: string) => language === 'es' ? spanish : english

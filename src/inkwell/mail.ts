@@ -63,8 +63,11 @@ export function invitationWrite(env: Env, envelope: Envelope, signer: number, to
   const confirmation = role === 'approver' ? (spanish ? 'su aprobación' : 'your approval')
     : role === 'form_filler' ? (spanish ? 'los campos completados' : 'your completed fields')
     : role === 'signer' || role === 'witness' ? (spanish ? 'su firma' : 'your signature') : (spanish ? 'la acción que se le asignó' : 'your assigned action')
+  const spanishAuthentication = place.linkOnly ? 'Abra el enlace'
+    : place.providerAuth ? 'Complete la verificación de identidad'
+    : `Verifique ${authentication}`
   const instructions = spanish
-    ? `Esta invitación vence el ${envelope.expiresAt}. Verifique ${authentication} y confirme explícitamente ${confirmation}.`
+    ? `Esta invitación vence el ${envelope.expiresAt}. ${spanishAuthentication} y confirme explícitamente ${confirmation}.`
     : `This invitation expires ${envelope.expiresAt}. You will verify ${authentication} and explicitly confirm ${confirmation}.`
   const name = party(envelope, signer, member).name, message = [envelope.message, place.message].filter(Boolean).map(m => m + '\n\n').join('')
   return mailWrite(env.DB, envelope, signer, 'invitation',
