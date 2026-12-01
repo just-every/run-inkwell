@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
   },
   "components": [
     {
@@ -1901,7 +1901,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "1d7fb5732a17c06845a6dd8a67fe6ced3959f3cb650c26a4eef147e1b32f72c7",
+      "sha256": "f6f9b23cf1fd8355a1d0af9b6d96000c9abb3ffe5b941b67436f6f093da0aab4",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -1913,7 +1913,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "e71ddfaaa96b5c469e50a30c826d44de7aeafdf51dbdd3bf89900767290a39a9",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -1937,7 +1937,7 @@
       "executable": false
     },
     "src/inkwell/bulk-sheet.ts": {
-      "sha256": "23a887813b22cebc0df5f9c0ce85f7ac253cc97746bbc214f8cce05da3722fc2",
+      "sha256": "43bd4c5ae23d501c9e65159f57b57eba2cb83a03f885c1ff17f4a28d6a5b8723",
       "executable": false
     },
     "src/inkwell/bulk.ts": {
@@ -2062,6 +2062,10 @@
     },
     "src/inkwell/documents.ts": {
       "sha256": "445e27822f988c61ff686043dc2ae7619a6ccb32ad57286095a5d74fcf109921",
+      "executable": false
+    },
+    "src/inkwell/docusign-report.ts": {
+      "sha256": "aafbf76be6245b15d39417cddac19b5c394bd836c3bb5e20deb559e4d8406c3d",
       "executable": false
     },
     "src/inkwell/door/index.ts": {
@@ -2481,7 +2485,7 @@
       "executable": false
     },
     "src/inkwell/remote-import.ts": {
-      "sha256": "fb40b813c75e0406b309ef541cda131ee119619142e3d23c73af118bb2d4b0c8",
+      "sha256": "29bc45f0bb12e498c6b73624686b38a9d5deca55f991a18d88e7c41f55c1ecf6",
       "executable": false
     },
     "src/inkwell/reports.ts": {
@@ -5584,6 +5588,10 @@
       "sha256": "c12e0080915ef88ecae43e4aebe79684cf2c2f728b0d26cad704cd8df167cc2f",
       "executable": false
     },
+    "src/ui/docusign-move-in.tsx": {
+      "sha256": "1adbb6ebd230879c4a835fb269b0418d27fadbe35f8dfd51776f619691852443",
+      "executable": false
+    },
     "src/ui/editable-field.tsx": {
       "sha256": "e22f529b4852a52f1f41165c28fc781d02aa463dc0d6f7d7d35fa8b304464bec",
       "executable": false
@@ -5597,7 +5605,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "67232082c3daa7bed6a6dee5e0bf4e7bd3132026f038a03c4be3792a04871125",
+      "sha256": "2b4d23b11559f2e987d7736ec41131636a43bd4fb40e5597a4fc232ce6d7a536",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
@@ -5709,7 +5717,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "6a0e59acd41713b3e1c3af59955b6fe0dbbef99c2589b6f7ae29eacb7eb1b35f",
+      "sha256": "83912bc472339ae2477f96bc4ab91f39a85761a9797fb922296f0bb0d44165b1",
       "executable": false
     },
     "src/ui/operator-app.tsx": {
@@ -5861,7 +5869,7 @@
       "executable": false
     },
     "src/ui/types.ts": {
-      "sha256": "f8458cbdbce2320b4fbb1515a746e1483825c75ed143506385e2742f67b64cf6",
+      "sha256": "966c4b7bc7bc759a3daad48c423a83083e0840645159f4a7daa96eb6b01091ef",
       "executable": false
     },
     "src/ui/usage.tsx": {
@@ -5920,6 +5928,10 @@
       "sha256": "5a70d4835d766f16c6eb94c00b0c3236e5775e70b01afa7bf7c34ae28bbb7c89",
       "executable": false
     },
+    "tests/docusign-import.test.mjs": {
+      "sha256": "7b43bf4c6e5eb649993fdc10b59b9d009be35a52386df320acbec2d7e3960d9e",
+      "executable": false
+    },
     "tests/embedding-cases.mjs": {
       "sha256": "012e22ef313f35cc0c6de5e2306177649ecc97f3f53a7c55f8bc98ccfd14fd79",
       "executable": false
@@ -5954,6 +5966,10 @@
     },
     "tests/fixtures/docuseal/signed.pdf": {
       "sha256": "1d1f4aff864ac3bff8e287421b8614d6e90b0becb8f353fabd43fd67d59b2c21",
+      "executable": false
+    },
+    "tests/fixtures/docusign/envelope-recipient-report.csv": {
+      "sha256": "a0b836009d4a209f6c380095e667a00b8f789cdcc00f098b17268eaa0aa186c4",
       "executable": false
     },
     "tests/fixtures/forms.mjs": {

@@ -5,6 +5,7 @@ import { blobWrites, fromBase64 } from './blobs'
 import { parsePdf, validateFields } from './pdf'
 import { importedTemplateDefinition, type Template } from './templates'
 import { readRemoteBatch, type RemoteReadControl } from './remote-import-provider'
+import { readDocusignReport } from './docusign-report'
 
 interface Planned { id:string;kind:'envelope'|'template';owner:Actor;envelope?:Envelope;template?:Template;pdf:string;audit:string }
 /** Match source email exactly; the owner explicitly chooses the fallback admin required by MOVE-002. */
@@ -16,6 +17,38 @@ async function mappedOwner(env:Env,email:string,fallback:string) {
  return {owner:admin,unmapped:true}
 }
 const ownerGuard=(owner:Actor):Guard=>({sql:"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND status='active')",values:[owner.id,owner.version]})
+
+export async function previewDocusignReport(env: Env, actor: Actor, input: Record<string, unknown>) {
+ const at = now()
+ const { account, records, unmapped } = readDocusignReport(input, at)
+ const fallback = text(input.fallbackAdmin, 'the fallback admin email', 254).toLowerCase()
+ const planned: Planned[] = []
+ const states: Record<string, number> = {}
+ for (const { title, source } of records) {
+  const target = 'remote-' + await sha256(canonical([source.provider, account, 'envelope', source.id]))
+  const seen = await env.DB.prepare('SELECT id FROM iw_remote_imports WHERE id=? UNION ALL SELECT id FROM iw_envelopes WHERE id=?').bind(target, target).first()
+  if (seen) {
+   unmapped.push({ sourceId: source.id, reason: 'Already imported or erased; retry will not recreate it.' })
+   continue
+  }
+  const { owner, unmapped: missing } = await mappedOwner(env, source.ownerEmail, fallback)
+  if (missing) unmapped.push({ sourceId: source.id, reason: 'No matching active sender; assigned to ' + owner.email + '.' })
+  const envelope: Envelope = {
+   id: target, version: 1, title, filename: '', status: 'imported', imported: true,
+   createdAt: at, createdBy: owner.id, expiresAt: at, fields: [], pageSizes: [], originalSha256: '', events: [], source,
+   signers: source.recipients.map(({ name, email, order }) => ({ name, email, order })),
+  }
+  planned.push({ id: target, kind: 'envelope', owner, envelope, pdf: '', audit: '' })
+  states[source.status] = (states[source.status] ?? 0) + 1
+ }
+ const summary = {
+  provider: 'docusign', account, states, counts: { agreements: planned.length, templates: 0 },
+  items: planned.map(item => ({ id: item.id, title: item.envelope!.title, kind: item.kind, owner: item.owner.email })),
+  unmapped, next: {},
+ }
+ return stageRemotePreview(env, actor, planned, summary)
+}
+
 export async function previewRemoteImport(env:Env,actor:Actor,input:Record<string,unknown>,control:RemoteReadControl&{guard?:Guard}={}) {
  const fallback=text(input.fallbackAdmin,'the fallback admin email',254).toLowerCase()
  const batch=await readRemoteBatch(input,remoteReadControl(env,String(input.provider),{...control,skip:async(provider,account,kind,sourceId)=>Boolean(await env.DB.prepare('SELECT id FROM iw_remote_imports WHERE id=?').bind('remote-'+await sha256(canonical([provider,account,kind,sourceId]))).first())})),planned:Planned[]=[],unmapped=[...batch.unmapped],at=now()
@@ -45,8 +78,11 @@ export async function previewRemoteImport(env:Env,actor:Actor,input:Record<strin
  const states:Record<string,number>={}
  for(const item of planned){const state=item.envelope?String((item.envelope.source as {status:string}).status):'template';states[state]=(states[state]??0)+1}
  const summary={provider:batch.provider,account:batch.account,states,counts:{agreements:planned.filter(p=>p.kind==='envelope').length,templates:planned.filter(p=>p.kind==='template').length},items:planned.map(p=>({id:p.id,title:p.envelope?.title??p.template!.title,kind:p.kind,owner:p.owner.email})),unmapped,next:batch.next}
+ return stageRemotePreview(env,actor,planned,summary,control.guard)
+}
+async function stageRemotePreview<Summary extends object>(env:Env,actor:Actor,planned:Planned[],summary:Summary,guard?:Guard) {
  const fingerprint=await sha256(canonical({planned,summary})),previewId=id()
- await atomic(env.DB,[roleGuard(actor,['owner']),...(control.guard?[control.guard]:[])],[env.DB.prepare('INSERT INTO iw_remote_previews VALUES(?,?,?,?,?)').bind(previewId,actor.id,fingerprint,JSON.stringify({summary}),Date.now()+30*60_000),...previewParts(env,previewId,JSON.stringify(planned))])
+ await atomic(env.DB,[roleGuard(actor,['owner']),...(guard?[guard]:[])],[env.DB.prepare('INSERT INTO iw_remote_previews VALUES(?,?,?,?,?)').bind(previewId,actor.id,fingerprint,JSON.stringify({summary}),Date.now()+30*60_000),...previewParts(env,previewId,JSON.stringify(planned))])
  return {...summary,previewId,fingerprint}
 }
 /** Each native record and its opaque checkpoint commit together; a lost response is safe to resume. */
@@ -69,7 +105,8 @@ export async function applyRemoteImport(env:Env,actor:Actor,input:Record<string,
    const e=p.envelope,at=now()
    e.createdAt=at;e.expiresAt=at;e.source={...(e.source as Record<string,unknown>),importedAt:at};e.events=[]
    await appendEvent(e,'envelope.imported',actor.id,{source:e.source,owner:e.createdBy,originalSha256:e.originalSha256,certificateSha256:e.certificateSha256},at)
-   writes.push(env.DB.prepare('INSERT INTO iw_envelopes VALUES(?,?,?)').bind(e.id,e.version,JSON.stringify(e)),...e.events.map((v,i)=>env.DB.prepare('INSERT INTO iw_events VALUES(?,?,?,?)').bind(e.id,i,v.hash,JSON.stringify(v))),...blobWrites(env.DB,e.id,'original',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'signed',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'certificate',fromBase64(p.audit)))
+   writes.push(env.DB.prepare('INSERT INTO iw_envelopes VALUES(?,?,?)').bind(e.id,e.version,JSON.stringify(e)),...e.events.map((v,i)=>env.DB.prepare('INSERT INTO iw_events VALUES(?,?,?,?)').bind(e.id,i,v.hash,JSON.stringify(v))))
+   if(p.pdf)writes.push(...blobWrites(env.DB,e.id,'original',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'signed',fromBase64(p.pdf)),...blobWrites(env.DB,e.id,'certificate',fromBase64(p.audit)))
   } else {
    const t=p.template!,bytes=fromBase64(p.pdf)
    t.createdAt=now();if(t.source)t.source.importedAt=t.createdAt
