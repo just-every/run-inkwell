@@ -8,7 +8,7 @@ import { policyRefusal, policyState } from './policy-store.ts'
 import { answered } from './policy/document.ts'
 import { decide } from './policy/decide.ts'
 import { callTool } from './pipeline.ts'
-import { resourceTool } from './resource-tool.ts'
+import { resourceDefinition, resourceTool } from './resource-tool.ts'
 import { describeTool } from './registry.ts'
 import { subscriptions } from './subscriptions.ts'
 import { cache, doorCapabilities, challenge, discovery, metaOf, parseRequest, protocolVersion, rpcError, rpcResult, toolResult, type Rpc } from './wire.ts'
@@ -42,7 +42,11 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     if (answer.status === 500) return rpcError(rpc.id, -32603, 'Tool execution failed', 500, { code: answer.result.code })
     if (answer.result.code === 'tool_not_found') return rpcError(rpc.id, -32602, 'Unknown tool', 400, { code: 'tool_not_found' })
     if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
-    return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
+    const resources = offers(rt.options.capabilities, 'resources') ? answer.result.resources?.filter(link => {
+      const scope = resourceDefinition(rt, link.uri)?.scope
+      return !scope || principal.scopes.includes(scope)
+    }) : undefined
+    return rpcResult(rpc, toolResult({ ...answer.result, resources }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
   if (rpc.method === 'tools/list') return rpcResult(rpc, { ...cache, tools: policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.classes.every(cls => answered(state.document, cls))).map(describeTool) })
   if (rpc.method === 'resources/templates/list') return rpcResult(rpc, { ...cache, resourceTemplates: !offers(rt.options.capabilities, 'resources') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.resources ?? []].filter(resource => !resource.scope || principal.scopes.includes(resource.scope)).sort((a, b) => a.uriTemplate.localeCompare(b.uriTemplate)).map(({ read: _read, classify: _classify, classes: _classes, scope: _scope, ...resource }) => resource) })

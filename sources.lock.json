@@ -178,11 +178,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b6fe284845ab1ff56100b68f43d4ec95e6b2d448dd7fc730929cbb05a9b208a7",
+      "sha256": "0614de237bdd9220e50c1b89807a18c36ac68adc3da9b11d4a00578b2eebe2a9",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "a09f288af3a743d330a58ecae50dae91383ee78a8c0b37532a35398560bc98e0",
+      "sha256": "3a6d0753247071a8a3d553d6208fdf7ff033e0635b0e801020e8c1a358885fdc",
       "executable": false
     },
     "AGENTS.md": {
@@ -202,7 +202,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "40ef7baa60d637f3bfdb46e34b18256c91ddd7a17ecabf0d3903b6c0770070a3",
+      "sha256": "5b116c27c08053bd70e863ef8b59658298bff9f36c4b5e1cb820fd8c16996032",
       "executable": false
     },
     "DEMO.md": {
@@ -226,7 +226,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "527baa21c9cabdc15aca4300a8f51ca5c170cd7ebaa21fda80842373945197d4",
+      "sha256": "2870e59ebf42c5e71acaa4fc7e61bc26afd73d706369ae4137cf1f2ece980b44",
       "executable": false
     },
     "docs/agent-workflows.md": {
@@ -246,7 +246,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "c559747595848b0df66e8b26e29caf9af2a987cc8375090ca9033c32f50f2dd2",
+      "sha256": "c41771dabcfc3e92b6cd5b4da05308ef0db3cbbbb9f7d948030c5c79cfe00a19",
       "executable": false
     },
     "docs/deploy.md": {
@@ -1978,7 +1978,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "7a220d98cd0b6968126544dbc7ad202530c19bbfee5d72a8c7e33e1b666f20d2",
+      "sha256": "411efe0d774cfb8c56f59b592b9d69f0d9c59e23cf5405e77e0e45906e78d30c",
       "executable": false
     },
     "src/inkwell/approved-revision.ts": {
@@ -2165,8 +2165,12 @@
       "sha256": "e5fe3793384cbd7f0ea25f810cbc5af8872377f61cb8be78747d7d98392839d2",
       "executable": false
     },
+    "src/inkwell/door/agreements.ts": {
+      "sha256": "f9c143fca37081cf4e1db43899ab4ae20823ce7f35e5395a313fa472c0c870ef",
+      "executable": false
+    },
     "src/inkwell/door/index.ts": {
-      "sha256": "0e013abf014eae9309f3eca2aea7013a6f6246fb33cec21cb75944221fa98fd6",
+      "sha256": "2069f3c7bcb19f3c08a95d3daa10f4f9bd9c880a3c9b19de6aadd4cfda8c4d7c",
       "executable": false
     },
     "src/inkwell/door/inspection.ts": {
@@ -2182,7 +2186,7 @@
       "executable": false
     },
     "src/inkwell/door/preparation.ts": {
-      "sha256": "dcb34aa7c8b1fe5f84ccb93ffa4b09b4146385a216e6686eb8029aec7d4967ee",
+      "sha256": "7e73963603171dd1d79a4673b8afbf883bab63f2c8c5fa8c849db83d8969b597",
       "executable": false
     },
     "src/inkwell/drafts.ts": {
@@ -2207,6 +2211,10 @@
     },
     "src/inkwell/envelope-defaults.ts": {
       "sha256": "21a5b6a3bfebb95e3df451db292cbad4c6627e4f650cfb9303fbfcc00bf4df3d",
+      "executable": false
+    },
+    "src/inkwell/envelope-detail.ts": {
+      "sha256": "02ff84fc040d504132fad518bad9767db0ff25444eb0148a0f85ecf54b967bc7",
       "executable": false
     },
     "src/inkwell/envelope-folders.ts": {
@@ -2890,7 +2898,7 @@
       "executable": false
     },
     "src/modules/agent-door/approval-execution.ts": {
-      "sha256": "820bc31c8e7f4ebe862317fe016e8fc9139cff369402f72ce945bbc9b875158d",
+      "sha256": "386ab5f84cd6753ad76372b60dfe24bc25d07bc73ebcdf3933c7f959a93dbb65",
       "executable": false
     },
     "src/modules/agent-door/approvals.ts": {
@@ -3046,7 +3054,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "595521368d5fcdaf630f1ea5c8b0792835865f7bd91b4b7c7606de6b57b03726",
       "executable": false
     },
     "src/modules/agent-door/errors.ts": {
@@ -3058,7 +3066,7 @@
       "executable": false
     },
     "src/modules/agent-door/execution.ts": {
-      "sha256": "8e3907e2598ce92ed33edd9451a218c95b73d514e73f28cfb4782dfb834755f4",
+      "sha256": "318356945639099bcc2f546344f1a34c6b7466008dcd2d2e46c5cefac26f19e0",
       "executable": false
     },
     "src/modules/agent-door/index.ts": {
@@ -3086,7 +3094,7 @@
       "executable": false
     },
     "src/modules/agent-door/page-words.ts": {
-      "sha256": "74ea381fb309e077771b5614cc491badfe54012b027e8148e9368778be7b280b",
+      "sha256": "1857bf154954733c0081e71cf6b1bb610e0df44948846bd5ac45371ff883bad6",
       "executable": false
     },
     "src/modules/agent-door/pages.ts": {
@@ -3102,7 +3110,7 @@
       "executable": false
     },
     "src/modules/agent-door/pipeline.ts": {
-      "sha256": "c1a1072f3f1fec84f33c365719c61fa4cdfdba384155385f6ad300da964e8eed",
+      "sha256": "00a8372ed18a4febb0c02500edb03788eb0085816fd56994571b773301f90c66",
       "executable": false
     },
     "src/modules/agent-door/policy-store.ts": {
@@ -3150,7 +3158,7 @@
       "executable": false
     },
     "src/modules/agent-door/resource-tool.ts": {
-      "sha256": "6d70880fc5d58cfdb1c3ad10a5085eac684ed85639bbbf4a7ee4be307e538e5d",
+      "sha256": "7804dfe4f1f40c47126f75d708d5e2ff587454d196935ece27bf10bea5a66239",
       "executable": false
     },
     "src/modules/agent-door/reviews.ts": {
@@ -3190,11 +3198,11 @@
       "executable": false
     },
     "src/modules/agent-door/transport.ts": {
-      "sha256": "77a220c9671e8d7d1990e4b0a47b466d734b7921b204f22cc66919dcf0333c5a",
+      "sha256": "260338f41b720afccdc56d146446afba6a73149fd800ceae13505993bad21373",
       "executable": false
     },
     "src/modules/agent-door/types.ts": {
-      "sha256": "4c92c28a36c7a2a658b440ba25b1000801f3840e4c7a283582f9adc240d4e1f3",
+      "sha256": "3672e9cce9cbeded7c099fb013664ab17fd9950caff8b83c45212d046c8d2426",
       "executable": false
     },
     "src/modules/agent-door/wire.ts": {
@@ -6106,11 +6114,15 @@
       "executable": false
     },
     "tests/agent-door-fixtures.mjs": {
-      "sha256": "463b63a2e2ffb8612b14a8876ae8ed53359cbe26e2784328a9cfd6ccbd99c730",
+      "sha256": "388aff39198175793fe4d9707a86e96fa42aa1fbf16a6b3b22788b8f5b171360",
       "executable": false
     },
     "tests/agent-door-journey.mjs": {
-      "sha256": "c3106c1167e8b7191c19037dbe1e23a249bf8db3625e012743b74dd03e60da50",
+      "sha256": "0695f30faafd8b7571acca5fb609c38ac1c80dea7f93a95cf31035d974e6e7ea",
+      "executable": false
+    },
+    "tests/agent-door.test.mjs": {
+      "sha256": "919e6b92149faa73069bde949b246f239421fd78ee4b5198f7bdc7bc83cb3e2c",
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {

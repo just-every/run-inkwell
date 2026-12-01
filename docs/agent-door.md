@@ -1,14 +1,12 @@
 Inkwell uses Base’s shared door through its production Worker at `/mcp`,
 `/api/rer/agent-policy`, `/agents` and the native person approval and audit doors.
-MCP versions 2026-07-28 and 2025-11-25 use one registry. The runtime source is
-pinned to Base `2135c394939f4a737adabdc8003b0e667b31ac5a` (rer 0.2.91);
-the CLI dependency is separately pinned to released `@runeditrun/rer@0.2.91`.
+MCP versions 2026-07-28 and 2025-11-25 use one registry. The runtime is based on
+Base `2135c394939f4a737adabdc8003b0e667b31ac5a`. The CLI dependency is pinned to
+released `@runeditrun/rer@0.2.134`.
 
-The declared subset is tools, policy, pause, audit and idempotency. Events,
-resource templates/reads, prompts and subscriptions are absent from the public
-surface and return `capability_not_declared`. This is a partial adoption of the
-larger agreement-operations target in the ct contract. It does not complete its
-seeded week, integrations, autonomous release, signature or filing journeys.
+The declared subset is tools, resources, policy, pause, audit and idempotency.
+The agreement-operations target also covers a seeded week, integrations,
+autonomous release, signature and filing.
 
 ## Supported agreement work
 
@@ -31,6 +29,28 @@ native confirmation. Company approval of preparation does not authorize release.
 The exact proposed input digest, filename, title and recipients form the held
 approval summary. Native preparation records `<agent> for <person>` and retains
 both native identities and the actual named company approvers.
+
+## Read agreement records
+
+`resources/templates/list` advertises `inkwell://agreements/{id}` to clients
+with `agreements:read`. Preparation returns a `resource_link` to the draft
+when the current credential has that scope, including on retry. The content
+is the same agreement detail served to the sponsoring member in the workspace,
+including the status, recipient timeline and sharing information they may see.
+Live ownership and sharing determine which records are visible. Hidden and
+missing records both return `resource_unavailable`.
+
+Reads carry the sensitive class and go through company policy. The returned
+JSON content carries `_meta["com.runeditrun/untrusted"]`. A signed Business
+access token can set `resource_byte_budget` to a nonnegative integer for the
+maximum UTF-8 bytes per resource read. Above that limit MCP returns
+`budget_exhausted` without content. A read resumed after human approval
+requires the original consent and obeys both the original and current token
+limits. The server keeps the approval receipt and reads the agreement again
+when the client resumes. The agreement record includes artifact fingerprints.
+Document downloads remain available through the native workspace.
+
+## Inspect and verify agreements
 
 Inspection exposes a bounded projection of the visible envelope’s identity,
 revision, title, state, original fingerprint and timeline attribution. It returns
@@ -89,6 +109,6 @@ gaps; they are not registered as placeholder tools or relabeled as device work.
 
 ## Verification coverage
 
-The released 0.2.91 verifier exercises all four tools against a disposable production build and the real migrations. The native journey checks preparation attribution, changed-argument replay refusal, real artifact integrity, narrow local credentials, revocation and indistinguishable missing records. The standalone production-installation harness passes 686 points. Unknown Business subjects and changed token email are explicit refusal probes; independent inactive/excluded sponsors, client erasure and cross-sponsor isolation remain separate gaps.
+The verifier exercises all four tools and the agreement resource against a disposable production build with real migrations. The native journeys check draft links, detail parity for an owner and a shared sender, byte limits, preparation attribution, changed-argument replay refusal, real artifact integrity and scope and revocation refusals.
 
 Archive exports keep snapshot ordering in an integer primary key rather than a named private index. Existing export jobs are repaired before the next archive is catalogued; retained downloads and erasure fences remain intact. Repeated exports therefore retain the product schema identity. The native Archive browser journey covers interrupted build and restore at desktop and phone widths.
