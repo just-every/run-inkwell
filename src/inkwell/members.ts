@@ -38,15 +38,14 @@ export async function listPeople(env: Env) {
   return (await env.DB.prepare(`SELECT o.id, o.display_name AS name, o.email, CASE WHEN o.role='member' THEN ${memberRoleSql('o.id')} ELSE o.role END AS role FROM oa_operators o WHERE o.status='active' ORDER BY o.created_at, o.id`).all<{ id: string; name: string; email: string; role: string }>()).results
 }
 
-const departedSender = `o.status='inactive' AND o.role='member' AND ${memberRoleSql('o.id')}='sender'`
-const canReceiveWork = `o.status='active' AND (o.role IN ('owner','admin') OR (o.role='member' AND ${memberRoleSql('o.id')}='sender'))`
+const departedSender = () => `o.status='inactive' AND o.role='member' AND ${memberRoleSql('o.id')}='sender'`
 const envelopeOwner = "json_extract(e.data,'$.createdBy')"
 
 /** Inactive senders with records to transfer, visible only in the administrative workspace. */
 export async function listDepartingSenders(env: Env) {
   return (await env.DB.prepare(`
     SELECT o.id, o.display_name AS name, o.email FROM oa_operators o
-    WHERE ${departedSender} AND (
+    WHERE ${departedSender()} AND (
       EXISTS(SELECT 1 FROM iw_envelopes e WHERE ${envelopeOwner}=o.id)
       OR EXISTS(SELECT 1 FROM iw_templates t WHERE t.created_by=o.id)
     ) ORDER BY o.display_name, o.id`).all<{ id: string; name: string; email: string }>()).results
@@ -59,8 +58,9 @@ export async function transferMemberWork(env: Env, context: CommandContext, inpu
   insist(actor.role === 'owner' || actor.role === 'admin', 'Only an owner or admin can transfer work.', 403)
   const from = text(input.from, 'a departing sender', 100), to = text(input.to, 'a new owner', 100)
   const db = env.DB
-  const source = `SELECT 1 FROM oa_operators o WHERE o.id=? AND ${departedSender}`
-  const destination = `SELECT 1 FROM oa_operators o WHERE o.id=? AND ${canReceiveWork}`
+  const source = `SELECT 1 FROM oa_operators o WHERE o.id=? AND ${departedSender()}`
+  const destination = `SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active'
+    AND (o.role IN ('owner','admin') OR (o.role='member' AND ${memberRoleSql('o.id')}='sender'))`
   insist(await db.prepare(source).bind(from).first(), 'Choose a deactivated sender in this workspace.', 409)
   insist(await db.prepare(destination).bind(to).first(), 'Choose an active sender, admin or owner in this workspace.', 409)
 

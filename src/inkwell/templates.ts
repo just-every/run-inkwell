@@ -39,8 +39,8 @@ const optional = (value: unknown, label: string, max: number) => value === undef
 
 /** ADMIN-002: update both owner representations without changing the template version or its folder. */
 export async function templateTransferWrites(env: Env, from: string, to: string, actor: string, at: string) {
-  const db = env.DB, countSql = 'SELECT count(*) FROM iw_templates WHERE created_by=?'
-  const count = (await db.prepare(countSql).bind(from).first<number>('count(*)')) ?? 0
+  const db = env.DB, countSql = 'SELECT count(*) AS total FROM iw_templates WHERE created_by=?'
+  const count = (await db.prepare(countSql).bind(from).first<number>('total')) ?? 0
   const guard: Guard = { sql: `(${countSql})=?`, values: [from, count] }
   return { count, guard, writes: [
     db.prepare(`INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)

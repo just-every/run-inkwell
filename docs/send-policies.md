@@ -22,8 +22,8 @@ The current member-group/profile HTTP door is for a signed-in owner or admin:
   Making a source autonomous or widening its templates also needs a fresh sign-in.
 
 These memberships grant no document access or other capability. ADMIN-002's
-sharing/departure behavior and ADMIN-008's broader permission flags remain separate
-work. Those clauses must retain these narrowing rules when they add their doors.
+group sharing and ADMIN-008's broader permission flags remain pending. Those
+clauses must retain these narrowing rules when they add their doors.
 API keys and preparation tokens cannot manage scopes. A request and every deferred
 release fence the complete live membership set and every contributing policy
 version in the invitation batch. A held draft needs fresh eligibility confirmation

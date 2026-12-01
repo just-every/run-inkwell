@@ -23,16 +23,17 @@ function TransferWork({ people, departingSenders, refresh }: { people: Person[];
   const [to, setTo] = useState('')
   const [status, setStatus] = useState('')
   const eligible = people.filter(person => ['sender', 'admin', 'owner'].includes(person.role))
+  const owner = eligible.find(person => person.id === to)
   const option = (person: DepartingSender) => <option key={person.id} value={person.id}>{person.name ? `${person.name} (${person.email})` : person.email}</option>
   return <>
     {departingSenders.length > 0 && <form className="iw-stack iw-quiet" onSubmit={event => {
       event.preventDefault()
+      if (!owner) return
       setStatus('')
       void action.run(async () => {
         const result = await command<{ envelopes: number; templates: number }>('member.transfer_work', { from, to })
-        const owner = eligible.find(person => person.id === to)
         const { envelopes, templates } = result
-        setStatus(`Transferred ${envelopes} ${envelopes === 1 ? 'envelope' : 'envelopes'} and ${templates} ${templates === 1 ? 'template' : 'templates'} to ${owner?.name || owner?.email}.`)
+        setStatus(`Transferred ${envelopes} ${envelopes === 1 ? 'envelope' : 'envelopes'} and ${templates} ${templates === 1 ? 'template' : 'templates'} to ${owner.name || owner.email}.`)
         setFrom('')
         setTo('')
         await refresh()
@@ -42,7 +43,7 @@ function TransferWork({ people, departingSenders, refresh }: { people: Person[];
       <p>Move all their envelopes and templates to a new owner. Recipients can keep using their original signing links.</p>
       <label>Deactivated sender<select required disabled={action.busy} value={from} onChange={event => setFrom(event.target.value)}><option value="">Choose a sender</option>{departingSenders.map(option)}</select></label>
       <label>New owner<select required disabled={action.busy} value={to} onChange={event => setTo(event.target.value)}><option value="">Choose a new owner</option>{eligible.map(option)}</select></label>
-      <button className="iw-fit" disabled={action.busy || !from || !to}>Transfer work</button>
+      <button className="iw-fit" disabled={action.busy || !from || !owner}>Transfer work</button>
     </form>}
     <ErrorNotice error={action.error} />
     {status && <p role="status">{status}</p>}
