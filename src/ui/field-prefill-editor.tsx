@@ -4,7 +4,7 @@ import type { Field } from './types'
 
 /** PREP-008: provenance is a label supplied by the sender or API caller. */
 export function FieldPrefillEditor({ field, change }: { field: Field; change: (field: Field) => void }) {
-  if (generatedField(field) || field.calculation) return null
+  if (generatedField(field) || field.calculation || field.type === 'attachment') return null
   const setValue = (value: string) => {
     if (!value.trim()) {
       const { prefill: _prefill, readOnly: _readOnly, ...empty } = field

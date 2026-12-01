@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { crc32, deflateSync } from 'node:zlib'
 import { readFile } from 'node:fs/promises'
 import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
@@ -45,9 +46,31 @@ test('PREP-003: attachment fields enforce signing, byte custody and recipient bo
     await upload(new Uint8Array(), 'application/pdf', 400)
     await upload(new Uint8Array(2 * 1024 * 1024 + 1), 'application/pdf', 413)
     await upload(pdf, 'image/png', 415)
+    const pngChunk = (type, data) => {
+      const chunk = Buffer.alloc(data.length + 12)
+      chunk.writeUInt32BE(data.length)
+      chunk.write(type, 4)
+      data.copy(chunk, 8)
+      chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4)
+      return chunk
+    }
+    const header = pngChunk('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]))
+    const pixels = pngChunk('IDAT', deflateSync(Buffer.from([0, 255, 100, 100])))
+    const end = pngChunk('IEND', Buffer.alloc(0))
+    const comment = Buffer.alloc(2 * 1024 * 1024 - 8 - header.length - pixels.length - end.length - 12, 65)
+    comment.write('Comment\0')
+    const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), header, pixels, pngChunk('tEXt', comment), end])
+    const boundary = await upload(png, 'image/png', 200, first.cookie, 'optional')
+    assert.equal(boundary.file.bytes, 2 * 1024 * 1024)
+    await upload(png.subarray(0, -12), 'image/png', 415)
+    const removed = await h.mf.dispatchFetch(h.origin + first.path + '/attachments/optional', { method: 'DELETE', headers: { origin: h.origin, cookie: first.cookie } })
+    assert.equal(removed.status, 200)
+    assert.equal((await h.send(first.path, undefined, first.cookie)).value.progress.optional, undefined)
     await upload(pdf.subarray(0, -20), 'application/pdf', 415)
     await upload(photo.subarray(0, -5), 'image/jpeg', 415)
     const { file: original } = await upload(photo, 'image/jpeg', 200)
+    const unsignedArchive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+    assert.ok(!unsignedArchive.ndjson.includes(original.sha256), 'unsigned uploads stay out of archives')
     const { file } = await upload(pdf, 'application/pdf', 200)
     assert.equal(file.sha256, createHash('sha256').update(pdf).digest('hex'))
     assert.equal(file.bytes, pdf.length)
@@ -80,5 +103,33 @@ test('PREP-003: attachment fields enforce signing, byte custody and recipient bo
       assert.equal(restored.status, 200)
       assert.deepEqual(restored.bytes, pdf)
     } finally { await fresh.close() }
+
+    // Corrupt storage without changing the recorded hash. Read and staging both refuse it.
+    const tampered = pdf.slice()
+    tampered[tampered.length - 1] ^= 1
+    await h.db.prepare("UPDATE iw_blobs SET data=? WHERE envelope_id=? AND kind='attachment-proof' AND part=0").bind(tampered.buffer, id).run()
+    assert.equal((await h.send(record, undefined, h.owner)).status, 503)
+    assert.equal((await h.send('/api/inkwell/envelopes/' + id + '/verify', undefined, h.owner)).value.ok, false)
+    const damaged = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+    const empty = await harness()
+    try {
+      const response = await empty.send('/api/inkwell/archive/restore', { archive: damaged }, empty.owner)
+      assert.ok([400, 409].includes(response.status))
+      assert.equal((await empty.send(record, undefined, empty.owner)).status, 404)
+    } finally { await empty.close() }
+
+    await h.db.prepare("UPDATE iw_blobs SET data=? WHERE envelope_id=? AND kind='attachment-proof' AND part=0").bind(pdf.buffer, id).run()
+    await h.command('envelope.hold', { id, reason: 'Keep signer evidence' })
+    await h.post('/api/inkwell/erase', { id, confirmation: 'ERASE' }, h.owner, 409)
+    assert.deepEqual((await h.send(record, undefined, h.owner)).bytes, pdf)
+    await h.command('envelope.lift_hold', { id })
+    await h.post('/api/inkwell/erase', { id, confirmation: 'ERASE' })
+    assert.equal((await h.send(record, undefined, h.owner)).status, 404)
+    const laterJournal = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+    const fenced = await harness()
+    try {
+      await fenced.post('/api/inkwell/archive/restore', { archive, laterJournal }, fenced.owner, 400)
+      assert.equal((await fenced.send(record, undefined, fenced.owner)).status, 404)
+    } finally { await fenced.close() }
   } finally { await h.close() }
 })

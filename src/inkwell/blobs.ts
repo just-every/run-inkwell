@@ -20,8 +20,9 @@ export async function* blobChunks(db:D1Database,envelopeId:string,kind:string) {
  insist(part>0,'This artifact is not available.',404)
 }
 export async function blobFingerprint(db:D1Database,envelopeId:string,kind:string){const digest=createHash('sha256');for await(const chunk of blobChunks(db,envelopeId,kind))digest.update(chunk);return digest.digest('hex')}
-export async function readBlob(db:D1Database,envelopeId:string,kind:string,expected?:string) {
+export async function readBlob(db:D1Database,envelopeId:string,kind:string,expected?:string,expectedBytes?:number) {
  const row=await db.prepare('SELECT SUM(length(data)) AS bytes FROM iw_blobs WHERE envelope_id=? AND kind=?').bind(envelopeId,kind).first<{bytes:number|null}>();insist(row?.bytes,'This artifact is not available.',404)
+ if (expectedBytes !== undefined) insist(row.bytes === expectedBytes, 'The stored artifact failed its size check.', 503)
  const bytes=new Uint8Array(row.bytes),digest=createHash('sha256');let offset=0
  for await(const chunk of blobChunks(db,envelopeId,kind)){bytes.set(chunk,offset);offset+=chunk.length;digest.update(chunk)}
  insist(offset===bytes.length,'The stored artifact is incomplete.',503);if(expected)insist(digest.digest('hex')===expected,'The stored artifact failed its SHA-256 integrity check.',503)

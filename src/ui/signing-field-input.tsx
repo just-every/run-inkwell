@@ -1,15 +1,35 @@
+import { attachmentNotice } from '../inkwell/attachment-record.mjs'
 import { StampInput } from './stamp-input'
 import { useId, type RefObject } from 'react'
 import { choiceField, selectedOptions, maskedField, markField, validateBusinessValue } from '../inkwell/business-fields'
 import type { Field } from './types'
 
 /** PREP-004: the same accessible control on the form and in guided signing. */
-export function SigningFieldInput({ field, values, disabled, onChange, inputRef, onNext, required = false, hint }: { field: Field; values: Record<string, string>; disabled: boolean; onChange: (id: string, value: string) => void; inputRef?: RefObject<HTMLInputElement | HTMLSelectElement | null>; onNext?: () => void; required?: boolean; hint?: string }) {
+export function SigningFieldInput({ field, values, disabled, onChange, inputRef, onNext, required = false, hint, onAttachment }: { field: Field; values: Record<string, string>; disabled: boolean; onChange: (id: string, value: string) => void; inputRef?: RefObject<HTMLInputElement | HTMLSelectElement | null>; onNext?: () => void; required?: boolean; hint?: string; onAttachment?: (id: string, file?: File) => void }) {
   const checkbox = field.type === 'checkbox', errorId = useId()
   let error = ''
   try { validateBusinessValue(field, values[field.id]?.trim() ?? '') } catch (failure) { error = failure instanceof Error ? failure.message : 'Check this value.' }
   const locked = Boolean(field.calculation || field.readOnly || field.type === 'date_signed')
   const details = <><small>{hint ?? `Page ${field.page + 1} · ${field.calculation ? 'Calculated USD' : field.type.replaceAll('_', ' ')}`}{locked && ' · Read-only'}</small>{field.prefill && <><br /><small>Source (reported by sender/API): {field.prefill.source}. Supplied by the caller, not verified with the CRM.</small></>}</>
+  if (field.type === 'attachment') {
+    const uploaded = Boolean(values[field.id])
+    return <div className="iw-stack">
+      <label>{field.label}<span>{details}<small> · {required ? 'Required' : 'Optional'}</small></span>
+        <input ref={inputRef as RefObject<HTMLInputElement | null>} type="file" accept="application/pdf,image/png,image/jpeg"
+          required={required && !uploaded} disabled={disabled || !onAttachment} aria-describedby={errorId}
+          onChange={event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) onAttachment?.(field.id, file)
+          }} />
+      </label>
+      <small id={errorId}>PDF, PNG or JPEG, up to 2 MiB. {uploaded ? 'Choose another file to replace it.' : attachmentNotice + '.'}</small>
+      {uploaded && <div className="iw-actions">
+        <span role="status">Attachment uploaded</span>
+        <button type="button" disabled={disabled} onClick={() => onAttachment?.(field.id)}>Remove {field.label}</button>
+      </div>}
+    </div>
+  }
   if (field.type === 'stamp') return <StampInput label={field.label} details={details} value={values[field.id] ?? ''} disabled={disabled} readOnly={locked} required={required} masked={maskedField(field)} inputRef={inputRef} onChange={value => onChange(field.id, value)} />
   if (choiceField(field)) {
     const value = values[field.id] ?? '', selection = selectedOptions(value)

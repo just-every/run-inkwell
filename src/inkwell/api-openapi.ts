@@ -1198,7 +1198,8 @@ export const apiOpenApi = {
               "dropdown",
               "checkbox_group",
               "note",
-              "stamp"
+              "stamp",
+              "attachment"
             ]
           },
           "signer": {

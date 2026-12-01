@@ -58,13 +58,13 @@ export default {
       if(index!==e.events.length)return false;
       if (!await validAttachmentRecord(e, canonicalJson, sha256)) return false;
       const attachments = signedAttachments(e);
-      const kinds = new Set(attachments.map(file => attachmentKind(file.field)));
+      const kinds = attachments.map(file => attachmentKind(file.field));
       for (const file of attachments) {
         if (!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,attachmentKind(file.field)],file.sha256,'part','data',false,file.bytes)) return false;
       }
-      for await (const blob of rows('iw_blobs',"envelope_id=? AND kind GLOB 'attachment-*' AND part=0",[e.id])) {
-        if (!kinds.has(blob.kind)) return false;
-      }
+      if (table('iw_blobs') && await db.prepare(`SELECT 1 FROM ${table('iw_blobs')}
+        WHERE envelope_id=? AND kind GLOB 'attachment-*' AND kind NOT IN (SELECT value FROM json_each(?)) LIMIT 1`)
+        .bind(e.id, JSON.stringify(kinds)).first()) return false;
       const artifacts=[['original',e.originalSha256],['signed',e.signedSha256],['certificate',e.certificateSha256],...(e.supplements??[]).map(s=>[`supplement-${s.id}`,s.sha256]),...(e.documents??[]).flatMap((d,i)=>[[`document-${i}`,d.sha256],[`executed-${i}`,d.signedSha256]]),...e.signers.flatMap((s,i)=>[...(s.paper?[['paper-'+i,s.paper.sha256]]:[]),...(s.adoption?.sha256?[['mark-'+i,s.adoption.sha256]]:[]),...(s.initialsAdoption?.sha256?[['initials-'+i,s.initialsAdoption.sha256]]:[])])];
       for(const [kind,hash] of artifacts){if(!hash){if(kind==='original'||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
     }

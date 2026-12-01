@@ -1,3 +1,4 @@
+import { clearPlaceAttachments } from './signer-attachments'
 import { samePaymentRequirement } from './payment-requirement'
 import { apiCommandActor } from './api-command'
 import { providerChoice, requireProvider } from './provider-auth'
@@ -153,7 +154,7 @@ export async function correctEnvelope(env: Env, context: CommandContext, input: 
   for (const [i] of after.signers.entries()) {
     const added = !before.signers[i], invite = nowCurrent.includes(i) && (added || rotated.has(i) || !wasCurrent.includes(i))
     if (!added && !rotated.has(i) && !invite) continue
-    if (after.signers[i].group) { if (after.signers[i].removedAt) writes.push(env.DB.prepare(`UPDATE iw_signers SET link_sealed=NULL,code_hash=NULL,session_hash=NULL,progress=NULL WHERE envelope_id=? AND ${placeRowsSql}`).bind(after.id, ...placeRows(i))); if (invite) writes.push(...await memberLinkWrites(env, after, i, false, mail)); continue }
+    if (after.signers[i].group) { if (after.signers[i].removedAt) writes.push(clearPlaceAttachments(env,after.id,i),env.DB.prepare(`UPDATE iw_signers SET link_sealed=NULL,code_hash=NULL,session_hash=NULL,progress=NULL WHERE envelope_id=? AND ${placeRowsSql}`).bind(after.id, ...placeRows(i))); if (invite) writes.push(...await memberLinkWrites(env, after, i, false, mail)); continue }
     const token = secret()
     const sealed = after.signers[i].removedAt || after.signers[i].inPerson ? null : await sealLink(env, after.id, i, token)
     writes.push(added ? env.DB.prepare('INSERT INTO iw_signers(envelope_id,signer,token_hash,link_sealed) VALUES(?,?,?,?)').bind(after.id, i, await sha256(token), sealed)

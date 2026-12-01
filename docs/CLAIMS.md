@@ -18,7 +18,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `ERASE-001` | done | `tests/api.test.mjs`, `src/inkwell/archive.ts` | [Contract status](../CONTRACT.md#status) |
 | `PREP-001` | partial | `src/inkwell/documents.ts`, `src/inkwell/pdf.ts`, `tests/supplements.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-002` | done | `tests/supplements.test.mjs`, `tests/journeys/document-capacity.mjs` | [Contract status](../CONTRACT.md#status) |
-| `PREP-003` | partial | `src/inkwell/business-fields.ts`, `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/ui/field-choices-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/prefill.test.mjs` | [Contract status](../CONTRACT.md#status) |
+| `PREP-003` | partial | `src/inkwell/business-fields.ts`, `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/ui/field-choices-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/prefill.test.mjs`, `src/inkwell/signer-attachments.ts`, `tests/signer-attachments.test.mjs`, `tests/journeys/signer-attachments.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-004` | done | `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/inkwell/signing.ts`, `src/ui/field-rules-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-005` | done | `tests/journeys/field-placement.mjs`, `tests/journeys/a11y.mjs`, `src/ui/field-editor.tsx`, `src/ui/editable-field.tsx`, `src/ui/field-inspector.tsx`, `src/ui/field-layout.ts`, `src/ui/page-thumbnails.tsx`, `src/ui/pdf-viewer.tsx` | [Contract status](../CONTRACT.md#status) |
 | `PREP-006` | missing |  | [Contract status](../CONTRACT.md#status) |

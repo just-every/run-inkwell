@@ -1,3 +1,4 @@
+import { signedAttachments } from './attachment-record.mjs'
 import { displayFieldValue } from './business-fields'
 import { supplementStatus } from './supplements'
 import { stampEvidence, type StampEvidence } from './stamp-evidence.mjs'
@@ -20,6 +21,7 @@ export async function certificatePdf(envelope: Envelope, mailed: number[] = [], 
   const declined = envelope.signers.find(s => s.declinedAt && !s.removedAt), withdrawn = declined?.consentWithdrawn
   const disclosures = [...new Map(envelope.signers.flatMap(s => s.disclosure ? [[s.disclosure.version, s.disclosure.sha256]] : [])).entries()]
   const stamps = await Promise.all(envelope.signers.map((s, i) => s.signedAt ? stampEvidence(envelope.fields.filter(f => f.signer === i), s.values ?? {}) : []))
+  const attachments = signedAttachments(envelope).filter(file => envelope.fields.some(field => field.id === file.field))
   const lines = [
     withdrawn ? 'Inkwell consent withdrawal certificate' : declined ? 'Inkwell decline certificate' : 'Inkwell completion certificate',
     envelope.title, `Envelope: ${envelope.id}`, ...(envelope.copiedFrom ? [`Copied from envelope: ${envelope.copiedFrom}`] : []),
@@ -47,6 +49,7 @@ export async function certificatePdf(envelope: Envelope, mailed: number[] = [], 
       ...(s.part11?[`Signing reason: ${s.part11.reason}`,`${s.part11.identity?'Verified':'Recorded'} printed name: ${s.part11.name}`,...(s.part11.identity?[`Identity component: ${s.part11.identity.component}`,`Identity verified at ${s.part11.identity.verifiedAt} by ${s.part11.identity.verifiedBy}: ${s.part11.identity.method}`]:[]),`Signature re-authenticated at ${stamp(s.part11.reauthenticatedAt)}: ${s.part11.method}`]:[]),
       ...(s.paymentReceipt?[`Stripe requirement: ${s.payment?.kind}; outcome: ${s.paymentReceipt.outcome}`,`Stripe reference: ${s.paymentReceipt.paymentIntent??s.paymentReceipt.setupIntent??s.paymentReceipt.reference}`]:[]),
       ...adoptionLines(envelope, i), ...placedLines(envelope, i), ...stamps[i].map(stampLine),
+      ...attachments.filter(file => file.signer === i).map(file => `Signer attachment: ${file.mediaType}, ${file.bytes} bytes; SHA-256 ${file.sha256}; not verified`),
       ...(s.paper?.status === 'accepted' ? [`Scan SHA-256: ${s.paper.sha256}`, `Scan: ${s.paper.pages} page(s) appended to the executed PDF; accepted at ${stamp(s.paper.reviewedAt!)}`] : []),
       s.routeResult?.state === 'skipped' ? !ruleVisible(s.includeWhen)?`Skipped at ${stamp(s.routeResult.at)}: rule source is on a hidden document`:`Skipped at ${stamp(s.routeResult.at)}: ${s.includeWhen?.field} ${s.includeWhen?.operator} ${s.includeWhen?.value}; result false (source ${s.routeResult.value})` : s.removedAt ? s.witnessFor===undefined?`Not signed: removed by a correction at ${stamp(s.removedAt)}`:`Witness declined at ${stamp(s.declinedAt!)}; returned to signer ${s.witnessFor+1}; reason: ${s.declineReason}`
         : s.completedAt ? `${s.role==='approver'?'Approved without signing':s.role==='form_filler'?'Fields completed without signing':s.role==='specify_recipients'?'Later recipients named':s.role==='editor'?'Later recipient edits completed':s.role==='certified_delivery'?'Certified delivery PDF opened':'Required PDF opened'} at: ${stamp(s.completedAt)}${network(envelope,i,['recipient.approved','recipient.filled','recipient.specified','recipient.edited','recipient.viewed','recipient.certified_delivered'])}` : s.signedAt ? `Signed at: ${stamp(s.signedAt)}${network(envelope, i, ['signer.signed', 'signer.paper_uploaded'])}`

@@ -96,6 +96,9 @@ function standingWarning(envelope: Envelope, due: string) {
 
 /** The hourly pass at `at`: warn for envelopes within 30 days of falling due, purge those whose warning has run out. */
 export async function applyRetention(env: Env, at: number) {
+  await env.DB.prepare(`DELETE FROM iw_signer_attachment_parts WHERE envelope_id IN (
+    SELECT id FROM iw_envelopes WHERE json_extract(data,'$.expiresAt')<=?
+  )`).bind(new Date(at).toISOString()).run()
   const rule = await retentionRule(env)
 
   const rows = (await env.DB.prepare("SELECT data FROM iw_envelopes WHERE json_extract(data,'$.legalHold') IS NULL AND (json_extract(data,'$.status') IN ('completed','declined','voided','imported') OR json_extract(data,'$.imported')=1 OR (json_extract(data,'$.status') IN ('prepared','awaiting_signature','expired') AND json_extract(data,'$.expiresAt')<=?))").bind(new Date(at).toISOString()).all<{ data: string }>()).results

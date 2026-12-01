@@ -1,4 +1,4 @@
-import { attachmentKind, attachmentNotice, signedAttachments, type AttachmentEvidence } from './attachment-record.mjs'
+import { attachmentExtension, attachmentKind, attachmentNotice, signedAttachments, type AttachmentEvidence } from './attachment-record.mjs'
 import { maxAttachmentBytes, verifyAttachmentFile } from './attachment-file'
 import { blobParts, download, readBlob } from './blobs'
 import { readBytes } from './body'
@@ -17,8 +17,10 @@ function attachmentField(context: SigningContext, id: string) {
 }
 
 export async function pendingAttachments(env: Env, context: SigningContext) {
-  return (await env.DB.prepare(`SELECT field,sha256,media_type AS mediaType,bytes FROM ${pending} WHERE envelope_id=? AND signer=? AND part=0 ORDER BY field`)
-    .bind(context.envelope.id, context.recipient.row).all<AttachmentEvidence>()).results
+  return (await env.DB.prepare(`SELECT p.field,p.sha256,p.media_type AS mediaType,p.bytes
+    FROM ${pending} p JOIN iw_signers s ON p.envelope_id=s.envelope_id AND p.signer=s.signer
+    WHERE p.envelope_id=? AND p.signer=? AND p.part=0 AND s.token_hash=? AND s.session_hash=? ORDER BY p.field`)
+    .bind(context.envelope.id, context.recipient.row, context.recipient.token_hash, context.recipient.session_hash).all<AttachmentEvidence>()).results
 }
 
 const deletePending = (env: Env, context: SigningContext, field: string) => env.DB.prepare(`DELETE FROM ${pending} WHERE envelope_id=? AND signer=? AND field=?`)
@@ -66,19 +68,22 @@ export async function attachmentSigningWrites(env: Env, context: SigningContext,
     if (!file) {
       insist(!requiredField(field, own, supplied) && !raw[field.id], `Upload a file for ${field.label}.`)
     } else {
-      insist(raw[field.id] === undefined || raw[field.id] === file.sha256, `The attachment for ${field.label} changed. Refresh and try again.`, 409)
+      insist(raw[field.id] === file.sha256, `The attachment for ${field.label} changed. Refresh and try again.`, 409)
       supplied[field.id] = file.sha256
       files.push(file)
       writes.push(env.DB.prepare(`INSERT INTO iw_blobs(envelope_id,kind,part,data)
         SELECT envelope_id,?,part,data FROM ${pending} WHERE envelope_id=? AND signer=? AND field=?`)
         .bind(attachmentKind(field.id), envelope.id, recipient.row, field.id))
     }
-    guards.push({
-      sql: `${file ? '' : 'NOT '}EXISTS(SELECT 1 FROM ${pending} WHERE envelope_id=? AND signer=? AND field=? AND part=0${file ? ' AND sha256=? AND bytes=? AND media_type=?' : ''})`,
-      values: [envelope.id, recipient.row, field.id, ...(file ? [file.sha256, file.bytes, file.mediaType] : [])],
-    })
   }
-  writes.push(clearPlaceAttachments(env, envelope.id, recipient.signer))
+  // A single snapshot guard stays inside D1's bound-parameter limit for all 20 fields.
+  guards.push({
+    sql: `(SELECT json_group_array(json_array(field,sha256,bytes,media_type)) FROM (
+      SELECT field,sha256,bytes,media_type FROM ${pending}
+      WHERE envelope_id=? AND signer=? AND part=0 ORDER BY field
+    ))=?`,
+    values: [envelope.id, recipient.row, JSON.stringify([...stored.values()].map(file => [file.field, file.sha256, file.bytes, file.mediaType]))],
+  })
   return { files, writes, guards }
 }
 
@@ -86,9 +91,8 @@ export async function recordAttachment(env: Env, envelope: Envelope, id: string,
   const file = signedAttachments(envelope).find(file => file.field === id && (signer === undefined || file.signer === signer))
   const field = envelope.fields.find(field => field.id === id && field.type === 'attachment' && field.signer === file?.signer)
   insist(file && field, 'Attachment not found.', 404)
-  const bytes = await readBlob(env.DB, envelope.id, attachmentKind(id), file.sha256)
-  insist(bytes.length === file.bytes, 'The stored attachment failed its size check.', 503)
-  const extension = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' }[file.mediaType]
+  const bytes = await readBlob(env.DB, envelope.id, attachmentKind(id), file.sha256, file.bytes)
+  const extension = attachmentExtension(file.mediaType)
   const label = field.label.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, '-')
   const response = download(bytes, `${label}-${file.sha256.slice(0, 8)}.${extension}`, file.mediaType)
   response.headers.set('x-inkwell-attachment-notice', attachmentNotice)

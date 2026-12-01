@@ -1,4 +1,5 @@
-import { PDFDocument } from 'pdf-lib'
+import { inflateSync } from 'node:zlib'
+import { PDFArray, PDFCatalog, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFParser, PDFRawStream } from 'pdf-lib'
 import { insist, Refusal } from './model'
 
 export const maxAttachmentBytes = 2 * 1024 * 1024
@@ -103,12 +104,62 @@ function validJpeg(bytes: Uint8Array) {
   return false
 }
 
+/** Bound the structural streams pdf-lib inflates while parsing. Page content and images stay compressed. */
+class AttachmentPdfParser extends PDFParser {
+  private remaining = 8 * 1024 * 1024
+
+  protected override parseDictOrStream() {
+    const object = super.parseDictOrStream()
+    if (!(object instanceof PDFRawStream)) return object
+    const type = object.dict.lookup(PDFName.of('Type'))
+    if (type !== PDFName.of('ObjStm') && type !== PDFName.of('XRef')) return object
+    const raw = object.getContents(), filter = object.dict.lookup(PDFName.of('Filter'))
+    const single = filter instanceof PDFArray && filter.size() === 1 ? filter.lookup(0) : filter
+    insist(!single || single === PDFName.of('FlateDecode'), 'Unsupported PDF structural stream.')
+    insist(this.remaining > 0, 'The PDF structure is too large.')
+    const size = single ? inflateSync(raw, { maxOutputLength: this.remaining }).length : raw.length
+    this.remaining -= size
+    insist(this.remaining >= 0, 'The PDF structure is too large.')
+    if (type === PDFName.of('ObjStm')) {
+      const count = object.dict.lookup(PDFName.of('N'), PDFNumber).asNumber()
+      insist(Number.isInteger(count) && count >= 0 && count <= Math.min(size, 50_000), 'Invalid PDF object stream.')
+    } else {
+      const index = object.dict.lookupMaybe(PDFName.of('Index'), PDFArray)
+      const count = index ? index.asArray().filter((_, i) => i % 2 === 1)
+        .reduce((n, value) => n + (value instanceof PDFNumber ? value.asNumber() : NaN), 0)
+        : object.dict.lookup(PDFName.of('Size'), PDFNumber).asNumber()
+      insist(Number.isInteger(count) && count >= 0 && count <= Math.min(size, 100_000), 'Invalid PDF cross-reference stream.')
+    }
+    return object
+  }
+}
+
 async function validPdf(bytes: Uint8Array) {
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
   if (!/^%PDF-[12]\.\d[\r\n]/.test(decoder.decode(bytes.subarray(0, 12)))) return false
-  if (!/startxref\s+\d+\s+%%EOF\s*$/.test(decoder.decode(bytes.subarray(-512)))) return false
-  const pdf = await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: true })
-  return pdf.getPageCount() > 0
+  const trailer = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(decoder.decode(bytes.subarray(-512)))
+  if (!trailer) return false
+  const offset = Number(trailer[1])
+  if (!Number.isSafeInteger(offset) || !/^(?:xref\s|\d+\s+\d+\s+obj\b)/.test(decoder.decode(bytes.subarray(offset, offset + 40)))) return false
+  const context = await new AttachmentPdfParser(bytes, 1000, true).parseDocument()
+  if (context.trailerInfo.Encrypt) return false
+  const catalog = context.lookup(context.trailerInfo.Root)
+  if (!(catalog instanceof PDFCatalog)) return false
+  const root = catalog.Pages()
+  const nodes: (PDFPageTree | PDFPageLeaf)[] = [root], seen = new Set<PDFPageTree | PDFPageLeaf>()
+  let pages = 0
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (seen.has(node) || nodes.length > 100_000) return false
+    seen.add(node)
+    if (node instanceof PDFPageLeaf) { pages++; continue }
+    for (const child of node.Kids().asArray()) {
+      const parsed = context.lookup(child)
+      if (!(parsed instanceof PDFPageTree || parsed instanceof PDFPageLeaf)) return false
+      nodes.push(parsed)
+    }
+  }
+  return pages > 0
 }
 
 export async function verifyAttachmentFile(bytes: Uint8Array, mediaType: string): Promise<AttachmentType> {

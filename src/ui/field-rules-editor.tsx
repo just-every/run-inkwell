@@ -3,7 +3,7 @@ import type { Field } from './types'
 
 /** PREP-004: conditions and formulas use named fields, with native keyboard controls. */
 export function FieldRulesEditor({ field, fields, change }: { field: Field; fields: Field[]; change: (field: Field) => void }) {
-  const sources = fields.filter(f => f.id !== field.id && f.signer === field.signer && !markField(f))
+  const sources = fields.filter(f => f.id !== field.id && f.signer === field.signer && !markField(f) && f.type !== 'attachment')
   return <div className="iw-stack">
     <label>Show this field when<select aria-label="Condition field" value={field.condition?.field ?? ''} onChange={event => change({ ...field, condition: event.target.value ? { field: event.target.value, equals: 'true' } : undefined })}><option value="">Always shown</option>{sources.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
     {field.condition && <label>Equals<input aria-label="Condition value" type={sources.some(f => f.id === field.condition!.field && maskedField(f)) ? 'password' : 'text'} value={field.condition.equals} maxLength={500} onChange={event => change({ ...field, condition: { ...field.condition!, equals: event.target.value } })} /></label>}

@@ -15,6 +15,7 @@ const groups = [[
  "tests/journeys/sms.mjs"
 ], [
  "tests/journeys/accessible-signing.mjs",
+ "tests/journeys/signer-attachments.mjs",
  "tests/journeys/mobile-sending.mjs",
  "tests/journeys/hubspot.mjs",
  "tests/journeys/template-release.mjs",

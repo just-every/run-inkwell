@@ -1,8 +1,9 @@
 export const attachmentKind = field => `attachment-${field}`
+export const attachmentExtension = mediaType => ({ 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' })[mediaType]
 export const attachmentNotice = 'Uploaded by the signer · not scanned or opened by Inkwell'
 
 export function signedAttachments(envelope) {
-  return envelope.events.flatMap(event => event.action === 'signer.signed' && Array.isArray(event.detail.attachments)
+  return envelope.events.flatMap(event => event.action === 'signer.signed' && Array.isArray(event.detail?.attachments)
     ? event.detail.attachments.map(file => ({ ...file, signer: event.detail.signer }))
     : [])
 }
@@ -14,6 +15,8 @@ export async function validAttachmentRecord(envelope, canonical, digest) {
     const own = fields.filter(field => field.signer === i)
     const event = envelope.events.findLast(event => event.action === 'signer.signed' && event.detail.signer === i)
     const supplied = own.filter(field => signer.values?.[field.id])
+    if (signer.signedAt && signer.paper?.status !== 'accepted' && own.some(field =>
+      field.required !== false && !field.condition && !field.requiredWhen && !signer.values?.[field.id])) return false
     const files = event?.detail.attachments ?? []
     if (!Array.isArray(files) || files.length !== supplied.length) return false
     if (!files.length) continue

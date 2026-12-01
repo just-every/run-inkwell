@@ -19,7 +19,7 @@ export function normalizeRoutingRule(value: unknown): RoutingRule | undefined {
 /** One rule's source: an existing business field; ordered comparisons need a USD number; numbers normalise to cents. */
 function checkRule(rule: RoutingRule, fields: Field[]) {
   const source=fields.find(field=>field.id===rule.field)
-  insist(source && source.type!=='signature','Choose an existing business field for the routing rule.')
+  insist(source && source.type!=='signature' && source.type!=='attachment','Choose an existing business field for the routing rule.')
   if (!['equals','not_equals'].includes(rule.operator)) insist(source.type==='number','Ordered routing comparisons need a USD number field.')
   if (source.type==='number') rule.value=usdDecimal(usdCents(rule.value,source.label))
   if (source.type==='checkbox') insist(['true','false'].includes(rule.value),'Compare a checkbox with true or false.')

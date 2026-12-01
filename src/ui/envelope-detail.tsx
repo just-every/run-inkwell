@@ -1,3 +1,5 @@
+import { signedAttachments } from '../inkwell/attachment-record.mjs'
+import { SignedAttachmentDownloads } from './signed-attachment-downloads'
 import { EnvelopeFiling } from './envelope-folders'
 import { TooltipButton } from './tooltip-button'
 import { Part11Profile } from './part11'
@@ -153,6 +155,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {envelope.customFields?.length?<section aria-label="Custom envelope fields"><h3>Custom envelope fields</h3><dl>{envelope.customFields.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value||"Not set"}</dd></div>)}</dl></section>:null}
     {envelope.signers.some(s => s.values) && <section aria-label="Entered field values"><h3>Entered fields</h3><dl>{envelope.fields.flatMap(field => { const value = envelope.signers[field.signer]?.values?.[field.id]; return value ? [<div key={field.id}><dt>{field.label}</dt><dd>{displayFieldValue(field, value)}</dd></div>] : [] })}</dl></section>}
     {envelope.documents&&<section className="iw-stack" aria-label="Envelope documents"><h3>Documents</h3><ol className="iw-stack">{envelope.documents.map((d,i)=><li key={i}><strong>{d.filename}</strong><p>{d.pages} page(s) · {d.mode==='view'?'View only':d.mode==='optional'?'Optional to sign':'Required to sign'}</p><a href={`${base}/artifacts/document-${i}`} download>Original {d.filename}</a>{d.signedSha256&&<> · <a href={`${base}/artifacts/executed-${i}`} download>Executed {d.filename}</a></>}</li>)}</ol></section>}
+    <SignedAttachmentDownloads base={base} fields={envelope.fields} files={signedAttachments(envelope)} />
     <div className="iw-artifacts"><button onClick={() => setShowPdf(value => !value)}>{showPdf ? 'Hide document' : 'View document and fields'}</button><a className="iw-button" href={`${base}/artifacts/original`} download>Original PDF</a>{envelope.status === 'completed' && <><a className="iw-button" href={`${base}/artifacts/signed`} download>Executed PDF</a><a className="iw-button" href={`${base}/artifacts/certificate`} download>Certificate</a><a className="iw-button" href={`${base}/artifacts/handoff`} download>Handoff manifest</a></>}{envelope.status === 'declined' && envelope.certificateSha256 && <a className="iw-button" href={`${base}/artifacts/certificate`} download>Decline certificate</a>}<a className="iw-button" href={`${base}/artifacts/audit`} download>Audit JSON</a><a className="iw-button" href={`${base}/artifacts/custody`} download>Record custody export</a></div>
     {showPdf && <PdfViewer source={`${base}/artifacts/${envelope.status === 'completed' ? 'signed' : 'original'}`} fields={envelope.status === 'completed' ? [] : envelope.fields} />}
 

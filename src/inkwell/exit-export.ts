@@ -1,3 +1,4 @@
+import { attachmentExtension, attachmentKind, signedAttachments } from './attachment-record.mjs'
 import { discardSnapshotQueries, snapshotWrites, upgradeExitSnapshots } from './exit-snapshots'
 import { createHash } from 'node:crypto'
 import { Buffer } from 'node:buffer'
@@ -51,8 +52,10 @@ async function* entries(env:Bindings,job:Job):AsyncGenerator<Entry>{
   yield memoryEntry(`${prefix}/custody.json`,encode(JSON.stringify({format:'inkwell-record-custody/1',envelope:e,threads,replies,informationRequests:await business('questions'),inbound:await business('inbound'),sourceAttachments:await business('attachments')})),metadata)
   const privateAttachments=await business('attachments') as {id:string;sha256:string}[]
   const artifacts=(await env.DB.prepare('SELECT kind,SUM(length(data)) AS bytes,COUNT(*) AS parts FROM iw_exit_snapshot_blobs WHERE job=? AND envelope_id=? GROUP BY kind ORDER BY kind').bind(job.id,e.id).all<{kind:string;bytes:number;parts:number}>()).results
-  for(const a of artifacts){const hash=a.kind.startsWith('agent-')?privateAttachments.find(p=>'agent-'+p.id===a.kind)?.sha256:expected(e,a.kind);if(!hash||a.kind.startsWith('mark-')||a.kind.startsWith('initials-'))continue;const pdf=!a.kind.startsWith('mark-')&&!a.kind.startsWith('initials-')&&(!a.kind.startsWith('paper-')||e.signers[Number(a.kind.slice(6))]?.paper?.mediaType==='application/pdf')
-   yield{name:`${prefix}/${a.kind}.${pdf?'pdf':'bin'}`,size:a.bytes,sha256:hash,...metadata,async*open(offset,length){
+  const attachments = new Map(signedAttachments(e).map((file, index) => [attachmentKind(file.field), { ...file, index }]))
+  for(const a of artifacts){const file=attachments.get(a.kind);if(file)insist(file.bytes===a.bytes,'An exported attachment failed its size check.',503);const hash=file?.sha256??(a.kind.startsWith('agent-')?privateAttachments.find(p=>'agent-'+p.id===a.kind)?.sha256:expected(e,a.kind));if(!hash||a.kind.startsWith('mark-')||a.kind.startsWith('initials-'))continue;const pdf=!a.kind.startsWith('mark-')&&!a.kind.startsWith('initials-')&&(!a.kind.startsWith('paper-')||e.signers[Number(a.kind.slice(6))]?.paper?.mediaType==='application/pdf')
+   const name = file ? `attachment-${file.index + 1}.${attachmentExtension(file.mediaType)}` : `${a.kind}.${pdf?'pdf':'bin'}`
+   yield{name:`${prefix}/${name}`,size:a.bytes,sha256:hash,...metadata,async*open(offset,length){
     let part=Math.floor(offset/65536),position=part*65536,remaining=length;const digest=offset===0&&length===a.bytes?createHash('sha256'):undefined
     while(remaining>0){const chunks=(await env.DB.prepare('SELECT part,data FROM iw_exit_snapshot_blobs WHERE job=? AND envelope_id=? AND kind=? AND part>=? ORDER BY part LIMIT 32').bind(job.id,e.id,a.kind,part).all<{part:number;data:number[]}>()).results;insist(chunks.length,'Export snapshot is no longer available.',410)
      for(const chunk of chunks){insist(chunk.part===part++,'Export artifact is incomplete.',503);const bytes=new Uint8Array(chunk.data),skip=Math.max(0,offset-position),value=bytes.subarray(skip,Math.min(bytes.length,skip+remaining));position+=bytes.length;remaining-=value.length;digest?.update(value);if(value.length)yield value;if(!remaining)break;}}

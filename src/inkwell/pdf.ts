@@ -41,6 +41,7 @@ export async function signedPdf(original: Uint8Array, envelope: Envelope, scans:
       const raw = values[field.id]
       if (!raw && !requiredField(field, assigned, values)) continue
       insist(raw, 'A required signing value is missing.', 409)
+      if (field.type === 'attachment') continue
       const value = printedValue(field, raw), adoption = field.type === 'initials' ? envelope.signers[signer].initialsAdoption ?? { method: 'typed', style: 'sans' } : adoptionOf(envelope, signer), image = field.type === 'stamp' || markField(field) && adoption.method !== 'typed', kind = field.type === 'stamp' ? `stamp-${signer}-${field.id}` : markKind(signer, field.type === 'initials')
       const font = markField(field) ? await fontFor(typedStyles[adoption.style ?? 'sans'].font) : regular
       if (field.type !== 'checkbox') encodable(font, value)
@@ -100,6 +101,7 @@ export async function validateSigningValues(envelope: Envelope, signer: number, 
   for (const field of visibleFields(fields, values)) {
     if (field.type === 'checkbox' || (!values[field.id] && !requiredField(field, fields, values))) continue
     insist(values[field.id], `Complete ${field.label}.`)
+    if (field.type === 'attachment') continue
     if (field.type === 'stamp') { await parseStamp(values[field.id], field.label); continue }
     const mark = field.type === 'initials' ? initialsAdoption : adoption
     const font = field.type === 'initials' ? await pdf.embedFont(typedStyles[mark.style ?? 'sans'].font) : field.type === 'signature' ? signature : regular, value = printedValue(field, values[field.id])
