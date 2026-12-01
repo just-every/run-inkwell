@@ -5,7 +5,7 @@
 // time zone and in UTC.
 import { currentSigners, identityEvents, routingOrder, type Envelope, type Env } from './model'
 import { envelopeMessages, type Message } from './delivery'
-import { accountTimeZone } from './zone'
+import { workspaceTimeZone } from './envelope-defaults'
 import { bouncedRecipients } from './bounces'
 
 export type Step = 'recipients named' | 'recipient edits completed' | 'certified delivery opened' | 'documents opened' | 'sent' | 'delivered' | 'viewed' | 'authenticated' | 'signed' | 'approved' | 'filled' | 'declined' | 'bounced' | 'added' | 'corrected' | 'removed' | 'reassigned'
@@ -15,8 +15,8 @@ export interface RecipientTimeline { signer: number; order: number; place: Place
 const verifications: Record<string, string> = { 'signer.provider_verified': 'provider verification', 'signer.sms_verified': 'SMS one-time code', 'signer.in_person_hosted': 'identity attested in person by the host, not verified by Inkwell', 'signer.email_verified': 'emailed code', 'signer.code_verified': 'sender-provided code', 'signer.session_verified': 'signed-in session', 'signer.link_opened': 'link only, no code' }
 
 export async function envelopeTimeline(env: Env, envelope: Envelope) {
-  const messages = await envelopeMessages(env, envelope.id)
-  return { timeZone: accountTimeZone, messages, recipients: envelope.signers.map((_, signer) => recipientTimeline(envelope, messages, signer)) }
+  const [messages, timeZone] = await Promise.all([envelopeMessages(env, envelope.id), workspaceTimeZone(env)])
+  return { timeZone, messages, recipients: envelope.signers.map((_, signer) => recipientTimeline(envelope, messages, signer)) }
 }
 
 function recipientTimeline(envelope: Envelope, messages: Message[], signer: number): RecipientTimeline {

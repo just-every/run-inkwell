@@ -2,10 +2,22 @@ import { displayFieldValue } from './business-fields'
 import { supplementStatus } from './supplements'
 import { stampEvidence, type StampEvidence } from './stamp-evidence.mjs'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
-import { identityEvents, party, routingOrder, type SignerGroup, type AuditEvent, type Envelope, type RoutingResult, type RoutingRule } from './model'
+import { appendEvent, identityEvents, party, routingOrder, sha256, type Env, type SignerGroup, type AuditEvent, type Envelope, type RoutingResult, type RoutingRule } from './model'
 import { encodable } from './pdf'
-import { localStamp } from './zone'
+import { accountTimeZone, isUsTimeZone, localStamp, type UsTimeZone } from './zone'
+import { workspaceTimeZone } from './envelope-defaults'
 import { adoptionOf, describeAdoption } from './marks'
+
+/** Keep the issuance zone with the certificate so limited-view copies and archive restores use the same zone. */
+export async function createCertificate(env: Env, envelope: Envelope, mailed: number[] = []) {
+  const timeZone = await workspaceTimeZone(env)
+  const bytes = await certificatePdf(envelope, mailed, undefined, timeZone)
+  envelope.certificateSha256 = await sha256(bytes)
+  await appendEvent(envelope, 'certificate.created', 'inkwell', { certificateSha256: envelope.certificateSha256, timeZone })
+  return bytes
+}
+
+type Timestamp = (at: string) => string
 
 /** RECORD-002: the certificate of completion (or of a decline or withdrawal). For every recipient it lists their routing
  * order, each authentication with its method, result, IP address and user agent, any access code, the disclosure they
@@ -14,7 +26,10 @@ import { adoptionOf, describeAdoption } from './marks'
  * and in the account's US time zone. An IP address shows as "not recorded" when the request carried none.
  * ROUTE-003: each copy recipient with an include rule, its outcome at completion and whether a copy was queued; `mailed`
  * lists the party indexes that got a completed-copy email. */
-export async function certificatePdf(envelope: Envelope, mailed: number[] = [], visible?:number[]) {
+export async function certificatePdf(envelope: Envelope, mailed: number[] = [], visible?: number[], issuanceZone?: UsTimeZone) {
+  const recordedZone = envelope.events.findLast(event => event.action === 'certificate.created')?.detail.timeZone
+  const timeZone = issuanceZone ?? (isUsTimeZone(recordedZone) ? recordedZone : accountTimeZone)
+  const stamp: Timestamp = at => `${at} UTC (${localStamp(at, timeZone)})`
   if(visible)envelope={...envelope,fields:envelope.fields.filter(f=>visible.includes(f.document??0))}
   const ruleVisible=(rule:RoutingRule|undefined)=>!visible||Boolean(rule&&envelope.fields.some(f=>f.id===rule.field))
   const declined = envelope.signers.find(s => s.declinedAt && !s.removedAt), withdrawn = declined?.consentWithdrawn
@@ -28,7 +43,7 @@ export async function certificatePdf(envelope: Envelope, mailed: number[] = [], 
     ...(envelope.freeForm ? [`Free-form signing; setting version ${envelope.freeFormSetting?.version}; set by ${envelope.freeFormSetting?.actor} at ${stamp(envelope.freeFormSetting!.at)}`] : []),
     ...(envelope.documents??[]).flatMap((d,i)=>visible&&!visible.includes(i)?[]:[`Document ${i+1}: ${d.filename}; ${d.mode}; ${d.pages} page(s)`, `Original document SHA-256: ${d.sha256}`, ...(d.signedSha256?[`Executed document SHA-256: ${d.signedSha256}`]:[])]),
     ...(envelope.supplements ?? []).map(s => `Supplemental document: ${s.label}; ${s.pages} page(s); SHA-256 ${s.sha256}; ${s.requirement === 'acknowledge' ? 'acknowledgment required' : 'view required'}; not signed`),
-    ...(envelope.consumerDisclosure ? [`Additional consumer disclosure (account version ${envelope.consumerDisclosure.version}; set by ${envelope.consumerDisclosure.actor} at ${envelope.consumerDisclosure.at}):`, ...envelope.consumerDisclosure.text.split('\n')] : []),
+    ...(envelope.consumerDisclosure ? [`Additional consumer disclosure (account version ${envelope.consumerDisclosure.version}; set by ${envelope.consumerDisclosure.actor} at ${stamp(envelope.consumerDisclosure.at)}):`, ...envelope.consumerDisclosure.text.split('\n')] : []),
     ...disclosures.map(([version, hash]) => `Electronic record and signature disclosure: version ${version} (SHA-256 ${hash})`),
     ...(declined ? [
       `${withdrawn ? 'Consent withdrawn' : 'Declined'}: ${stamp(declined.declinedAt!)} by ${party(envelope, envelope.signers.indexOf(declined)).name} <${party(envelope, envelope.signers.indexOf(declined)).email}>${declined.group ? ` for the signing group ${declined.group.name}` : ''}`,
@@ -41,12 +56,12 @@ export async function certificatePdf(envelope: Envelope, mailed: number[] = [], 
       ...(s.group ? groupLines(s.group).map((line, k) => k ? line : `Signer ${i + 1}: ${line}`) : [`${s.role==='approver'?'Approver':s.role==='form_filler'?'Form filler':s.role==='witness'?'Witness':s.role==='specify_recipients'?'Naming agent':s.role==='editor'?'Editor':s.role==='needs_to_view'?'Needs to view':s.role==='certified_delivery'?'Certified delivery':'Signer'} ${i + 1}: ${s.name} <${s.email}>`]), ...(s.witnessFor===undefined?[]:[`Witness for signer ${s.witnessFor+1}: ${party(envelope,s.witnessFor).name} <${party(envelope,s.witnessFor).email}>`]), `Routing order: ${routingOrder(envelope, i)}`, ...(s.viewedDocuments?.map(v=>`Authenticated PDF opening: document ${v.document+1}, ${stamp(v.at)}; SHA-256 ${v.sha256}`)??[]), ...(s.role==='certified_delivery'&&s.completedAt?['Delivery evidence records an authenticated PDF request; human reading is not asserted.']:[]),
       ...(envelope.documents?[`Visible documents: ${envelope.documents.flatMap((d,k)=>(!visible||visible.includes(k))&&(s.witnessFor===undefined?(!d.visibleTo||d.visibleTo.signers.includes(i)):s.witnessDocuments?.includes(k))?[d.filename]:[]).join('; ')||'none'}`]:[]),
       ...envelope.events.filter(e => e.action === 'signer.reassigned' && e.detail.signer === i).map(e => { const from = e.detail.before as { name: string; email: string }, to = e.detail.after as { name: string; email: string }; return `Reassigned at ${stamp(e.at)}: by ${from.name} <${from.email}> to ${to.name} <${to.email}> · Reason: ${e.detail.reason}${client(e)}` }),
-      ...inPersonLines(envelope, i), ...authLines(envelope, i), ...(s.accessCode ? [accessLine(envelope, i)] : []),
+      ...inPersonLines(envelope, i, stamp), ...authLines(envelope, i, stamp), ...(s.accessCode ? [accessLine(envelope, i, stamp)] : []),
       ...(s.disclosure ? [`Disclosure ${s.disclosure.version} accepted at: ${stamp(s.disclosure.acceptedAt)}`] : []),
       ...supplementStatus(envelope, i, s.group?.signedBy ?? s.group?.declinedBy).flatMap(doc => [ ...(doc.viewedAt ? [`Supplement opened: ${doc.label} at ${stamp(doc.viewedAt)}`] : []), ...(doc.acknowledgedAt ? [`Supplement acknowledged: ${doc.label} at ${stamp(doc.acknowledgedAt)}; SHA-256 ${doc.sha256}`] : []) ]),
-      ...(s.part11?[`Signing reason: ${s.part11.reason}`,`${s.part11.identity?'Verified':'Recorded'} printed name: ${s.part11.name}`,...(s.part11.identity?[`Identity component: ${s.part11.identity.component}`,`Identity verified at ${s.part11.identity.verifiedAt} by ${s.part11.identity.verifiedBy}: ${s.part11.identity.method}`]:[]),`Signature re-authenticated at ${stamp(s.part11.reauthenticatedAt)}: ${s.part11.method}`]:[]),
+      ...(s.part11?[`Signing reason: ${s.part11.reason}`,`${s.part11.identity?'Verified':'Recorded'} printed name: ${s.part11.name}`,...(s.part11.identity?[`Identity component: ${s.part11.identity.component}`,`Identity verified at ${stamp(s.part11.identity.verifiedAt)} by ${s.part11.identity.verifiedBy}: ${s.part11.identity.method}`]:[]),`Signature re-authenticated at ${stamp(s.part11.reauthenticatedAt)}: ${s.part11.method}`]:[]),
       ...(s.paymentReceipt?[`Stripe requirement: ${s.payment?.kind}; outcome: ${s.paymentReceipt.outcome}`,`Stripe reference: ${s.paymentReceipt.paymentIntent??s.paymentReceipt.setupIntent??s.paymentReceipt.reference}`]:[]),
-      ...adoptionLines(envelope, i), ...placedLines(envelope, i), ...stamps[i].map(stampLine),
+      ...adoptionLines(envelope, i), ...placedLines(envelope, i, stamp), ...stamps[i].map(stampLine),
       ...(s.paper?.status === 'accepted' ? [`Scan SHA-256: ${s.paper.sha256}`, `Scan: ${s.paper.pages} page(s) appended to the executed PDF; accepted at ${stamp(s.paper.reviewedAt!)}`] : []),
       s.routeResult?.state === 'skipped' ? !ruleVisible(s.includeWhen)?`Skipped at ${stamp(s.routeResult.at)}: rule source is on a hidden document`:`Skipped at ${stamp(s.routeResult.at)}: ${s.includeWhen?.field} ${s.includeWhen?.operator} ${s.includeWhen?.value}; result false (source ${s.routeResult.value})` : s.removedAt ? s.witnessFor===undefined?`Not signed: removed by a correction at ${stamp(s.removedAt)}`:`Witness declined at ${stamp(s.declinedAt!)}; returned to signer ${s.witnessFor+1}; reason: ${s.declineReason}`
         : s.completedAt ? `${s.role==='approver'?'Approved without signing':s.role==='form_filler'?'Fields completed without signing':s.role==='specify_recipients'?'Later recipients named':s.role==='editor'?'Later recipient edits completed':s.role==='certified_delivery'?'Certified delivery PDF opened':'Required PDF opened'} at: ${stamp(s.completedAt)}${network(envelope,i,['recipient.approved','recipient.filled','recipient.specified','recipient.edited','recipient.viewed','recipient.certified_delivered'])}` : s.signedAt ? `Signed at: ${stamp(s.signedAt)}${network(envelope, i, ['signer.signed', 'signer.paper_uploaded'])}`
@@ -56,7 +71,7 @@ export async function certificatePdf(envelope: Envelope, mailed: number[] = [], 
       '',
     ]),
     ...(envelope.copies??[]).flatMap((c,k)=>envelope.documents?[`Copy recipient ${k+1}: ${c.name} <${c.email}>`,`Visible documents: ${envelope.documents.flatMap((d,i)=>(!visible||visible.includes(i))&&(!d.visibleTo||d.visibleTo.copies.includes(k))?[d.filename]:[]).join('; ')||'none'}`]:[]),
-    ...(envelope.copies ?? []).flatMap((c, k) => c.includeWhen && c.routeResult ? [`Copy recipient ${k + 1}: ${c.name} <${c.email}>`, ruleVisible(c.includeWhen)?copyRouteLine(c.includeWhen, c.routeResult, mailed.includes(envelope.signers.length + k)):`Copy routing: ${c.routeResult.state}; rule source is on a hidden document`, ''] : []),
+    ...(envelope.copies ?? []).flatMap((c, k) => c.includeWhen && c.routeResult ? [`Copy recipient ${k + 1}: ${c.name} <${c.email}>`, ruleVisible(c.includeWhen)?copyRouteLine(c.includeWhen, c.routeResult, mailed.includes(envelope.signers.length + k), stamp):`Copy routing: ${c.routeResult.state}; rule source is on a hidden document`, ''] : []),
     ...envelope.events.flatMap(e => [`${stamp(e.at)} ${e.action}`, `Actor: ${e.actor}`, `Event hash: ${e.hash}`]),
   ]
   const document = await PDFDocument.create(), font = await document.embedFont(StandardFonts.Helvetica)
@@ -81,13 +96,12 @@ function wrap(line: string, width = 90) {
   out.push(current)
   return out
 }
-function copyRouteLine(rule: RoutingRule, result: RoutingResult, queued: boolean) {
+function copyRouteLine(rule: RoutingRule, result: RoutingResult, queued: boolean, stamp: Timestamp) {
   const text = `${rule.field} ${rule.operator} ${rule.value}`
   if (result.state === 'skipped') return `Copy skipped at ${stamp(result.at)}: ${text}; result false (source ${result.value}); no completed-copy mail or link`
   if (result.state === 'included') return `Copy included at ${stamp(result.at)}: ${text}; result true (source ${result.value})${queued ? '' : '; no completed-copy email was queued'}`
   return `Copy rule unresolved at ${stamp(result.at)}: ${text}; source missing or hidden; ${queued ? 'rule unresolved, copy sent' : 'no completed-copy email was queued'}`
 }
-const stamp = (at: string) => `${at} UTC (${localStamp(at)})`
 /** ROUTE-005: a group's evidence is the acting member's (who signed or declined); until one acts, every member's. */
 const forSigner = (envelope: Envelope, signer: number, actions: string[]) => { const g = envelope.signers[signer].group, m = g?.signedBy ?? g?.declinedBy; return identityEvents(envelope, signer).filter(e => actions.includes(e.action) && e.detail.signer === signer && (m === undefined || e.detail.member === m)) }
 /** ROUTE-005: the group, the member who signed or declined for it, and every member invited. */
@@ -96,11 +110,11 @@ const client = (event: AuditEvent | undefined) => ` · IP ${(event?.detail.ip as
 const network = (envelope: Envelope, signer: number, actions: string[]) => client(forSigner(envelope, signer, actions).at(-1))
 /** Each signing session's authentication: an emailed code, a sender-provided code, the link alone (IDV-001) or the
  * member's own Inkwell session (MANAGE-003), with how many incorrect codes came before it. */
-function authLines(envelope: Envelope, signer: number) {
+function authLines(envelope: Envelope, signer: number, stamp: Timestamp) {
   const rejected = forSigner(envelope, signer, ['signer.code_rejected']).length
   return [...forSigner(envelope, signer, ['signer.provider_verified']).map(e => `Authenticated at ${stamp(e.at)}: ${e.detail.method==='identity'?'Stripe Identity government ID and selfie, name matched':e.detail.method==='knowledge'?'Authenticate knowledge questions':'Twilio voice-call code'}, verified; reference ${e.detail.reference}${client(e)}`), ...forSigner(envelope, signer, ['signer.sms_verified', 'signer.email_verified', 'signer.code_verified', 'signer.session_verified', 'signer.link_opened']).map(e => e.action === 'signer.link_opened' ? `Authenticated at ${stamp(e.at)}: link only, no code (IDV-001: anyone holding the signing link), opened` : `Authenticated at ${stamp(e.at)}: ${e.action === 'signer.session_verified' ? `signed-in Inkwell session of member ${e.detail.operator}${e.detail.signIn ? ` (signed in by ${e.detail.signIn})` : ''}` : e.action === 'signer.sms_verified' ? `SMS one-time code to ${e.detail.maskedPhone}` : e.action === 'signer.code_verified' ? 'sender-provided verification code' : 'emailed verification code'}, verified${rejected && e.action !== 'signer.session_verified' ? ` (${rejected} incorrect code${rejected === 1 ? '' : 's'} on record)` : ''}${client(e)}`)]
 }
-function accessLine(envelope: Envelope, signer: number) {
+function accessLine(envelope: Envelope, signer: number, stamp: Timestamp) {
   const at = forSigner(envelope, signer, ['signer.access_code_verified'])[0]?.at, rejected = forSigner(envelope, signer, ['signer.access_code_rejected']).length
   return `${at ? `Access code: entered at ${stamp(at)}` : 'Access code: required, never entered'}${rejected ? ` (${rejected} incorrect)` : ''}`
 }
@@ -121,7 +135,7 @@ function adoptionLines(envelope: Envelope, signer: number) {
 }
 
 /** ROUTE-007: host attestation is evidence of what the host said, never a provider verification. */
-function inPersonLines(envelope: Envelope, signer: number) {
+function inPersonLines(envelope: Envelope, signer: number, stamp: Timestamp) {
   return forSigner(envelope, signer, ['signer.in_person_hosted']).flatMap(e => {
     const host = e.detail.host as { id: string; name: string; email: string }, screen = e.detail.screen as { width: number; height: number }
     return [`Signed in person, hosted by ${host.name} <${host.email}> (${host.id}); identity attested by the host, not verified by Inkwell`, `Host sign-in: ${e.detail.signIn}; attestation: ${e.detail.method === 'government-photo-id' ? 'government photo ID' : 'personally known to me'} at ${stamp(e.at)}${client(e)}`, `Device (as reported by the browser): ${e.detail.userAgent || 'not recorded'}; screen ${screen.width} x ${screen.height}`]
@@ -135,7 +149,7 @@ function stampLine(evidence: StampEvidence) {
 }
 
 /** PREP-011: every placement is bound to the signing event and reported in page fractions. */
-function placedLines(envelope: Envelope, signer: number) {
+function placedLines(envelope: Envelope, signer: number, stamp: Timestamp) {
   const s = envelope.signers[signer]
   if (!envelope.freeForm || !s.signedAt) return []
   return envelope.fields.filter(field => field.signer === signer).map(field => {

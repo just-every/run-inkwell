@@ -16,10 +16,10 @@ const messages = async (h, id) => { const r = await h.send('/api/inkwell/envelop
 const invitation = async (h, id) => (await messages(h, id)).find(m => m.kind === 'invitation')
 
 test('DELIV-003: Pacific reminders and follow-up windows skip the spring-forward weekend and stop after signing', async () => {
- const h = await harness({ now: Date.parse('2026-03-07T05:30:00Z') }) // Friday evening in Pacific, Saturday in Eastern.
+ const h = await harness({ now: Date.parse('2026-03-06T05:30:00Z') }) // Thursday evening in Pacific, Friday in Eastern.
  try {
   const defaults = async () => (await h.send('/api/inkwell/envelope-defaults', undefined, h.owner)).value.defaults
-  const initial = await defaults(), timeZone = 'America/Los_Angeles', reminders = { afterDays: 1, everyDays: 1 }
+  const initial = await defaults(), timeZone = 'America/Los_Angeles', reminders = { afterDays: 2, everyDays: 1 }
   assert.equal(initial.timeZone, 'America/New_York')
   const prepare = async (name, email, title) => {
    const { id } = (await h.command('envelope.prepare', {
@@ -36,16 +36,24 @@ test('DELIV-003: Pacific reminders and follow-up windows skip the spring-forward
 
   const input = { expectedVersion: initial.version, expiryDays: initial.expiryDays, reminders: null }
   await h.command('account.envelope_defaults', { ...input, timeZone: 'Europe/London' }, h.owner, 400)
-  await h.command('account.envelope_defaults', { ...input, timeZone })
+  const viewer = await h.invite('viewer@harbour.example', 'member')
+  await h.command('account.envelope_defaults', { ...input, timeZone }, viewer, 403)
+  const admin = await h.invite('admin@harbour.example', 'admin')
+  await h.command('account.envelope_defaults', { ...input, timeZone }, admin)
   await h.command('account.envelope_defaults', { ...input, expectedVersion: initial.version + 1 })
   assert.equal((await defaults()).timeZone, timeZone, 'editing other defaults preserves the saved time zone')
   assert.equal((await h.send(`/api/inkwell/envelopes/${followup}/followup`, undefined, h.owner)).value.timeZone, timeZone, 'an existing grant uses the new workspace time zone')
+  const report = async date => (await h.send(`/api/inkwell/reports/envelopes?from=${date}&to=${date}`, undefined, h.owner)).value
+  const thursday = await report('2026-03-05')
+  assert.equal(thursday.timeZone, timeZone)
+  assert.equal(thursday.totals.sent, 2, 'the local report includes Thursday evening sends')
+  assert.equal((await report('2026-03-06')).totals.sent, 0)
   const { entries } = (await h.send('/api/inkwell/audit?action=envelope_defaults.changed', undefined, h.owner)).value
   assert.ok(entries.some(entry => entry.before.timeZone === initial.timeZone && entry.after.timeZone === timeZone), 'the account audit records the change')
 
   const run = async at => { h.advanceTo(Date.parse(at)); await h.scheduled(at) }
   const delivered = () => h.attempted().filter(message => message.subject.startsWith('Reminder to sign:')).flatMap(message => message.to).sort()
-  for (const at of ['2026-03-07T17:00:00Z', '2026-03-08T16:00:00Z', '2026-03-09T13:00:00Z', '2026-03-09T15:59:00Z']) {
+  for (const at of ['2026-03-06T17:00:00Z', '2026-03-07T17:00:00Z', '2026-03-08T16:00:00Z', '2026-03-09T13:00:00Z', '2026-03-09T15:59:00Z']) {
    await run(at)
    assert.deepEqual(delivered(), [], `no reminders on a Pacific weekend or before 9 am Pacific (${at})`)
   }
@@ -56,6 +64,7 @@ test('DELIV-003: Pacific reminders and follow-up windows skip the spring-forward
   assert.deepEqual(delivered(), [followupEmail, email], 'each envelope sends once at 9 am after the offset changes')
   for (const [id, action] of [[plain, 'signer.reminded'], [followup, 'followup.sent']]) {
    const { envelope } = (await h.send(`/api/inkwell/envelopes/${id}`, undefined, h.owner)).value
+   assert.equal(envelope.timeZone, timeZone)
    assert.deepEqual(envelope.events.filter(event => event.action === action).map(event => event.detail.passAt), [due])
   }
   for (const [name, address] of [['Mara Quinn', email], ['Noor Haddad', followupEmail]]) {

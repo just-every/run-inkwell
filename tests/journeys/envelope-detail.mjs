@@ -14,7 +14,7 @@ import { startInkwellWithMail } from './mail-worker.mjs'
 const inkwell = await startInkwellWithMail({ inbound: true, pdfPrint: true })
 // Browsers and Node may space "10:02 AM" with different space characters; compare with plain spaces.
 const plain = text => text.replace(/\s+/g, ' ')
-const zoned = at => plain(`${new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(at))} · ${new Date(at).toISOString().slice(11, 16)} UTC`)
+const zoned = at => plain(`${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(at))} · ${new Date(at).toISOString().slice(11, 16)} UTC`)
 const observePrint = () => {
   window.__printedDocuments = []
   document.addEventListener('load', event => {
@@ -258,7 +258,7 @@ try {
   await inkwell.command('envelope.approve',{id:sentReport.id,eligible:true})
   const reportSigner=await inkwell.verify('report@clients.example')
   await inkwell.call(reportSigner.path+'/sign',{body:{values:{'report-sig':'Report Client'},consent:true,commandId:crypto.randomUUID()},cookie:reportSigner.cookie})
-  const zoneDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at))
+  const zoneDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at))
   const range={from:zoneDay(Date.now()-86400000),to:zoneDay(Date.now()+86400000)},query=new URLSearchParams(range)
   const report=(await inkwell.call('/api/inkwell/reports/envelopes?'+query,{cookie:inkwell.owner})).value
   const templateLine=report.templates.find(t=>t.id===reportTemplate.id)
@@ -283,6 +283,8 @@ try {
     await signingPage.close()
     const page=await context.newPage()
     await page.goto(inkwell.origin+'/app');await page.getByRole('button',{name:'Reports',exact:true}).click()
+    await page.getByText(/Whole days .* Pacific time/).waitFor()
+    assert.equal(await page.getByLabel('To',{exact:true}).inputValue(), zoneDay(Date.now()))
     await page.getByLabel('From',{exact:true}).fill(range.from);await page.getByLabel('To',{exact:true}).fill(range.to)
     await page.getByRole('button',{name:'Show report',exact:true}).click()
     const section=page.getByRole('region',{name:'Turnaround by template',exact:true})

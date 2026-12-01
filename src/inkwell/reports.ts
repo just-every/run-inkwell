@@ -1,5 +1,6 @@
 import { insist, type Actor, type Env } from './model'
-import { accountTimeZone, zoneInstant } from './zone'
+import { zoneInstant, type UsTimeZone } from './zone'
+import { workspaceTimeZone } from './envelope-defaults'
 
 /** MANAGE-004: what happened to envelopes over a range of whole days in the account's time zone, both days included.
  * Sent counts approvals in the range, completed and declined count those outcomes in the range, and expired counts
@@ -10,9 +11,9 @@ import { accountTimeZone, zoneInstant } from './zone'
 export const reportLimitDays = 731
 const day = /^(\d{4})-(\d{2})-(\d{2})$/
 /** Midnight at the start of `value` (YYYY-MM-DD) in the account's zone, plus `days`. */
-function midnight(value: string, days = 0) {
+function midnight(value: string, timeZone: UsTimeZone, days = 0) {
   const [, y, m, d] = day.exec(value)!.map(Number), wall = Date.UTC(y, m - 1, d + days)
-  return zoneInstant(wall)
+  return zoneInstant(wall, timeZone)
 }
 
 interface Row { templateId: string | null; templateTitle: string | null; sender: string; name: string | null; email: string | null; sent: string | null; completed: string | null; declined: string | null; expired: string | null }
@@ -30,7 +31,8 @@ function summarise(rows: Row[], from: string, to: string) {
 export async function envelopeReport(env: Env, actor: Actor, params: URLSearchParams) {
   const fromDay = params.get('from') ?? '', toDay = params.get('to') ?? ''
   insist(day.test(fromDay) && day.test(toDay) && !Number.isNaN(Date.parse(fromDay)) && !Number.isNaN(Date.parse(toDay)), 'Provide from and to as dates (YYYY-MM-DD).')
-  const from = new Date(midnight(fromDay)).toISOString(), to = new Date(midnight(toDay, 1)).toISOString()
+  const timeZone = await workspaceTimeZone(env)
+  const from = new Date(midnight(fromDay, timeZone)).toISOString(), to = new Date(midnight(toDay, timeZone, 1)).toISOString()
   insist(from < to, 'The range must end on or after the day it starts.')
   insist(Date.parse(to) - Date.parse(from) <= reportLimitDays * 86_400_000 + 3_600_000, `Report on at most ${reportLimitDays} days at a time.`)
   const at = (action: string) => `(SELECT json_extract(v.value,'$.at') FROM json_each(e.data,'$.events') v WHERE json_extract(v.value,'$.action')='${action}' LIMIT 1)`
@@ -46,7 +48,7 @@ export async function envelopeReport(env: Env, actor: Actor, params: URLSearchPa
   const templateGroups = new Map<string, Row[]>()
   for (const row of rows) if (row.templateId) templateGroups.set(row.templateId, [...(templateGroups.get(row.templateId) ?? []), row])
   const templates = [...templateGroups].map(([id, list]) => ({ id, title: list[0].templateTitle ?? id, ...summarise(list, from, to) })).sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
-  return { from: fromDay, to: toDay, timeZone: accountTimeZone, totals: summarise(rows, from, to), senders, templates }
+  return { from: fromDay, to: toDay, timeZone, totals: summarise(rows, from, to), senders, templates }
 }
 
 // A cell as CSV: quoted when needed, and never read as a spreadsheet formula.

@@ -384,6 +384,37 @@ test('RECORD-002: the certificate lists each recipient\'s authentication, IP add
   ...e.events.slice(0,e.events.findIndex(x=>x.action==='certificate.created')).map(x=>`${stamp(x.at)} ${x.action}`),
  ]) assert.ok(text.includes(line),`the certificate shows: ${line}`)
 })
+test('RECORD-002: a Pacific certificate keeps its issuance zone and bytes after a settings change and archive restore', async () => {
+ const at = '2026-03-09T16:00:00.000Z', timeZone = 'America/Los_Angeles'
+ const source = await harness({ now: Date.parse(at) })
+ try {
+  await source.command('account.envelope_defaults', { expectedVersion: 0, expiryDays: 120, reminders: null, timeZone })
+  const email = 'certificate@clients.example'
+  const { id } = (await source.command('envelope.prepare', { ...preparation(), signers: [{ name: 'Nia Ford', email }], fields: [fields[0]] })).result
+  await source.command('envelope.approve', { id, eligible: true })
+  const invitation = await source.mail(email, 'Please sign:')
+  const path = '/api' + new URL(invitation.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname
+  await source.post(path + '/code', {}, '')
+  const code = (await source.mail(email, 'verification code')).text.match(/\b\d{6}\b/)[0]
+  const { cookie } = await source.post(path + '/verify', { code }, '')
+  await source.agree(path, cookie)
+  await source.post(path + '/sign', { values: { [fields[0].id]: 'Nia Ford' }, consent: true, commandId: crypto.randomUUID() }, cookie)
+  const certificatePath = `/api/inkwell/envelopes/${id}/artifacts/certificate`
+  const certificate = await source.post(certificatePath, undefined)
+  const text = (await pdfText(certificate.bytes)).replace(/\s+/g, ' ')
+  assert.ok(text.includes(`Signed at: ${at} UTC (2026-03-09 09:00:00 PDT)`), text)
+  await source.command('account.envelope_defaults', { expectedVersion: 1, expiryDays: 120, reminders: null, timeZone: 'America/New_York' })
+  const archive = (await source.post('/api/inkwell/archive', undefined)).value
+  const restored = await harness({ now: Date.parse(at) })
+  try {
+   await restored.post('/api/inkwell/archive/restore', { archive })
+   const envelope = (await restored.post(`/api/inkwell/envelopes/${id}`, undefined)).value.envelope
+   assert.equal(envelope.timeZone, 'America/New_York', 'workspace settings are installation-local')
+   assert.equal(envelope.events.find(event => event.action === 'certificate.created').detail.timeZone, timeZone)
+   assert.deepEqual((await restored.post(certificatePath, undefined)).bytes, certificate.bytes)
+  } finally { await restored.close() }
+ } finally { await source.close() }
+})
 // SIGNX-002: a PNG drawn on the signing page, here a stroke drawn into RGB pixels (the browser journey draws one by touch).
 const drawnPng=(w=300,h=90)=>{const row=w*3+1,raw=Buffer.alloc(row*h,255);for(let y=0;y<h;y++)raw[y*row]=0;for(let x=8;x<w-8;x++){const y=Math.round(h/2+Math.sin(x/16)*h/4);for(let d=-1;d<=1;d++)raw.fill(30,(y+d)*row+1+x*3,(y+d)*row+4+x*3)};const chunk=(type,data)=>{const head=Buffer.alloc(4),tail=Buffer.alloc(4),body=Buffer.concat([Buffer.from(type),data]);head.writeUInt32BE(data.length);tail.writeUInt32BE(crc32(body));return Buffer.concat([head,body,tail])},ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;return Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
 test('SIGNX-002: one signer draws, another types in a chosen style and a third uploads; all three marks are in the executed PDF and the certificate records each method',async()=>{

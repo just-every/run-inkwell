@@ -50,7 +50,7 @@ import { apiOpenApi } from './api-openapi'
 import { apiCommandActor, apiKeyContext, authenticateApiKey, changeApiKey, listApiKeys, type ApiScope } from './api-keys'
 import { admitApiRequest, ApiRateLimit } from './api-limits'
 import { saveSendPolicyScope, sendPolicyScopes, encodedScope } from './send-policy-scopes'
-import { envelopeDefaultHistory, envelopeDefaults, setEnvelopeDefaults } from './envelope-defaults'
+import { envelopeDefaultHistory, envelopeDefaults, setEnvelopeDefaults, workspaceTimeZone } from './envelope-defaults'
 import { freeFormPolicy, freeFormHistory, setFreeFormPolicy } from './freeform-policy'
 import { sendPolicy, sendSources, sendPolicies, sendPolicyHistory, setSendPolicy } from './send-policies'
 import { addSupplement, removeSupplement, supplementDocument, acknowledgeSupplement } from './supplements'
@@ -140,7 +140,7 @@ api.get('/api/inkwell/audit',async c=>{await requireActor(c.req.raw,c.env,['owne
 api.get('/api/inkwell/audit.csv',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return new Response(await auditCsv(c.env,new URL(c.req.url).searchParams),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="inkwell-account-audit.csv"'}})})
 api.get('/health',c=>c.json({status:'ok',product:'Inkwell',...deploymentHealth(c.env)}))
 // MANAGE-001: the workspace is who is signed in, their agent tokens and people; envelopes are read a page or one at a time.
-api.get('/api/inkwell',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json({actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role},agents:actor.role==='owner'?await listAgents(c.env):[],people:['owner','admin'].includes(actor.role)?await listPeople(c.env):[],...(['owner','admin'].includes(actor.role)?{settings:{envelopeDefaults:await envelopeDefaults(c.env),freeForm:await freeFormPolicy(c.env),freeFormHistory:await freeFormHistory(c.env),completedCopies:await completedCopyDelivery(c.env),retention:await retentionView(c.env),healthcare:await healthcareProfile(c.env),internalApproval:await approvalView(c.env),sendPolicies:await sendPolicies(c.env),sendPolicyHistory:await sendPolicyHistory(c.env)}}:{}),...(actor.role==='viewer'?{}:{signingGroups:await listGroups(c.env)})})})
+api.get('/api/inkwell',async c=>{const actor=await requireActor(c.req.raw,c.env),admin=['owner','admin'].includes(actor.role),defaults=admin?await envelopeDefaults(c.env):undefined;return c.json({timeZone:defaults?.timeZone??await workspaceTimeZone(c.env),actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role},agents:actor.role==='owner'?await listAgents(c.env):[],people:admin?await listPeople(c.env):[],...(defaults?{settings:{envelopeDefaults:defaults,freeForm:await freeFormPolicy(c.env),freeFormHistory:await freeFormHistory(c.env),completedCopies:await completedCopyDelivery(c.env),retention:await retentionView(c.env),healthcare:await healthcareProfile(c.env),internalApproval:await approvalView(c.env),sendPolicies:await sendPolicies(c.env),sendPolicyHistory:await sendPolicyHistory(c.env)}}:{}),...(actor.role==='viewer'?{}:{signingGroups:await listGroups(c.env)})})})
 api.post('/api/inkwell/salesforce/prepare',async c=>{
  sameOrigin(c.req.raw,c.env)
  const actor=await requireActor(c.req.raw,c.env,['owner','admin']);salesforceNativeAdministrator(actor)

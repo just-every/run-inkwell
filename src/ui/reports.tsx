@@ -1,18 +1,18 @@
 // MANAGE-004: what happened to envelopes over whole days in the account's zone, per sender, per template and in total, with the
 // same numbers as CSV.
 import { useEffect, useState } from 'react'
+import { localDate } from '../inkwell/followup-time'
+import { usTimeZones, type UsTimeZone } from '../inkwell/zone'
 import { request } from './types'
 import { ErrorNotice, useAction } from './feedback'
 
 type Line = { sent: number; completed: number; declined: number; expired: number; medianHoursToComplete: number | null; averageHoursToComplete: number | null }
-type Report = { from: string; to: string; timeZone: string; totals: Line; senders: (Line & { id: string; name: string; email: string })[]; templates: (Line & { id: string; title: string })[] }
-// Today in the account's zone, and the day 29 days before it: a 30-day range by default.
-const zoneDay = (at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at))
+type Report = { from: string; to: string; timeZone: UsTimeZone; totals: Line; senders: (Line & { id: string; name: string; email: string })[]; templates: (Line & { id: string; title: string })[] }
 const hours = (value: number | null) => value === null ? '—' : value < 48 ? `${value} h` : `${Math.round(value / 2.4) / 10} days`
 
-export function Reports() {
-  const [from, setFrom] = useState(() => zoneDay(Date.now() - 29 * 86_400_000))
-  const [to, setTo] = useState(() => zoneDay(Date.now()))
+export function Reports({ timeZone }: { timeZone: UsTimeZone }) {
+  const [to, setTo] = useState(() => localDate(Date.now(), timeZone))
+  const [from, setFrom] = useState(() => new Date(Date.parse(to + 'T12:00:00Z') - 29 * 86_400_000).toISOString().slice(0, 10))
   const [report, setReport] = useState<Report>()
   const action = useAction()
   const query = new URLSearchParams({ from, to }).toString()
@@ -27,7 +27,7 @@ export function Reports() {
     </form>
     <ErrorNotice error={action.error} />
     {report && <>
-      <p className="iw-muted">Whole days {report.from} to {report.to}, Eastern time. Time to complete runs from sending to the last signature.</p>
+      <p className="iw-muted">Whole days {report.from} to {report.to}, {usTimeZones[report.timeZone]} time. Time to complete runs from sending to the last signature.</p>
       <dl className="iw-account" aria-label="All senders"><dt>Sent</dt><dd>{report.totals.sent}</dd><dt>Completed</dt><dd>{report.totals.completed}</dd><dt>Declined</dt><dd>{report.totals.declined}</dd><dt>Expired</dt><dd>{report.totals.expired}</dd><dt>Median time to complete</dt><dd>{hours(report.totals.medianHoursToComplete)}</dd><dt>Average time to complete</dt><dd>{hours(report.totals.averageHoursToComplete)}</dd></dl>
       {report.senders.length > 0 && <div className="iw-card iw-table-card"><div className="iw-table" role="table" aria-label="Turnaround by sender">
         <div className="iw-table-head" role="row"><span role="columnheader">Sender</span><span role="columnheader">Sent</span><span role="columnheader">Completed</span><span role="columnheader">Declined · expired</span><span role="columnheader">Median</span></div>
