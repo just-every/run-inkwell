@@ -69,7 +69,8 @@ export async function dispatchMail(env: Env, envelopeId: string) {
    const envelope=await getEnvelope(env.DB,envelopeId)
    const brand=claimed.kind==='invitation'?envelope.brand:undefined
    const recipient=followupRecipients(envelope).find(p=>(p.place===claimed.signer||p.row===claimed.signer)&&p.email.toLowerCase()===claimed.recipient.toLowerCase())
-   const reply=brand?.replyTo??(recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined)
+   const trackedReply=recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined
+   const reply=trackedReply??brand?.replyTo
    const text=brand?`${brand.name}\n\n${claimed.body}\n\n${brand.footer}`:claimed.body
    const result=await sender.send({deliveryId:claimed.id,from:brand?brandedFrom(env.MAIL_FROM,brand):env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text,html:htmlBody(claimed.body,claimed.kind==='copy'?'Open your completed copy':'Review and sign',brand),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
    state=['accepted','development'].includes(result.status)?'sent':result.status;messageId=result.providerMessageId

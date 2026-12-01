@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac, randomBytes } from 'node:crypto'
 import test from 'node:test'
 import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
@@ -114,6 +115,99 @@ test('SIGNX-006: managed mail cannot silently drop the branded From or Reply-To'
     assert.match(error, /custom sending domains and reply-to addresses/)
     assert.equal(h.attempted().length, 0)
     assert.equal((await h.send('/api/inkwell/envelopes/' + draft.id, undefined, h.owner)).value.envelope.status, 'prepared')
+  } finally {
+    await h.close()
+  }
+})
+
+test('SIGNX-006: archive restore retains the assigned brand and the original invitation snapshot', async () => {
+  const source = await harness()
+  const destination = await harness()
+  try {
+    const { result: saved } = await source.command('account.signing_brand', brand)
+    const { result: template } = await source.command('template.save', await definition())
+    const assignment = { id: template.id, version: 1, brandId: saved.id }
+    const recipients = [{ name: 'Mara Quinn', email: 'archive@clients.example' }]
+    await source.command('template.assign_brand', assignment)
+    const { result: draft } = await source.command('template.use', { id: template.id, recipients })
+    await source.command('account.signing_brand', { ...brand, ...saved, footer: 'Updated brand footer' })
+
+    const archive = async () => (await source.send('/api/inkwell/archive', undefined, source.owner)).value
+    const goodArchive = await archive()
+    const destinationBrands = async () => (await destination.send(brandsPath, undefined, destination.owner)).value.brands
+    assert.deepEqual(await destinationBrands(), [])
+    const { result: unrelated } = await destination.command('template.save', await definition())
+    await destination.command('template.assign_brand', { ...assignment, id: unrelated.id }, destination.owner, 404)
+    await destination.command('template.remove', { id: unrelated.id })
+
+    const originalSnapshot = { ...brand, ...saved, secondaryColor: '#eebb66', sendingDomain: 'mail.harbour.example' }
+    const latestBrand = { ...originalSnapshot, version: 2, footer: 'Updated brand footer' }
+    const replaceBrand = value => source.db.prepare('UPDATE iw_signing_brands SET data=? WHERE id=?')
+      .bind(JSON.stringify(value), saved.id).run()
+    await replaceBrand({ ...latestBrand, logoUrl: 'http://example.com/unsafe.png' })
+    assert.match((await destination.post('/api/inkwell/archive/restore', { archive: await archive() }, destination.owner, 400)).value.error, /staged_validation/)
+    await source.db.prepare('DELETE FROM iw_signing_brands WHERE id=?').bind(saved.id).run()
+    assert.match((await destination.post('/api/inkwell/archive/restore', { archive: await archive() }, destination.owner, 400)).value.error, /staged_validation/)
+    assert.deepEqual(await destinationBrands(), [])
+    assert.equal((await destination.send('/api/inkwell/envelopes/' + draft.id, undefined, destination.owner)).status, 404)
+
+    await destination.post('/api/inkwell/archive/restore', { archive: goodArchive })
+    assert.deepEqual(await destinationBrands(), [latestBrand])
+    const templates = (await destination.send('/api/inkwell/templates', undefined, destination.owner)).value.templates
+    assert.equal(templates.find(item => item.id === template.id).brandId, saved.id)
+    await destination.command('envelope.approve', { id: draft.id, eligible: true })
+    const invitation = await destination.mail(recipients[0].email, 'Please sign:')
+    assert.match(invitation.text, /Questions\? Contact our contracts team\.$/)
+    assert.equal(invitation.reply_to, originalSnapshot.replyTo)
+    assert.equal((await destination.send(invitePath(invitation))).value.brand.logoUrl, originalSnapshot.logoUrl)
+    const { result: next } = await destination.command('template.use', { id: template.id, recipients })
+    await destination.command('envelope.approve', { id: next.id, eligible: true })
+    assert.match((await destination.mail(recipients[0].email, 'Please sign:')).text, /Updated brand footer$/)
+  } finally {
+    await destination.close()
+    await source.close()
+  }
+})
+
+test('SIGNX-006: branded resends preserve the authenticated reply route when follow-up is active', async () => {
+  const secret = randomBytes(24)
+  const h = await harness({ bindings: {
+    MAIL_INBOUND_DOMAIN: 'replies.harbour.example',
+    MAIL_INBOUND_SECRET: 'whsec_' + secret.toString('base64'),
+    MAIL_INBOUND_API_KEY: 'test-mail-inbound',
+  } })
+  try {
+    const { result: saved } = await h.command('account.signing_brand', brand)
+    const { result: template } = await h.command('template.save', await definition())
+    await h.command('template.assign_brand', { id: template.id, version: 1, brandId: saved.id })
+    const email = 'followup@clients.example'
+    const { result: draft } = await h.command('template.use', {
+      id: template.id, recipients: [{ name: 'Mara Quinn', email }],
+    })
+    await h.command('envelope.approve', { id: draft.id, eligible: true })
+    const original = await h.mail(email, 'Please sign:')
+    assert.equal(original.reply_to, brand.replyTo)
+    await h.command('envelope.followup', { id: draft.id, enabled: true })
+    await h.command('envelope.resend', { id: draft.id, signer: 0 })
+    const resent = await h.mail(email, 'Please sign:')
+    assert.equal(resent.from, original.from)
+    assert.equal(resent.html, original.html)
+    assert.ok(/^reply\+[A-Za-z0-9_-]{43}@replies\.harbour\.example$/.test(resent.reply_to), 'the resend uses the active reply route')
+
+    const messageId = crypto.randomUUID(), eventId = crypto.randomUUID(), timestamp = String(Math.floor(Date.now() / 1000))
+    h.inbound({ id: messageId, from: email, to: [resent.reply_to], subject: 'Re: Agreement',
+      text: 'Please pause while our legal team reviews the terms.', headers: {}, attachments: [] })
+    const event = { type: 'email.received', data: { email_id: messageId } }
+    const signature = createHmac('sha256', secret).update(`${eventId}.${timestamp}.${JSON.stringify(event)}`).digest('base64')
+    await h.post('/api/inkwell/mail/replies', event, '', 200,
+      { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + signature })
+    const followup = (await h.send('/api/inkwell/envelopes/' + draft.id + '/followup', undefined, h.owner)).value
+    assert.equal(followup.states[0].paused, true)
+    assert.equal(followup.replies[0].verified, true)
+
+    await h.command('envelope.followup', { id: draft.id, enabled: false })
+    await h.command('envelope.resend', { id: draft.id, signer: 0 })
+    assert.equal((await h.mail(email, 'Please sign:')).reply_to, brand.replyTo)
   } finally {
     await h.close()
   }

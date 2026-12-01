@@ -55,6 +55,7 @@ function BrandForm({ brand, busy, save }: { brand?: SigningBrand; busy: boolean;
       </div>
       <label>Sender display name<input required maxLength={120} value={fields.senderName} onChange={event => set('senderName', event.target.value)} /></label>
       <label>Reply-to address<input type="email" required maxLength={254} value={fields.replyTo} onChange={event => set('replyTo', event.target.value)} /></label>
+      <p className="iw-muted">If you enable follow-up with authenticated email replies, new invitations use the envelope’s tracked reply address.</p>
       <label>Sending domain<input required maxLength={189} value={fields.sendingDomain} onChange={event => set('sendingDomain', event.target.value)} /></label>
       <p className="iw-muted">Use a domain verified with Resend, SendGrid or Cloudflare Email Sending. Inkwell keeps the mailbox name from your configured sender and uses this domain after the @ sign.</p>
       <label>Email footer<textarea required maxLength={2000} value={fields.footer} onChange={event => set('footer', event.target.value)} /></label>
