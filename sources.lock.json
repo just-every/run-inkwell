@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c78a826dc6510c638adcbde9aac75152ce05634b5efa5cfe52ff7107baa37168",
+      "sha256": "75df5b7cc38c2b5e81d22cee754a54ef229739ab06361183b14feccab54a8b2f",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d508c105c1cf720dbe952c9c6785ece30a5fdd7c1c93014efec9e0a63c02e7ce",
+      "sha256": "820fa08baea0354bb575614f4ce1689bad6f1c2d1df1201694c53852e4941316",
       "executable": false
     },
     "DEMO.md": {
@@ -233,7 +233,7 @@
       "executable": false
     },
     "docs/api.md": {
-      "sha256": "e4ccd74d4dbe04c7a37145113f57d899d70d42e4715188af4efd21c10e3e8b93",
+      "sha256": "c5368004883dd4ace73bbc4cb5bbf20c1e9e3eac70a095f36e7e3e5bfe841351",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -2085,7 +2085,7 @@
       "executable": false
     },
     "src/inkwell/drafts.ts": {
-      "sha256": "70a05f9828ecf9438f1281ce78ffa7014aa8698cf1b500ca43a2ddb3a898cb9f",
+      "sha256": "8b55bdbd941a01693f61eace8ef98428bc3de83bce96057dbf1d7dba01c874b5",
       "executable": false
     },
     "src/inkwell/embed-database.ts": {
@@ -2181,7 +2181,7 @@
       "executable": false
     },
     "src/inkwell/form-roles.ts": {
-      "sha256": "fcffd7f8945bc7a26298563514cf148fcbd8323f6ab450013848ba58842cb2ef",
+      "sha256": "df8c4959914c8c0588ae9d87576069b8fa78be001ae2ba5a8332f919f8d30e12",
       "executable": false
     },
     "src/inkwell/form-submissions.ts": {
@@ -2701,7 +2701,7 @@
       "executable": false
     },
     "src/inkwell/web-forms.ts": {
-      "sha256": "e635aeab2bb73f354cb54159a9f4e4e065923056c63cd0d6f01dee3eb7602bba",
+      "sha256": "7cfbebd8a4a527e7fc1622cad7426adeddbfe505bc7ce32096b1c72395234004",
       "executable": false
     },
     "src/inkwell/witnesses.ts": {
@@ -5341,7 +5341,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "bcb4ccadf8b94dbc98806a0650acb4e438d08b2fc1a5fa520e9303a9fd17f685",
+      "sha256": "edf2a38c87e8839d74fcfc515c14f38e1944c445c689e1b8e95d0e258aa7a03f",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -5601,7 +5601,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "67232082c3daa7bed6a6dee5e0bf4e7bd3132026f038a03c4be3792a04871125",
+      "sha256": "d060beab9bb8d9f01181749fddb6b2816b1cb2500af5b25eb50faaf0d9fbce4c",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
@@ -5757,7 +5757,7 @@
       "executable": false
     },
     "src/ui/public-form.tsx": {
-      "sha256": "a463148cac55896fd517f75cbe30861ee7612e781f633b7a31154f1eb2115dbc",
+      "sha256": "ccb2674bc49c616ca094c9c1a76d57ddd833fa88b38dab804c8d5762e905857f",
       "executable": false
     },
     "src/ui/public-verify.tsx": {
@@ -5845,7 +5845,7 @@
       "executable": false
     },
     "src/ui/template-forms.tsx": {
-      "sha256": "c866cdc221977cda61a65b3ea1638de24419e167352479db8c865efbf41430e2",
+      "sha256": "195805c4289315f83bc1b5563b57db65cf17ae12658c9dc0ae642209716f5f58",
       "executable": false
     },
     "src/ui/template-maintenance.tsx": {
@@ -5869,7 +5869,7 @@
       "executable": false
     },
     "src/ui/types.ts": {
-      "sha256": "38aef2289430bb2a6093f774288e3a033c7078f51877bca210b6e2ca491d5dc6",
+      "sha256": "5ed10a9928ad66d1267f8c9d9e556fae413da0f76b41bd43f93a2d547ebe4c87",
       "executable": false
     },
     "src/ui/usage.tsx": {
@@ -6073,7 +6073,7 @@
       "executable": false
     },
     "tests/journeys/forms.mjs": {
-      "sha256": "3dc613a54abc0fd5937b6739d1359cade047be2e4a71d9045cb7700c26a71aaf",
+      "sha256": "caecec5d0b7434586da482674e0796ef2629e148a143e0848861952f0f42b55c",
       "executable": false
     },
     "tests/journeys/freeform.mjs": {
@@ -6249,7 +6249,7 @@
       "executable": false
     },
     "tests/web-forms.test.mjs": {
-      "sha256": "890ab2bf837876aa49e66eb6372ad595758eb6264eb55b5ee02beb683e160969",
+      "sha256": "78002e9bd64cdc2d38bd15fc11f640266722dd835ea2e779b14fa41e1eeb4e92",
       "executable": false
     },
     "tests/worker-port.mjs": {

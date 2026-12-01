@@ -23,7 +23,8 @@ import { scheduledPass, scheduledRemoteImports } from './inkwell/scheduled'
 function noTransform(response: Response, request: Request): Response {
   const headers = new Headers(response.headers), policy = headers.get('cache-control')
   const path = new URL(request.url).pathname
-  if (!path.startsWith('/embed/') && !headers.has('content-security-policy')) headers.set('content-security-policy', "frame-ancestors 'self'")
+  const publicFormEntry = /^\/form\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/?$/.test(path)
+  if (!publicFormEntry && !path.startsWith('/embed/') && !headers.has('content-security-policy')) headers.set('content-security-policy', "frame-ancestors 'self'")
   headers.set('cache-control', policy ? `${policy}, no-transform` : 'no-transform')
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }

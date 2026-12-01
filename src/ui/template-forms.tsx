@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { isPublicFormRole } from '../inkwell/form-roles'
+import { publicFormRoles, unsupportedFormRole } from '../inkwell/form-roles'
 import { ErrorNotice, useAction } from './feedback'
 import type { Template } from './templates'
 import { request, shortDay } from './types'
@@ -28,8 +28,8 @@ export function PublishSigningForm({ template, onCancel, onPublished }: { templa
   const lastRequest = useRef<{ definition: string; commandId: string }>(null)
   const action = useAction()
   const roles = template.roles.map((role, index) => ({ ...role, index }))
-  const publicRoles = roles.filter(isPublicFormRole)
-  const unsupported = roles.find(role => role.sms || role.accessCode || role.providerAuth === 'voice')
+  const publicRoles = publicFormRoles(template.roles)
+  const unsupported = unsupportedFormRole(template.roles)
   const version = template.version ?? 1
 
   function updateRecipient(index: number, field: 'name' | 'email', value: string) {
@@ -63,14 +63,14 @@ export function PublishSigningForm({ template, onCancel, onPublished }: { templa
       <button type="button" onClick={onCancel} disabled={action.busy}>Cancel</button>
     </div>
     <p>Visitors verify their email and fill one role. The document, other recipients and signing order are fixed when you publish. Your web-form sending policy controls when submissions are sent.</p>
-    {unsupported ? <p>{unsupported.role} requires an access code, SMS or phone verification. Use a template whose roles can be assigned by name and email.</p> : publicRoles.length === 0 ? <p>This template has no signer role eligible for visitors.</p> :
+    {unsupported ? <p>The {unsupported.role} role requires an access code, phone verification or delegated recipient changes. Choose a template with roles you can assign by name and email.</p> : publicRoles.length === 0 ? <p>The first routing step needs an unconditional signer who can sign after email verification.</p> :
       <form className="iw-stack" onSubmit={submit}>
         <fieldset className="iw-stack" disabled={action.busy}>
           <legend className="iw-sr">Form details</legend>
           <label>Form title<input name="title" defaultValue={template.title} maxLength={200} required /></label>
           <label>Visitor role<select aria-label="Visitor role" value={visitor} required onChange={event => setVisitor(event.target.value)}>
             <option value="">Choose a role</option>
-            {publicRoles.map(role => <option key={role.index} value={role.index}>{role.role}</option>)}
+            {publicRoles.map(index => <option key={index} value={index}>{template.roles[index].role}</option>)}
           </select></label>
           {visitor !== '' && roles.filter(role => role.index !== Number(visitor)).map(({ role, index }) => <fieldset className="iw-callout iw-two" key={index}>
             <legend>{role} · Fixed recipient</legend>

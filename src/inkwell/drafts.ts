@@ -131,6 +131,7 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
   const before = await getEnvelope(env.DB, text(input.id, 'an envelope ID'))
   await insistAccess(env, context.actor, before, 'edit')
   insist(!before.imported && before.status === 'prepared', 'Only a draft that has not been approved can be edited.', 409)
+  insist(!before.formSubmission, 'A form submission keeps its published document, verified recipient and fixed recipients. Confirm eligibility or void the submission.', 409)
   // ROUTE-004: a draft waiting for internal approval is locked; a rejected one keeps its rejection until it is sent again.
   insist(before.internalApproval?.state !== 'pending', 'This envelope is waiting for internal approval and cannot be edited.', 409)
   const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor)

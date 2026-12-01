@@ -6,7 +6,7 @@ import { harness } from './harness.mjs'
 const day=86400000
 async function setup(options={}){
  const checks=[]
- const h=await harness({...options,bindings:{TURNSTILE_SECRET_KEY:'synthetic-inkwell-1'},networkEdge:async request=>{
+ const h=await harness({...options,bindings:{TURNSTILE_SECRET_KEY:'synthetic-inkwell-1',...options.bindings},networkEdge:async request=>{
   if(new URL(request.url).hostname!=='challenges.cloudflare.com')return
   const body=new URLSearchParams(await request.text());assert.equal(body.get('secret'),'synthetic-inkwell-1');checks.push(body)
   const token=body.get('response'),action=token?.includes('submit')?'inkwell_form_submit':token?.includes('verify')?'inkwell_form_verify':'inkwell_form_code'
@@ -49,8 +49,32 @@ test('FORM-001: publication pins one public role, every fixed recipient and boun
  }finally{await h.close()}
 })
 
+test('FORM-001: publication refuses routing and identity requirements that the form cannot fulfill',async()=>{
+ const {h,definition,config,publish}=await setup({bindings:{STRIPE_IDENTITY_SECRET_KEY:'synthetic-inkwell-identity'}})
+ try{
+  const fixed={name:'Customer signer',email:'customer@harbour.example'}
+  const late=await publish({publicRole:1,fixedRecipients:[fixed,null]},h.owner,400)
+  assert.match(late.error,/first routing step/)
+
+  const alternate=async (roles,overrides={})=>{
+   const template=(await h.command('template.save',{...definition,roles})).result
+   return publish({templateId:template.id,...overrides},h.owner,400)
+  }
+  const [visitor,company]=definition.roles
+  assert.match((await alternate([{...visitor,providerAuth:'identity'},company])).error,/after email verification/)
+  assert.match((await alternate([visitor,{...company,accessCode:true}])).error,/access code/)
+  const third={role:'Second countersigner',order:3}
+  const template=(await h.command('template.save',{...definition,roles:[visitor,company,third],fields:[
+   ...definition.fields,{...definition.fields[1],id:'second-company',signer:2,y:.6},
+  ]})).result
+  const duplicate=await publish({templateId:template.id,fixedRecipients:[...config.fixedRecipients,config.fixedRecipients[1]]},h.owner,400)
+  assert.match(duplicate.error,/different email/)
+  assert.equal((await h.send('/api/inkwell/forms',undefined,h.owner)).value.forms.length,1)
+ }finally{await h.close()}
+})
+
 test('FORM-001: native owner grants let senders publish only with live template access; permission loss never revives old forms',async()=>{
- const {h,template,publish,config}=await setup()
+ const {h,template,publish,config,form}=await setup()
  try{
   const sender=await h.invite('sam.forms@harbour.example','member'),person=(await h.send('/api/inkwell',undefined,sender)).value.actor
   await h.command('member.role',{operatorId:person.id,role:'sender'})
@@ -60,6 +84,9 @@ test('FORM-001: native owner grants let senders publish only with live template 
   await publish({},sender,404)
   await h.command('template.share',{id:template.id,email:person.email,access:'use'})
   const owned=(await publish({},sender)).form;assert.equal(owned.ownerId,person.id)
+  assert.deepEqual((await h.send('/api/inkwell/forms',undefined,sender)).value.forms.map(row=>row.id),[owned.id])
+  await h.post(`/api/inkwell/forms/${form.id}/disable`,{commandId:crypto.randomUUID()},sender,404)
+  assert.equal((await h.send(`/api/forms/${form.id}`)).status,200)
   const viewer=await h.invite('vic.forms@harbour.example','member');await publish({},viewer,403)
   assert.equal((await h.send('/api/inkwell/web-form-permissions',undefined,sender)).status,403)
   await h.post('/api/inkwell/web-form-permissions',{memberId:person.id,enabled:false,expectedVersion:1,commandId:crypto.randomUUID()},sender,403)
@@ -170,10 +197,27 @@ test('FORM-001 and SEND-001: verified public submissions send under their form p
   await h.post(company+'/code',{},'');const code=(await h.mail('company@harbour.example','Your Inkwell verification code')).text.match(/\b\d{6}\b/)[0],cookie=(await h.post(company+'/verify',{code},'')).cookie
   await h.agree(company,cookie);await h.post(company+'/sign',{consent:true,commandId:crypto.randomUUID(),values:{company:'Company signer'}},cookie)
   envelope=await read();assert.equal(envelope.status,'completed');assert.equal((await h.send('/api/inkwell/envelopes/'+id+'/verify',undefined,h.owner)).value.ok,true)
+  const archive=(await h.send('/api/inkwell/archive',undefined,h.owner)).value
+  const restored=await harness()
+  try{
+   await restored.post('/api/inkwell/archive/restore',{archive},restored.owner)
+   const copy=(await restored.send('/api/inkwell/envelopes/'+id,undefined,restored.owner)).value.envelope
+   assert.deepEqual(copy.formSubmission,envelope.formSubmission)
+   assert.deepEqual(copy.sendOrigin,envelope.sendOrigin)
+   assert.deepEqual(copy.events,envelope.events)
+   assert.equal(copy.signedSha256,envelope.signedSha256)
+   assert.equal(copy.certificateSha256,envelope.certificateSha256)
+   assert.equal((await restored.send('/api/inkwell/envelopes/'+id+'/verify',undefined,restored.owner)).value.ok,true)
+   assert.equal((await restored.send(`/api/forms/${form.id}`)).status,404)
+  }finally{await restored.close()}
   const stats=(await h.send('/api/inkwell/forms',undefined,h.owner)).value.forms.find(row=>row.id===form.id).statistics;assert.deepEqual(stats,{total:1,today:1});assert.ok(Object.values(stats).every(value=>typeof value==='number'))
   const again=await admission(f,'mara.public@clients.example');await submit(f,again,{},429)
   assert.equal((await h.db.prepare('SELECT total_count FROM iw_forms WHERE id=?').bind(form.id).first()).total_count,1)
   h.advanceTo(start+day);const afterDay=await submit(f,await admission(f,'mara.public@clients.example'));assert.equal(afterDay.value.result.status,'awaiting_signature');assert.notEqual(afterDay.value.result.id,id,'the email may submit again at the exact rolling 24-hour boundary')
+  const outstanding=await admission(f,'disable.pending@clients.example')
+  await h.post(`/api/inkwell/forms/${form.id}/disable`,{commandId:crypto.randomUUID()},h.owner)
+  await submit(f,outstanding,{},404)
+  assert.equal((await h.db.prepare('SELECT total_count FROM iw_forms WHERE id=?').bind(form.id).first()).total_count,2)
  }finally{await h.close()}
 })
 
@@ -186,6 +230,9 @@ test('FORM-001: policy-off submissions remain unsigned held drafts; only the qua
   const read=async()=>(await h.send('/api/inkwell/envelopes/'+id,undefined,h.owner)).value.envelope
   assert.equal((await read()).status,'prepared');assert.ok((await read()).sendHold);assert.ok((await read()).signers.every(s=>!s.signedAt))
   await policy(f,'autonomous');await h.scheduled(Date.now());assert.equal((await read()).status,'prepared','switching policy back on never releases a held draft')
+  await h.command('envelope.update',{id},other,409)
+  await h.command('envelope.update',{id},h.owner,409)
+  assert.equal((await read()).formSubmission.id,form.id)
   await h.command('envelope.approve',{id,eligible:true},other,403);await h.command('envelope.void',{id,reason:'Unauthorized reviewer'},other,403)
   await h.command('envelope.approve',{id,eligible:true});assert.equal((await read()).status,'awaiting_signature');assert.ok(await h.mail('held.public@clients.example','Please sign:'))
   assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM iw_policy_send_usage WHERE envelope_id=?').bind(id).first()).n,1,'a personally released form send still consumes the account policy-send budget')

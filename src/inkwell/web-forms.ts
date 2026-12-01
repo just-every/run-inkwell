@@ -6,7 +6,8 @@ import { canonical, id, insist, now, object, randomCode, Refusal, secret, sha256
 import { atomic, commandWrite, memberRoleSql, previousCommand, roleGuard, type Guard } from './storage'
 import { loadTemplate } from './templates'
 import { visibleSql } from './template-shares'
-import { isPublicFormRole } from './form-roles'
+import { publicFormRoles, unsupportedFormRole } from './form-roles'
+import { validatePdfText } from './pdf'
 import type { CommandContext } from './envelopes'
 
 const minute=60_000, hour=60*minute, day=24*hour
@@ -54,20 +55,29 @@ export async function publishForm(env:Env,context:CommandContext,input:Record<st
  customEnvelopeFields(template.customFields)
  insist(input.templateVersion===(template.version??1),'Choose the current pinned template version.',409)
  insist(Number.isInteger(input.publicRole)&&Number(input.publicRole)>=0&&Number(input.publicRole)<template.roles.length,'Choose one public template role.')
- const publicRole=Number(input.publicRole),role=template.roles[publicRole]
- insist(isPublicFormRole(role),'The public role must be a named email-verified signer without delegated actions or conditional routing.')
+ const publicRole=Number(input.publicRole)
+ checkPublicationRoles(template.roles,publicRole)
  insist(Array.isArray(input.fixedRecipients)&&input.fixedRecipients.length===template.roles.length,'Fix every other template role to one recipient.')
  const fixedRecipients=input.fixedRecipients.map((value,i)=>{
   if(i===publicRole){insist(value===null,'The public role is filled only by the verified submitter.');return null}
   const person=object(value);insist(Object.keys(person).every(k=>['name','email'].includes(k)),'Fixed recipients contain only name and email.')
   return {name:text(person.name,'a fixed recipient name',200),email:address(person.email)}
  })
+ const fixed=fixedRecipients.filter(recipient=>recipient!==null)
+ const emails=fixed.map(recipient=>recipient.email)
+ insist(new Set(emails).size===emails.length,'Use a different email for each fixed recipient.')
+ await validatePdfText(fixed.flatMap(recipient=>[recipient.name,recipient.email]))
  const limit=(value:unknown,fallback:number,max:number,label:string)=>{const n=value??fallback;insist(Number.isInteger(n)&&Number(n)>=1&&Number(n)<=max,`${label} must be 1–${max}.`);return Number(n)}
  const totalLimit=limit(input.totalLimit,100,10_000,'Total submissions'),dailyLimit=limit(input.dailyLimit,50,10_000,'Daily submissions'),expiryDays=limit(input.expiryDays,90,365,'Expiry days')
  const definition:FormDefinition={title:text(input.title??template.title,'a form title',200),publicRole,fixedRecipients,totalLimit,dailyLimit,expiresAt:new Date(Date.now()+expiryDays*day).toISOString()}
  const formId=id(),at=now(),hash=await sha256(canonical(template)),result={form:{...shareForm(env,formId),id:formId,ownerId:actor.id,templateId:template.id,templateVersion:template.version??1,...definition,createdAt:at,disabledAt:null,suspendedAt:null,submissionAvailable:true}}
  await atomic(env.DB,[roleGuard(actor),...permissions,templateGuard(actor,template)],[env.DB.prepare('INSERT INTO iw_forms(id,owner_id,owner_version,owner_role,template_id,template_version,template_hash,data,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(formId,actor.id,actor.version,actor.role,template.id,template.version??1,hash,JSON.stringify(definition),at),env.DB.prepare('INSERT INTO iw_form_versions(id,actor,at,data) VALUES(?,?,?,?)').bind(formId,actor.id,at,JSON.stringify(result.form)),commandWrite(env.DB,actor.id,context.commandId,context.fingerprint,result)])
  return result
+}
+function checkPublicationRoles(roles: import('./templates').Role[],publicRole:number,status=400){
+ const unsupported=unsupportedFormRole(roles)
+ insist(!unsupported,'Every form role must accept a fixed or visitor name and email without an access code, phone verification or delegated recipient changes.',status)
+ insist(publicFormRoles(roles).includes(publicRole),'Choose an unconditional signer in the first routing step who can sign after email verification.',status)
 }
 export async function disableForm(env:Env,context:CommandContext,formId:string){
  const {actor}=context,permissions=await publisherGuard(env,actor)
@@ -89,6 +99,7 @@ export async function liveForm(env:Env,formId:string){
  for(const guard of guards)insist(await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first(),'This web form owner no longer qualifies.',403)
  const {template}=await loadTemplate(env,owner,row.template_id,'use')
  insist((template.version??1)===row.template_version&&await sha256(canonical(template))===row.template_hash,'This web form template changed. Its owner must republish it.',409)
+ checkPublicationRoles(template.roles,definition.publicRole,409)
  guards.push(templateGuard(owner,template))
  return {row,definition,template,guards}
 }

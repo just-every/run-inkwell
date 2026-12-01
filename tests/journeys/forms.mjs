@@ -3,12 +3,20 @@ import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import jsQR from 'jsqr'
 import { mkdir } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { PDFDocument } from 'pdf-lib'
 import { startInkwellWithMail } from './mail-worker.mjs'
 import { axe } from './a11y.mjs'
 const app=await startInkwellWithMail({turnstile:true}),proof=process.env.INKWELL_FORMS_PROOF_DIR??'/tmp/inkwell-form-screens'
-await mkdir(proof,{recursive:true})
+let embeddedMarkup=''
+const publisherSite=createServer((_request,response)=>{
+ response.setHeader('content-type','text/html')
+ response.end(`<!doctype html><html lang="en"><head><title>Publisher website</title></head><body style="margin:0">${embeddedMarkup}</body></html>`)
+})
 try{
+ await mkdir(proof,{recursive:true})
+ await new Promise((resolve,reject)=>publisherSite.once('error',reject).listen(0,'127.0.0.1',resolve))
+ const externalPage=`http://localhost:${publisherSite.address().port}/nda`
  const pdf=await PDFDocument.create();pdf.addPage([612,792]).drawText('Harbour Studio - Mutual nondisclosure agreement',{x:60,y:730})
  for(const width of [1440,390]){
   const title=`Harbour NDA ${width}`,companyEmail=`company.form.${width}@harbour.example`,visitorEmail=`visitor.form.${width}@clients.example`
@@ -49,18 +57,26 @@ try{
   if(grantPublisher)await expect(publications.getByRole('heading',{name:'Harbour NDA 1440',exact:true})).toHaveCount(0)
   await startPublish.click()
   const editor=review.getByRole('region',{name:'Publish signing form',exact:true})
+  await expect(editor.getByRole('option',{name:'Company',exact:true})).toHaveCount(0)
   await editor.getByLabel('Visitor role',{exact:true}).selectOption({label:'Visitor'})
   await editor.getByLabel('Company name',{exact:true}).fill('Company signer')
   await editor.getByLabel('Company email',{exact:true}).fill(companyEmail)
+  await editor.getByLabel('Total submissions',{exact:true}).fill('12')
+  await editor.getByLabel('Daily submissions (UTC)',{exact:true}).fill('3')
+  await editor.getByLabel('Link expiry in days',{exact:true}).fill('30')
   await capture('publish-nda',review)
   await editor.getByRole('button',{name:'Publish form',exact:true}).click()
   const publication=publications.getByRole('region',{name:title,exact:true}),shareLink=publication.getByLabel('Share link',{exact:true})
   await expect(shareLink).toBeFocused()
   const publicUrl=await shareLink.inputValue(),formId=new URL(publicUrl).pathname.split('/').at(-1)
+  const listed=(await app.call('/api/inkwell/forms',{cookie:app.owner})).value.forms.find(form=>form.id===formId)
+  assert.equal(listed.totalLimit,12);assert.equal(listed.dailyLimit,3)
+  assert.ok(Math.abs(Date.parse(listed.expiresAt)-Date.parse(listed.createdAt)-30*86400000)<2000)
   assert.equal(await publication.getByRole('link',{name:'Open signing form',exact:true}).getAttribute('href'),publicUrl)
   const qrUrl=await publication.getByRole('link',{name:'Download QR code',exact:true}).getAttribute('href')
   await publication.getByText('Embed on a website',{exact:true}).click()
   const embedSnippet=await publication.getByLabel('Embed code',{exact:true}).inputValue()
+  embeddedMarkup=embedSnippet
   await capture('published-nda',review)
   const policy=async mode=>{const p=(await app.call('/api/inkwell/send-policies',{cookie:app.owner})).value.policies.find(p=>p.source==='web_form');return app.command('account.send_policy',{source:'web_form',mode,templates:[template.id],expectedVersion:p.version})}
   const submit=async(email,name)=>{
@@ -71,18 +87,30 @@ try{
   }
   await policy('autonomous')
   const signer=await app.browser.newContext({viewport,hasTouch:width===390})
-  await signer.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',route=>route.fulfill({contentType:'application/javascript',body:"window.turnstile={render:(element,options)=>{element.textContent='Bot check complete';queueMicrotask(()=>options.callback('synthetic-inkwell-'+options.action.split('_').at(-1)));return 'synthetic-widget'},remove:()=>{}}"}))
-  const page=await signer.newPage();page.setDefaultTimeout(20000)
+  await signer.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',route=>route.fulfill({contentType:'application/javascript',body:"window.turnstile={render:(element,options)=>{element.textContent='Bot check complete';document.body.dataset.botRenders=Number(document.body.dataset.botRenders||0)+1;queueMicrotask(()=>options.callback('synthetic-inkwell-'+options.action.split('_').at(-1)));return 'synthetic-widget'},remove:()=>{}}"}))
+  const embedPage=await signer.newPage();embedPage.setDefaultTimeout(20000)
   await signer.route(app.origin+'/synthetic-embed-proof',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="en"><head><title>Embedded signing form proof</title></head><body style="margin:0">${embedSnippet}</body></html>`}))
-  await page.goto(app.origin+'/synthetic-embed-proof');const frame=page.frameLocator('iframe');await frame.getByLabel('Your name',{exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`${proof}/${width}-embedded-entry.png`})
-  await page.goto(publicUrl)
+  await embedPage.goto(app.origin+'/synthetic-embed-proof');const frame=embedPage.frameLocator('iframe');await frame.getByLabel('Your name',{exact:true}).waitFor();assert.ok(await embedPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await embedPage.screenshot({path:`${proof}/${width}-embedded-entry.png`})
+  await embedPage.goto(externalPage)
+  await expect(frame.getByRole('heading',{name:title,exact:true})).toBeVisible()
+  await expect(frame.getByLabel('Your email',{exact:true})).toHaveCount(0)
+  const [page]=await Promise.all([embedPage.waitForEvent('popup'),frame.getByRole('link',{name:'Open signing form in a new tab',exact:true}).click()])
+  page.setDefaultTimeout(20000)
+  await page.waitForURL(publicUrl)
   await expect(page.getByText(/You sign as Visitor\./)).toBeVisible()
   const qr=await signer.request.get(qrUrl);assert.equal(qr.status(),200)
   const pixels=await page.evaluate(async svg=>{const image=new Image();image.src='data:image/svg+xml;base64,'+btoa(svg);await image.decode();const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,512,512);context.drawImage(image,0,0,512,512);return [...context.getImageData(0,0,512,512).data]},await qr.text())
   assert.equal(jsQR(new Uint8ClampedArray(pixels),512,512)?.data,publicUrl,'the downloaded QR encodes the exact public form URL')
   await page.getByLabel('Your name',{exact:true}).fill('Mara Quinn');await page.getByLabel('Your email',{exact:true}).fill(visitorEmail);await capture('public-entry',page)
   await page.getByRole('button',{name:'Email me a code',exact:true}).click();await page.getByLabel('Email verification code',{exact:true}).waitFor();await capture('public-email-code',page)
-  await page.getByLabel('Email verification code',{exact:true}).fill(app.mail(visitorEmail,'Your Inkwell web-form verification code').text.match(/\b\d{6}\b/)[0]);await page.getByRole('button',{name:'Verify email',exact:true}).click()
+  const visitorCode=app.mail(visitorEmail,'Your Inkwell web-form verification code').text.match(/\b\d{6}\b/)[0]
+  const codeInput=page.getByLabel('Email verification code',{exact:true}),verifyEmail=page.getByRole('button',{name:'Verify email',exact:true})
+  await codeInput.fill(String((Number(visitorCode)+1)%1000000).padStart(6,'0'))
+  await verifyEmail.click()
+  await expect(page.getByRole('alert')).toHaveText('The email verification code is incorrect.')
+  await expect(page.locator('body')).toHaveAttribute('data-bot-renders','3')
+  await codeInput.fill(visitorCode)
+  await verifyEmail.click()
   await page.getByRole('button',{name:'Continue to agreement',exact:true}).waitFor();await capture('public-verified',page)
   await page.getByRole('button',{name:'Continue to agreement',exact:true}).click()
   await page.waitForURL('**/sign/*')
@@ -118,6 +146,7 @@ try{
   await review.goto(app.origin+'/app');await review.getByRole('row',{name:new RegExp(title)}).first().click()
   await review.getByText('Sending held.',{exact:true}).waitFor();await capture('held-owner-review',review)
   const detail=review.getByRole('region',{name:title,exact:true}),close=detail.getByRole('button',{name:'Close',exact:true})
+  await expect(detail.getByRole('button',{name:'Edit draft',exact:true})).toHaveCount(0)
   await close.hover();await review.getByRole('tooltip',{name:'Close details',exact:true}).waitFor();await review.mouse.move(0,0);await review.getByRole('tooltip').waitFor({state:'detached'});await close.focus();assert.ok(await review.getByRole('tooltip',{name:'Close details',exact:true}).isVisible());await review.keyboard.press('Escape')
   await detail.getByLabel(/confirm it is eligible for electronic signature/).check();await detail.getByRole('button',{name:'Approve and invite first recipient',exact:true}).click();await review.getByText('Sending held.',{exact:true}).waitFor({state:'detached'});await capture('owner-confirmed',review)
   assert.equal((await app.call('/api/inkwell/envelopes/'+held.value.result.id,{cookie:app.owner})).value.envelope.status,'awaiting_signature')
@@ -137,4 +166,7 @@ try{
   await newcomer.close();await publisher.close()
  }
  console.log('FORM-001/SEND-001: Templates publication and disablement, signed-out admission, both signatures, QR and embed, and unsigned publisher-reviewed hold passed at 1440/390.')
-}finally{await app.close()}
+}finally{
+ await app.close()
+ if(publisherSite.listening)await new Promise(resolve=>publisherSite.close(resolve))
+}
