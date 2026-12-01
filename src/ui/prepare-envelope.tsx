@@ -191,15 +191,17 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     })).filter((_, index) => documents[index].mode !== 'view')
     : file ? [{ file, key: 'primary', pageStart: 0, optional: false }] : []
   const suggestionTargets = signers.flatMap((recipient, index) => {
-    if (recipient.removed || recipient.locked || recipient.group || recipient.unresolvedIdentity ||
+    if (recipient.removed || recipient.locked ||
         recipient.recipientRole && !['signer', 'form_filler', 'witness'].includes(recipient.recipientRole)) return []
+    const identityEmail = recipient.group || recipient.unresolvedIdentity ? undefined
+      : recipient.email.trim().toLowerCase() || (!recipient.name.trim() && !recipient.phone ? '' : undefined)
     return [{ index, label: recipient.name ? `Recipient ${index + 1} · ${recipient.name}` : `Recipient ${index + 1}`,
-      acceptsSignature: recipient.recipientRole !== 'form_filler' }]
+      acceptsSignature: recipient.recipientRole !== 'form_filler', identityEmail }]
   })
   function acceptSuggestedRecipient(index: number, identity: { name: string; email: string }) {
     setSigners(current => index === -1
-      ? [...current, { ...identity, accessCode: '', linkOnly: defaultLinkOnly, order: Math.max(0, ...current.map(person => person.order)) + 1 }]
-      : current.map((person, place) => place === index ? { ...person, ...identity, accessCode: '', keep: false } : person))
+      ? [...current, { ...identity, accessCode: '', linkOnly: defaultLinkOnly, order: Math.min(100, Math.max(0, ...current.map(person => person.order)) + 1) }]
+      : current.map((person, place) => place === index ? { ...person, ...identity } : person))
   }
   function acceptSuggestedField(field: Field) {
     setFields(current => [...current, field])

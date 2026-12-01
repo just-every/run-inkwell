@@ -1,13 +1,13 @@
-import { healthcareProfile } from './compliance/profile'
 import { insist, now, type Env } from './model'
 import { atomic, commandWrite, roleGuard } from './storage'
 import type { CommandContext } from './envelopes'
 
 export async function detectionPolicy(env: Env) {
-  const healthcare = await healthcareProfile(env)
-  const key = healthcare ? 'document_detection_healthcare' : 'document_detection'
-  const row = await env.DB.prepare('SELECT value FROM iw_settings WHERE key=?').bind(key).first<{ value: string }>()
-  return { enabled: row?.value === 'true', healthcare }
+  const { results } = await env.DB.prepare("SELECT key,value FROM iw_settings WHERE key IN ('healthcare','document_detection','document_detection_healthcare')")
+    .all<{ key: string; value: string }>()
+  const settings = new Map(results.map(row => [row.key, row.value === 'true']))
+  const healthcare = settings.get('healthcare') === true
+  return { enabled: settings.get(healthcare ? 'document_detection_healthcare' : 'document_detection') === true, healthcare }
 }
 
 export async function setDetectionPolicy(env: Env, context: CommandContext, input: Record<string, unknown>) {

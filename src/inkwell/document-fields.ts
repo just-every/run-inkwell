@@ -159,8 +159,13 @@ export async function suggestDocumentFields(document: PDFDocument, pageSizes: Do
     return parties.get(key)!
   }
   for (const [page, layout] of (await pageLayouts(document)).entries()) {
-    const drawn = (pattern: RegExp) => spans([layout], text => [...text.matchAll(pattern)].slice(0, 2000)
-      .map(match => ({ index: match.index!, length: match[0].length, match })))
+    const drawn = (pattern: RegExp) => spans([layout], function* (text) {
+      let count = 0
+      for (const match of text.matchAll(pattern)) {
+        if (count++ >= 2000) break
+        yield { index: match.index!, length: match[0].length, match }
+      }
+    })
     const rows = drawn(/^[^\n]{1,240}$/gm)
     const headings = rows.flatMap(({ box, match }) => {
       const row = match![0].trim(), colon = row.indexOf(':'), role = (colon < 0 ? row : row.slice(0, colon)).trim()
@@ -181,16 +186,29 @@ export async function suggestDocumentFields(document: PDFDocument, pageSizes: Do
       return []
     })
     const underlines = drawn(/_{3,120}(?!_)/g).map(({ box }): LayoutMark => ({ kind: 'line', left: box.left, right: box.right, top: box.bottom, bottom: box.bottom }))
-    const marks = [...layout.marks, ...underlines].filter(mark => mark.left >= 0 && mark.right <= pageSizes[page].width && mark.top >= 0 && mark.bottom <= pageSizes[page].height)
-    const candidates = labels.flatMap((label, index) => marks.flatMap((mark, markIndex) => {
-      if ((label.type === 'checkbox') !== (mark.kind === 'box')) return []
-      const rank = markDistance(label.box, mark)
-      return rank ? [{ ...rank, index, markIndex, mark, type: label.type }] : []
-    })).sort((a, b) => a.distance - b.distance)
-    const usedLabels = new Set<number>(), usedMarks = new Set<number>()
+    const marksByRow = new Map<number, LayoutMark[]>()
+    const markKeys = new Set<string>()
+    for (const mark of [...layout.marks, ...underlines]) {
+      if (mark.left < 0 || mark.right > pageSizes[page].width || mark.top < 0 || mark.bottom > pageSizes[page].height) continue
+      const key = [mark.kind, mark.left, mark.top, mark.right, mark.bottom].join(':')
+      if (markKeys.has(key)) continue
+      markKeys.add(key)
+      const row = Math.floor(midY(mark) / 25)
+      if (!marksByRow.has(row)) marksByRow.set(row, [])
+      marksByRow.get(row)!.push(mark)
+    }
+    const candidates = labels.flatMap((label, index) => {
+      const row = Math.floor(midY(label.box) / 25)
+      return [row - 1, row, row + 1].flatMap(row => (marksByRow.get(row) ?? []).flatMap(mark => {
+        if ((label.type === 'checkbox') !== (mark.kind === 'box')) return []
+        const rank = markDistance(label.box, mark)
+        return rank ? [{ ...rank, index, mark, type: label.type }] : []
+      }))
+    }).sort((a, b) => a.distance - b.distance)
+    const usedLabels = new Set<number>(), usedMarks = new Set<LayoutMark>()
     const matches = candidates.filter(candidate => {
-      if (usedLabels.has(candidate.index) || usedMarks.has(candidate.markIndex)) return false
-      usedLabels.add(candidate.index); usedMarks.add(candidate.markIndex)
+      if (usedLabels.has(candidate.index) || usedMarks.has(candidate.mark)) return false
+      usedLabels.add(candidate.index); usedMarks.add(candidate.mark)
       return true
     }).sort((a, b) => a.mark.top - b.mark.top || a.mark.left - b.mark.left)
     const signatures = matches.filter(item => item.type === 'signature')

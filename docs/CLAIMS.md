@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `PREP-003` | partial | `src/inkwell/business-fields.ts`, `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/ui/field-choices-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/prefill.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-004` | done | `src/inkwell/field-rules.ts`, `src/inkwell/pdf.ts`, `src/inkwell/signing.ts`, `src/ui/field-rules-editor.tsx`, `src/ui/signing-field-input.tsx`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-005` | done | `tests/journeys/field-placement.mjs`, `tests/journeys/a11y.mjs`, `src/ui/field-editor.tsx`, `src/ui/editable-field.tsx`, `src/ui/field-inspector.tsx`, `src/ui/field-layout.ts`, `src/ui/page-thumbnails.tsx`, `src/ui/pdf-viewer.tsx` | [Contract status](../CONTRACT.md#status) |
-| `PREP-006` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `PREP-006` | partial | `tests/document-suggestions.test.mjs`, `tests/journeys/document-suggestions.mjs`, `tests/fixtures/unmarked-agreement.mjs` | [Contract status](../CONTRACT.md#status) |
 | `PREP-007` | done | `src/inkwell/document-fields.ts`, `src/inkwell/pdf-layout.ts`, `src/inkwell/drafts.ts`, `src/inkwell/pdf.ts`, `src/ui/prepare-envelope.tsx`, `tests/document-fields.test.mjs`, `tests/fixtures/fw9.pdf` | [Contract status](../CONTRACT.md#status) |
 | `PREP-008` | done | `tests/prefill.test.mjs`, `src/inkwell/prefill.ts`, `src/ui/field-prefill-editor.tsx` | [Contract status](../CONTRACT.md#status) |
 | `PREP-009` | done | `tests/api.test.mjs`, `src/inkwell/drafts.ts`, `src/inkwell/schedule.ts`, `src/inkwell/mail.ts`, `src/ui/prepare-envelope.tsx` | [Contract status](../CONTRACT.md#status) |

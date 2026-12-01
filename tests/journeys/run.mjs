@@ -22,6 +22,7 @@ const groups = [[
 ], [
  "tests/journeys/envelope-detail.mjs",
  "tests/journeys/field-placement.mjs",
+ "tests/journeys/document-suggestions.mjs",
  "tests/journeys/filing.mjs"
 ]]
 const selector = process.env.INKWELL_JOURNEY_SHARD

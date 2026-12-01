@@ -7,7 +7,7 @@ import { ErrorNotice, useAction } from './feedback'
 const endpoint = '/api/inkwell/documents/suggestions'
 type Policy = { enabled: boolean; healthcare: boolean }
 export type SuggestionDocument = { file: File; key: string; pageStart: number; optional: boolean }
-type Target = { index: number; label: string; acceptsSignature: boolean }
+type Target = { index: number; label: string; acceptsSignature: boolean; identityEmail?: string }
 
 export function DetectionSettings({ healthcare }: { healthcare: boolean }) {
   const [enabled, setEnabled] = useState<boolean>()
@@ -58,6 +58,7 @@ function SuggestionReview({ document, draftId, targets, recipientSlots, nextReci
 }) {
   const [report, setReport] = useState<{ source: File; suggestions: DocumentSuggestions }>()
   const [destinations, setDestinations] = useState<Record<number, number>>({})
+  const [partyLabels, setPartyLabels] = useState<Record<number, string>>({})
   const action = useAction()
   const suggestions = report?.source === document.file ? report.suggestions : undefined
   async function run() {
@@ -70,6 +71,7 @@ function SuggestionReview({ document, draftId, targets, recipientSlots, nextReci
     }
     const result = await response.json() as DocumentSuggestions
     setDestinations({})
+    setPartyLabels(Object.fromEntries(result.recipients.map(recipient => [recipient.party, recipient.role])))
     setReport({ source: document.file, suggestions: result })
   }
   if (!suggestions) return <>
@@ -95,7 +97,7 @@ function SuggestionReview({ document, draftId, targets, recipientSlots, nextReci
       const preferred = destinations[party] ?? party
       return <SuggestedField key={suggestion.field.id} suggestion={suggestion} size={suggestions.pageSizes[suggestion.field.page]}
         pageStart={document.pageStart} targets={eligible} preferred={eligible.some(target => target.index === preferred) ? preferred : undefined}
-        party={suggestions.recipients.find(recipient => recipient.party === party)?.role ?? `Party ${party + 1}`}
+        party={partyLabels[party] ?? `Party ${party + 1}`}
         disabled={!fieldSlots}
         onReject={() => removeField(suggestion.field.id)} onAccept={field => {
           onField({ ...field, page: field.page + document.pageStart, ...(document.optional ? { required: false } : {}) })
@@ -111,8 +113,9 @@ function SuggestedRecipient({ recipient, targets, recipientSlots, onAccept, onRe
   onAccept: (index: number, identity: { name: string; email: string }) => void; onReject: () => void
 }) {
   const [name, setName] = useState(recipient.name), [email, setEmail] = useState(recipient.email)
-  const [target, setTarget] = useState<number | undefined>(targets.some(item => item.index === recipient.party) ? recipient.party : undefined)
-  const valid = (target === -1 && recipientSlots > 0 || targets.some(item => item.index === target)) && name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const eligible = targets.filter(item => item.identityEmail === '' || item.identityEmail === email.trim().toLowerCase())
+  const [target, setTarget] = useState<number | undefined>(eligible.some(item => item.index === recipient.party) ? recipient.party : undefined)
+  const valid = (target === -1 && recipientSlots > 0 || eligible.some(item => item.index === target)) && name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
   return <fieldset className="iw-stack">
     <legend>{recipient.role} recipient · page {recipient.page + 1} · {recipient.confidence} confidence</legend>
     <div className="iw-two">
@@ -121,7 +124,7 @@ function SuggestedRecipient({ recipient, targets, recipientSlots, onAccept, onRe
     </div>
     <label>Use for<select value={target ?? ''} onChange={event => setTarget(event.target.value === '' ? undefined : Number(event.target.value))}>
       <option value="">Choose a recipient</option>
-      {targets.map(item => <option key={item.index} value={item.index}>{item.label}</option>)}
+      {eligible.map(item => <option key={item.index} value={item.index}>{item.label}</option>)}
       {recipientSlots > 0 && <option value="-1">Add another recipient</option>}
     </select></label>
     <div className="iw-actions">
@@ -139,8 +142,8 @@ function SuggestedField({ suggestion, size, pageStart, targets, preferred, party
 }) {
   const { field, confidence } = suggestion
   const [label, setLabel] = useState(field.label)
-  const [choice, setChoice] = useState<number>()
-  const signer = choice ?? preferred
+  const [choice, setChoice] = useState<number | null>()
+  const signer = choice === undefined ? preferred : choice
   const factors = { x: size.width, y: size.height, width: size.width, height: size.height }
   const [edits, setEdits] = useState<Partial<Record<typeof measurements[number], string>>>({})
   const position = (axis: typeof measurements[number]) => edits[axis] === undefined ? field[axis] : Number(edits[axis]) / factors[axis]
@@ -150,7 +153,7 @@ function SuggestedField({ suggestion, size, pageStart, targets, preferred, party
     <legend>{field.label} · {party} · page {pageStart + field.page + 1} · {confidence} confidence</legend>
     <div className="iw-two">
       <label>Field label<input value={label} maxLength={100} onChange={event => setLabel(event.target.value)} /></label>
-      <label>Assign to<select value={signer ?? ''} onChange={event => setChoice(event.target.value === '' ? undefined : Number(event.target.value))}>
+      <label>Assign to<select value={signer ?? ''} onChange={event => setChoice(event.target.value === '' ? null : Number(event.target.value))}>
         <option value="">Choose a recipient</option>
         {targets.map(target => <option key={target.index} value={target.index}>{target.label}</option>)}
       </select></label>
@@ -161,7 +164,7 @@ function SuggestedField({ suggestion, size, pageStart, targets, preferred, party
     {!valid && <p className="iw-muted">Keep the field inside the page.</p>}
     <div className="iw-actions">
       <button type="button" disabled={disabled || !valid || !label.trim() || !targets.some(target => target.index === signer)} onClick={() => {
-        if (signer !== undefined) onAccept({ ...field, id: crypto.randomUUID(), label: label.trim(), signer, x, y, width, height })
+        if (typeof signer === 'number') onAccept({ ...field, id: crypto.randomUUID(), label: label.trim(), signer, x, y, width, height })
       }}>Accept field</button>
       <button type="button" onClick={onReject}>Reject field</button>
     </div>
