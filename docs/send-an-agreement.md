@@ -59,7 +59,7 @@ Map a property from the selected record to a Word tag using **Add CRM field
 mapping**. Supply line items and flags in **Word merge values (JSON)**.
 Prepare the CRM draft, then review the PDF before approving it.
 
-The installation needs a private Word converter. [Configure Word conversion](deploy.md#word-conversion).
+The installation needs a private Word converter. [Configure Word conversion](/docs/deploy#word-conversion).
 
 ## Edit a draft and add messages
 

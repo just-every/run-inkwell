@@ -78,7 +78,7 @@ automatically.
 
 ## Word conversion
 
-The [installation-owned LibreOffice converter](../integrations/word-converter/README.md)
+The [installation-owned LibreOffice converter](https://github.com/just-every/run-inkwell/blob/9b75f1f7c2daf68bd5e2c506c327f493f31a892c/integrations/word-converter/README.md)
 supports both Word uploads and Word templates. Configure its HTTPS endpoint in
 `WORD_CONVERTER_URL` and its bearer credential in `WORD_CONVERTER_TOKEN`.
 
@@ -101,5 +101,5 @@ your installation. Apply deployment settings in the owner account.
 ## Chest
 
 Supply the optional Chest bindings in your private deployment environment.
-See [Chest configuration](../RUN-LOCALLY.md#chest) for the source and filing
+See [Chest configuration](https://github.com/just-every/run-inkwell/blob/9b75f1f7c2daf68bd5e2c506c327f493f31a892c/RUN-LOCALLY.md#chest) for the source and filing
 grants and the folder access each one requires.

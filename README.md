@@ -28,7 +28,7 @@ For setup cleanup failures in containers, see the
 [container launch instructions](RUN-LOCALLY.md#run-in-a-linux-container-without-an-init-process).
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
-No external email is sent in local mode. Stop with `rer dev --stop`.
+The default development mail configuration sends no external email. Stop with `rer dev --stop`.
 
 For ordinary email-link sign-in, use `rer dev --login`, open its private
 `RER_OPEN` URL in your browser to unlock the local outbox, and follow the
@@ -43,7 +43,9 @@ wording, envelope fields and workflow defaults. The
 [Harbour & Vine example](examples/harbour-and-vine/README.md) shows how to make
 a two-venue booking template and export agreements by venue. The
 [Atlas Robotics example](examples/atlas-robotics/README.md) configures a
-warehouse commissioning workflow.
+warehouse commissioning workflow. The
+[Northwind Freight example](examples/northwind-freight/README.md) uses a rate
+confirmation with a required load number and next-business-day reminders.
 
 ## Send an agreement
 
@@ -57,11 +59,11 @@ warehouse commissioning workflow.
 3. Review **View document and fields**, the recipients, and eligibility for
    electronic signing. Check the approval box and choose **Approve and invite
    first recipient**. Preparation alone sends nothing.
-4. In local development, use the signing link and one-time verification code
+4. With default development mail, use the signing link and one-time verification code
    shown to the owner on the envelope detail screen. To rehearse the recipient
    view, open the link in a separate browser profile and enter the code. If
    needed, **Create new signing link** replaces the previous link and code.
-   In a deployed installation with mail enabled, recipients follow their
+   With a mail provider configured, recipients follow their
    invitation and request the code by email.
 5. Review the document, fill your fields, and explicitly consent before signing.
    The next recipient's invitation is created only after the previous signature
@@ -79,10 +81,12 @@ Do not use it for documents excluded from electronic signing. The certificate
 records the actual email-code check, consent and sequence; it is not KYC or
 notarization. An unfinished envelope can be voided with a recorded reason.
 
-Owner/admin roles can prepare, approve and void. Members can read native
-records. Only the owner manages agent credentials, move-in, backup/restore and
-erasure. Server handlers enforce these boundaries independently of the UI.
-Identity settings are linked from the workspace.
+## Add a teammate
+
+Invite them from **Settings → People**. After they accept, choose their role.
+A Viewer reads every native envelope. A Sender works on their own envelopes and
+can access records explicitly shared with them. See [add a teammate](docs/team-access.md)
+for the invitation, sharing and restore steps.
 
 ## Agent preparation
 
@@ -114,38 +118,24 @@ submission detail JSON plus separately supplied signed/audit PDF bytes. No API
 keys or provider calls are needed. Imported records remain provider evidence;
 Inkwell never invents historical signing verification.
 
-## Backup, restore and erasure
+## Export, back up and restore
 
-**Archive → Download full archive** saves document bytes, fields, audit history,
-import originals/journals and erasure tombstones. Browser transfers are limited
-to 24 MiB; the CLI supports larger installations. Restore into a fresh installation
-using **Inkwell archive JSON**, confirm the file, then **Restore archive**.
-Authentication, sessions, API tokens, verification codes and pending mail jobs
-are not transferred; the destination keeps its own owner and private settings.
-Existing signer invitations can request new codes after restore at their saved
-origin. A changed origin needs new envelopes; do not repurpose an old link.
+Use **Archive → Export document records** for ordinary files (PDFs, audit and
+custody JSON, a CSV index and fingerprints). Owners and admins can export
+native envelopes. The owner can also export imported custody.
 
-The owner can permanently erase a native prepared, completed or voided envelope
-from its detail screen by typing `ERASE`. Void active envelopes first. Export
-again after erasure and keep that newest archive as the erasure journal. On a
-fresh destination, attach it as **Later erasure archive** when attempting to
-restore an older backup. Old backups cannot know about later deletion without
-that journal; keep it separately. Import undo reverses native imported records
-but intentionally keeps its source custody and journal.
+Use **Archive → Whole installation archive** as owner for a restorable browser
+backup (NDJSON). For local installations, you can also stop dev and use
+`rer export --output exports/inkwell.rer`. The browser and CLI have matching
+restore commands. See [backup and restore](docs/backup-and-restore.md) for the
+formats, empty-destination steps, excluded settings and erasure journal.
 
-The CLI uses the same Base archive policy, in its streaming `.rer` format:
+## Upgrade an adapted copy
 
-```sh
-rer dev --stop
-rer export --output exports/inkwell.rer
-# In a fresh, configured destination:
-rer import --input /private/path/inkwell.rer --yes
-# When restoring against a later erasure journal:
-rer import --input /private/path/older.rer --journal /private/path/newer.rer --yes
-```
-
-Browser `.json` and CLI `.rer` are different wrappers around Base's archive
-stream. Use the matching restore door. Private archives contain personal data.
+Use the [upgrade guide](docs/upgrading.md) to merge a tagged release, rehearse
+with a private backup and verify your business settings and access before
+updating the installation. The [Northwind Freight example](examples/northwind-freight/README.md)
+uses the same process with a branded setup, a load number and a reminder rule.
 
 ## Deploy to your Cloudflare account
 

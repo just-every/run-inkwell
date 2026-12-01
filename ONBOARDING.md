@@ -7,9 +7,12 @@ by `rer setup` for a named owner. To start from another directory, use
 [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md) for flags and exits.
 
 Open **Move in** in the owner workspace to preview and approve a
-[supported CSV or archive, or an API import](docs/move-in.md). The preview lists rejected records and unmapped items. Use
-**Archive** to restore an Inkwell backup. Transfer formats and commands are
-in [Backup, restore and erasure](README.md#backup-restore-and-erasure).
+[supported CSV or archive, or an API import](docs/move-in.md). Review the
+rejected records and unmapped items, then apply that exact plan. Reconcile
+the result against native data. Use **Undo** from the import history if needed.
+Use **Archive** for an Inkwell backup and follow the
+[backup and restore guide](docs/backup-and-restore.md). The onboarding package
+supplies the shared lifecycle used by the command adapter.
 
 ## Edition-owned inputs
 

@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
-test('ADMIN-005: template, role, integration and native member changes have atomic before and after history, authorized search and CSV, without credential exposure', async () => {
+const accountAudit = testVariants(test, 'ADMIN-005: account audit history, exports and access')
+accountAudit('ADMIN-005: template, role, integration and native member changes have atomic before and after history, authorized search and CSV, without credential exposure', async () => {
  const h=await harness();try {
  const pdf=await PDFDocument.create();pdf.addPage([612,792]);const original=await pdf.save(),fields=[{id:'signature',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.3,width:.4,height:.05}]
  const sender=async email=>{const cookie=await h.invite(email,'member'),id=(await h.send('/api/inkwell',undefined,cookie)).value.actor.id;await h.command('member.role',{operatorId:id,role:'sender'});return{cookie,id}}
@@ -47,7 +48,7 @@ test('ADMIN-005: template, role, integration and native member changes have atom
  }finally{await h.close()}
 })
 
-test('Account audit adopts earlier policy history and appends new policy and credential changes without rewriting records', async () => {
+accountAudit('Account audit adopts earlier policy history and appends new policy and credential changes without rewriting records', async () => {
  const at='2026-09-20T12:00:00.000Z',legacy='synthetic-inkwell-21'
  const h=await harness({beforeMigration:async(db,file)=>{
   if(file!=='0067_account_audit.sql')return
