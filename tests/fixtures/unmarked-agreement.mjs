@@ -14,7 +14,7 @@ export const targets = [
   { page: 1, signer: 1, type: 'full_name', x: 180, y: 506, width: 155, height: 18 },
 ]
 
-export async function unmarkedAgreement() {
+export async function unmarkedAgreement({ sharedRole = false } = {}) {
   const document = await PDFDocument.create()
   const font = await document.embedFont(StandardFonts.Helvetica)
   const pages = [document.addPage([612, 792]), document.addPage([612, 792])]
@@ -25,8 +25,8 @@ export async function unmarkedAgreement() {
     write('The parties agree to provide and pay for the services described below.', 72, 697)
     write('Signature', 72, 667) // A mention with no nearby rule is not a field.
     page.drawLine({ start: { x: 72, y: 613 }, end: { x: 250, y: 613 }, thickness: 1 }) // An unlabeled rule is not a field.
-    write(party.role + ': ' + party.name, 72, index ? 427 : 243, 14)
-    if (index) write('Email: ' + party.email, 72, 407)
+    write((sharedRole ? 'Witness' : party.role) + ': ' + party.name, 72, index ? 427 : 243, 14)
+    if (index) write('Email:' + party.email, 72, 407)
     for (const [place, target] of targets.filter(item => item.page === index).entries()) {
       const baseline = 792 - (target.y + target.height) + 2
       write(['Signature:', 'Date:', 'Printed name:'][place], 72, baseline)

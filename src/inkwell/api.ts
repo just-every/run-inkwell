@@ -239,9 +239,9 @@ api.get('/api/inkwell/documents/suggestions', async c => {
 })
 api.post('/api/inkwell/documents/suggestions', async c => {
   sameOrigin(c.req.raw, c.env)
-  const actor = await requireActor(c.req.raw, c.env, detectionRoles)
   const draftId = c.req.query('draft')
   const check = async () => {
+    const actor = await requireActor(c.req.raw, c.env, detectionRoles)
     insist((await detectionPolicy(c.env)).enabled, 'Local document suggestions are off for this workspace profile.', 403)
     if (draftId !== undefined) {
       const draft = await getEnvelope(c.env.DB, draftId)
@@ -250,7 +250,7 @@ api.post('/api/inkwell/documents/suggestions', async c => {
     }
   }
   await check()
-  insist(c.req.header('content-type') === 'application/pdf', 'Send a PDF with Content-Type application/pdf.', 415)
+  insist(c.req.header('content-type')?.split(';')[0].trim().toLowerCase() === 'application/pdf', 'Send a PDF with Content-Type application/pdf.', 415)
   const bytes = await readBytes(c.req.raw, MAX_DOCUMENT_BYTES)
   const { document, pageSizes } = await parsePdf(bytes)
   const result = await suggestDocumentFields(document, pageSizes, await sha256(bytes))

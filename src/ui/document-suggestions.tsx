@@ -6,7 +6,7 @@ import { ErrorNotice, useAction } from './feedback'
 
 const endpoint = '/api/inkwell/documents/suggestions'
 type Policy = { enabled: boolean; healthcare: boolean }
-export type SuggestionDocument = { file: File; key: string; pageStart: number; optional: boolean }
+export type SuggestionDocument = { file: File; key: string; pageStart: number; optional: boolean; visibleTo?: number[] }
 type Target = { index: number; label: string; acceptsSignature: boolean; identityEmail?: string }
 
 export function DetectionSettings({ healthcare }: { healthcare: boolean }) {
@@ -57,8 +57,9 @@ function SuggestionReview({ document, draftId, targets, recipientSlots, nextReci
   onField: (field: Field) => void; onRecipient: (index: number, identity: { name: string; email: string }) => void
 }) {
   const [report, setReport] = useState<{ source: File; suggestions: DocumentSuggestions }>()
-  const [destinations, setDestinations] = useState<Record<number, number>>({})
-  const [partyLabels, setPartyLabels] = useState<Record<number, string>>({})
+  const [destinations, setDestinations] = useState<Record<number, { index: number; email: string }>>({})
+  const [reviewedParties, setReviewedParties] = useState<number[]>([])
+  const [reviewedFields, setReviewedFields] = useState<string[]>([])
   const action = useAction()
   const suggestions = report?.source === document.file ? report.suggestions : undefined
   async function run() {
@@ -71,34 +72,42 @@ function SuggestionReview({ document, draftId, targets, recipientSlots, nextReci
     }
     const result = await response.json() as DocumentSuggestions
     setDestinations({})
-    setPartyLabels(Object.fromEntries(result.recipients.map(recipient => [recipient.party, recipient.role])))
+    setReviewedParties([])
+    setReviewedFields([])
     setReport({ source: document.file, suggestions: result })
   }
   if (!suggestions) return <>
     <button type="button" className="iw-fit" disabled={action.busy} onClick={() => void action.run(run)}>{action.busy ? 'Finding suggestions…' : 'Suggest fields and recipients'}</button>
     <ErrorNotice error={action.error} />
   </>
-  const removeRecipient = (party: number) => setReport({ source: document.file, suggestions: { ...suggestions, recipients: suggestions.recipients.filter(item => item.party !== party) } })
-  const removeField = (id: string) => setReport({ source: document.file, suggestions: { ...suggestions, fields: suggestions.fields.filter(item => item.field.id !== id) } })
+  const recipients = suggestions.recipients.filter(recipient => !reviewedParties.includes(recipient.party))
+  const fields = suggestions.fields.filter(({ field }) => !reviewedFields.includes(field.id))
+  const removeRecipient = (party: number) => setReviewedParties(current => [...current, party])
+  const removeField = (id: string) => setReviewedFields(current => [...current, id])
   return <div className="iw-stack">
-    <p role="status">{suggestions.fields.length || suggestions.recipients.length
-      ? `${suggestions.fields.length} field and ${suggestions.recipients.length} recipient suggestions to review.`
+    <p role="status">{fields.length || recipients.length
+      ? `${fields.length} field and ${recipients.length} recipient suggestions to review.`
       : 'No suggestions to review.'}</p>
-    {suggestions.recipients.map(recipient => <SuggestedRecipient key={recipient.party} recipient={recipient} targets={targets} recipientSlots={recipientSlots}
+    {recipients.map(recipient => <SuggestedRecipient key={recipient.party} recipient={recipient} targets={targets} recipientSlots={recipientSlots}
       onReject={() => removeRecipient(recipient.party)} onAccept={(index, identity) => {
         onRecipient(index, identity)
         const destination = index === -1 ? nextRecipient : index
-        setDestinations(current => ({ ...current, [recipient.party]: destination }))
+        setDestinations(current => ({ ...current, [recipient.party]: { index: destination, email: identity.email } }))
         removeRecipient(recipient.party)
       }} />)}
-    {suggestions.fields.map(suggestion => {
+    {fields.map(suggestion => {
       const party = suggestion.field.signer
-      const eligible = targets.filter(target => target.acceptsSignature || !['signature', 'initials'].includes(suggestion.field.type))
-      const preferred = destinations[party] ?? party
+      const recipient = suggestions.recipients.find(item => item.party === party)
+      const eligible = targets.filter(target => (!document.visibleTo || document.visibleTo.includes(target.index)) &&
+        (target.acceptsSignature || !['signature', 'initials'].includes(suggestion.field.type)))
+      const destination = destinations[party]
+      const confirmed = destination && eligible.find(target => target.index === destination.index && target.identityEmail === destination.email)
+      const matching = recipient?.email ? eligible.filter(target => target.identityEmail === recipient.email) : []
+      const preferred = confirmed?.index ?? (matching.length === 1 ? matching[0].index : undefined)
       return <SuggestedField key={suggestion.field.id} suggestion={suggestion} size={suggestions.pageSizes[suggestion.field.page]}
         pageStart={document.pageStart} targets={eligible} preferred={eligible.some(target => target.index === preferred) ? preferred : undefined}
-        party={partyLabels[party] ?? `Party ${party + 1}`}
-        disabled={!fieldSlots}
+        party={recipient?.role ?? `Party ${party + 1}`}
+        disabled={fieldSlots <= 0}
         onReject={() => removeField(suggestion.field.id)} onAccept={field => {
           onField({ ...field, page: field.page + document.pageStart, ...(document.optional ? { required: false } : {}) })
           removeField(suggestion.field.id)
@@ -113,22 +122,27 @@ function SuggestedRecipient({ recipient, targets, recipientSlots, onAccept, onRe
   onAccept: (index: number, identity: { name: string; email: string }) => void; onReject: () => void
 }) {
   const [name, setName] = useState(recipient.name), [email, setEmail] = useState(recipient.email)
-  const eligible = targets.filter(item => item.identityEmail === '' || item.identityEmail === email.trim().toLowerCase())
-  const [target, setTarget] = useState<number | undefined>(eligible.some(item => item.index === recipient.party) ? recipient.party : undefined)
-  const valid = (target === -1 && recipientSlots > 0 || eligible.some(item => item.index === target)) && name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const address = email.trim().toLowerCase()
+  const matching = targets.filter(item => address && item.identityEmail === address)
+  const eligible = matching.length ? matching : targets.filter(item => item.identityEmail === '')
+  const [choice, setChoice] = useState<number | null>()
+  const preferred = matching.length === 1 ? matching[0].index : eligible.find(item => item.index === recipient.party)?.index
+  const target = choice === undefined ? preferred : choice
+  const canAdd = recipientSlots > 0 && matching.length === 0
+  const valid = (target === -1 && canAdd || eligible.some(item => item.index === target)) && name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
   return <fieldset className="iw-stack">
     <legend>{recipient.role} recipient · page {recipient.page + 1} · {recipient.confidence} confidence</legend>
     <div className="iw-two">
       <label>Suggested name<input value={name} maxLength={100} onChange={event => setName(event.target.value)} /></label>
       <label>Suggested email<input inputMode="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} /></label>
     </div>
-    <label>Use for<select value={target ?? ''} onChange={event => setTarget(event.target.value === '' ? undefined : Number(event.target.value))}>
+    <label>Use for<select value={target ?? ''} onChange={event => setChoice(event.target.value === '' ? null : Number(event.target.value))}>
       <option value="">Choose a recipient</option>
       {eligible.map(item => <option key={item.index} value={item.index}>{item.label}</option>)}
-      {recipientSlots > 0 && <option value="-1">Add another recipient</option>}
+      {canAdd && <option value="-1">Add another recipient</option>}
     </select></label>
     <div className="iw-actions">
-      <button type="button" disabled={!valid} onClick={() => target !== undefined && onAccept(target, { name: name.trim(), email: email.trim() })}>Use recipient</button>
+      <button type="button" disabled={!valid} onClick={() => typeof target === 'number' && onAccept(target, { name: name.trim(), email: address })}>Use recipient</button>
       <button type="button" onClick={onReject}>Reject recipient</button>
     </div>
   </fieldset>

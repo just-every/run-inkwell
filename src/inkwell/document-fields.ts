@@ -170,7 +170,17 @@ export async function suggestDocumentFields(document: PDFDocument, pageSizes: Do
     const headings = rows.flatMap(({ box, match }) => {
       const row = match![0].trim(), colon = row.indexOf(':'), role = (colon < 0 ? row : row.slice(0, colon)).trim()
       if (!partyLabel.test(role)) return []
-      return [{ box, role, text: colon < 0 ? '' : row.slice(colon + 1).trim() }]
+      const identityRow = rows.find(candidate => candidate.box.top > box.top && candidate.box.top - box.top <= 54 &&
+        Math.abs(candidate.box.left - box.left) < 32 && /^(?:(?:printed|full|signer'?s?) )?name\s*:\s*[\p{L}]/iu.test(candidate.match![0].trim()))
+      const identity = (colon < 0 ? '' : row.slice(colon + 1).trim()) || identityRow?.match?.[0].trim().replace(/^[^:]+:\s*/, '') || ''
+      const foundEmail = emailAtEnd.exec(identity)
+      const emailRow = rows.find(candidate => candidate.box.top > box.top && candidate.box.top - box.top <= 72 &&
+        Math.abs(candidate.box.left - box.left) < 32 && /^e-?mail\s*:/i.test(candidate.match![0].trim()))
+      const emailText = emailRow?.match?.[0].trim().replace(/^e-?mail\s*:\s*/i, '') ?? ''
+      const address = (foundEmail?.[1] ?? emailAtEnd.exec(emailText)?.[1] ?? '').toLowerCase()
+      const email = address.length <= 254 ? address : ''
+      const name = oneLine((foundEmail ? identity.slice(0, foundEmail.index) : identity).replace(/[\x00-\x1f\x7f]/g, ''), 100)
+      return [{ box, role, name, email }]
     })
     const labels = rows.flatMap(({ box, match }) => {
       const row = match![0].trim()
@@ -221,17 +231,12 @@ export async function suggestDocumentFields(document: PDFDocument, pageSizes: Do
       const signature = signatures.map((item, index) => ({ index, score: Math.abs(mark.top - item.mark.top) + horizontalGap(mark, item.mark) * .4 }))
         .sort((a, b) => a.score - b.score)[0]
       const heading = headingFor(labels[index].box)
-      const signer = partyIndex(heading?.role.toLowerCase().replace(/\s+/g, ' ') ?? String(signature?.index ?? 0))
-      if (heading && !recipients.some(recipient => recipient.party === signer)) {
-        const identityRow = rows.find(row => row.box.top > heading.box.top && row.box.top - heading.box.top <= 54 &&
-          Math.abs(row.box.left - heading.box.left) < 32 && /^(?:(?:printed|full|signer'?s?) )?name\s*:\s*[\p{L}]/iu.test(row.match![0].trim()))
-        const identity = heading.text || identityRow?.match?.[0].trim().replace(/^[^:]+:\s*/, '') || ''
-        const foundEmail = emailAtEnd.exec(identity)
-        const emailRow = rows.find(row => row.box.top > heading.box.top && row.box.top - heading.box.top <= 72 &&
-          Math.abs(row.box.left - heading.box.left) < 32 && /^e-?mail\s*:/i.test(row.match![0].trim()))
-        const email = (foundEmail?.[1] ?? emailAtEnd.exec(emailRow?.match?.[0].trim() ?? '')?.[1] ?? '').toLowerCase()
-        const name = oneLine((foundEmail ? identity.slice(0, foundEmail.index) : identity).replace(/[\x00-\x1f\x7f]/g, ''), 100)
-        if (name || email) recipients.push({ party: signer, role: heading.role, name, email: email.length <= 254 ? email : '', page, confidence: name && email ? 'high' : 'moderate' })
+      const signer = partyIndex(heading
+        ? JSON.stringify([heading.role.toLowerCase().replace(/\s+/g, ' '), heading.name.toLowerCase(), heading.email])
+        : `${page}:${signature?.index ?? 0}`)
+      if (heading && (heading.name || heading.email) && !recipients.some(recipient => recipient.party === signer)) {
+        const { role, name, email } = heading
+        recipients.push({ party: signer, role, name, email, page, confidence: name && email ? 'high' : 'moderate' })
       }
       const bottom = mark.bottom + (mark.kind === 'line' ? 2 : 0)
       const at = place({ ...mark, page, top: mark.kind === 'box' ? mark.top : bottom - detectionHeights[type], bottom }, pageSizes)

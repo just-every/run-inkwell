@@ -13,9 +13,10 @@ test('PREP-006: company opt-in, six detected boxes and only accepted fields in t
     const pdfBase64 = Buffer.from(bytes).toString('base64')
     const suggest = async (options = {}) => {
       const response = await h.mf.dispatchFetch(h.origin + path + (options.query ?? ''), {
-        method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/pdf', ...options.headers }, body: bytes,
+        method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/pdf', ...options.headers }, body: options.bytes ?? bytes,
       })
       assert.equal(response.status, options.status ?? 200)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
       return response.json()
     }
     const count = async () => Number(await h.db.prepare('SELECT count(*) AS total FROM iw_envelopes').first('total'))
@@ -41,6 +42,12 @@ test('PREP-006: company opt-in, six detected boxes and only accepted fields in t
     assert.equal(suggestions.fields.length, targets.length, 'only the six recorded positions are proposed')
     assert.deepEqual(suggestions.recipients.map(({ party, name, email, page }) => ({ party, name, email, page })),
       parties.map(({ name, email }, party) => ({ party, name, email, page: party })))
+    const witnesses = await suggest({ bytes: await unmarkedAgreement({ sharedRole: true }) })
+    assert.deepEqual(witnesses.recipients.map(({ role, email }) => ({ role, email })), parties.map(({ email }) => ({ role: 'Witness', email })))
+    assert.ok(witnesses.fields.every(({ field }) => field.signer === field.page), 'two people with the same role receive separate field suggestions')
+    await h.post('/api/inkwell/contacts', { name: parties[0].name, email: 'another-mara@harbour.example' })
+    const ambiguous = await suggest({ headers: { 'content-type': 'Application/PDF; charset=binary' } })
+    assert.equal(ambiguous.recipients[0].email, '', 'an ambiguous contact name supplies no email')
     for (const target of targets) {
       const { field, confidence } = suggestions.fields.find(({ field }) => field.type === target.type && field.signer === target.signer) ?? {}
       assert.ok(field, `missing ${target.type} for party ${target.signer + 1}`)
@@ -70,6 +77,23 @@ test('PREP-006: company opt-in, six detected boxes and only accepted fields in t
     await h.command('account.document_detection', { enabled: true, healthcare: true })
     await suggest()
     assert.ok(!h.logs().some(log => log.includes('Harbour Studio service agreement') || log.includes(parties[0].name)))
+    const archive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+    const fresh = await harness({ mailProvider: null })
+    try {
+      assert.deepEqual((await fresh.send(path, undefined, fresh.owner)).value.policy, { enabled: false, healthcare: false })
+      await fresh.post('/api/inkwell/archive/restore', { archive })
+      const restored = (await fresh.send('/api/inkwell/envelopes/' + id, undefined, fresh.owner)).value.envelope
+      assert.deepEqual(restored.fields, saved.fields, 'all accepted field data survives the whole-installation archive')
+      assert.deepEqual((await fresh.send(path, undefined, fresh.owner)).value.policy, { enabled: false, healthcare: false })
+      await fresh.command('account.document_detection', { enabled: true, healthcare: false })
+      const result = await fresh.mf.dispatchFetch(fresh.origin + path, {
+        method: 'POST', headers: { origin: fresh.origin, cookie: fresh.owner, 'content-type': 'application/pdf' }, body: bytes,
+      })
+      assert.equal(result.status, 200)
+      assert.equal((await result.json()).recipients[0].email, '', 'another installation does not look up the source contact book')
+    } finally {
+      await fresh.close()
+    }
     await h.command('envelope.approve', { id, eligible: true })
     await suggest({ query: '?draft=' + id, status: 409 })
   } finally {
