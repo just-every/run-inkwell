@@ -1,8 +1,8 @@
 Inkwell uses Base’s shared door through its production Worker at `/mcp`,
 `/api/rer/agent-policy`, `/agents` and the native person approval and audit doors.
-MCP versions 2026-07-28 and 2025-11-25 use one registry. The runtime source is
-pinned to Base `2135c394939f4a737adabdc8003b0e667b31ac5a` (rer 0.2.91);
-the CLI dependency is separately pinned to released `@runeditrun/rer@0.2.91`.
+MCP versions 2026-07-28 and 2025-11-25 use one registry. The runtime is based on
+Base `2135c394939f4a737adabdc8003b0e667b31ac5a`. The CLI dependency is pinned to
+released `@runeditrun/rer@0.2.134`.
 
 The declared subset is tools, resources, policy, pause, audit and idempotency.
 The agreement-operations target also covers a seeded week, integrations,
@@ -106,6 +106,6 @@ gaps; they are not registered as placeholder tools or relabeled as device work.
 
 ## Verification coverage
 
-The released 0.2.91 verifier exercises all four tools against a disposable production build and the real migrations. The native journey checks preparation attribution, changed-argument replay refusal, real artifact integrity, narrow local credentials, revocation and indistinguishable missing records. The standalone production-installation harness passes 686 points. Unknown Business subjects and changed token email are explicit refusal probes; independent inactive/excluded sponsors, client erasure and cross-sponsor isolation remain separate gaps.
+The verifier exercises all four tools and the agreement resource against a disposable production build with real migrations. The native journeys check draft links, detail parity for an owner and a shared sender, byte limits, preparation attribution, changed-argument replay refusal, real artifact integrity and scope and revocation refusals.
 
 Archive exports keep snapshot ordering in an integer primary key rather than a named private index. Existing export jobs are repaired before the next archive is catalogued; retained downloads and erasure fences remain intact. Repeated exports therefore retain the product schema identity. The native Archive browser journey covers interrupted build and restore at desktop and phone widths.

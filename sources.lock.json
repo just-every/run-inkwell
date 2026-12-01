@@ -225,7 +225,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "1e2cd4b83de81559188d6d7ee654b851b6e8391decf006be3912a725741bf4d1",
+      "sha256": "7182e637e9ce4a9fad8a766e09c57cf421791d0817f1950ff354a1697cdf6560",
       "executable": false
     },
     "docs/agent-workflows.md": {
@@ -2945,7 +2945,7 @@
       "executable": false
     },
     "src/modules/agent-door/page-words.ts": {
-      "sha256": "74ea381fb309e077771b5614cc491badfe54012b027e8148e9368778be7b280b",
+      "sha256": "1857bf154954733c0081e71cf6b1bb610e0df44948846bd5ac45371ff883bad6",
       "executable": false
     },
     "src/modules/agent-door/pages.ts": {
@@ -5893,7 +5893,7 @@
       "executable": false
     },
     "tests/agent-door-journey.mjs": {
-      "sha256": "b95ed87adbf673fae43d3a5e0d02cb8ee30262eea1b187c2447da22cb02a9653",
+      "sha256": "0d289cd2b31066b6d1e90d7ce70076adab5d4cd63bb01a22cb672a4a300edd44",
       "executable": false
     },
     "tests/agent-door.test.mjs": {

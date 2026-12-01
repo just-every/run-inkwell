@@ -126,6 +126,9 @@ export async function agreementResourcesJourney(harness) {
     assert.equal(refused.value.error.data.code, 'budget_exhausted')
     assert.equal(refused.value.result, undefined)
     assert.equal(JSON.stringify(refused.value).includes(input.title), false)
+    const activity = await app.send('/agents', undefined, app.owner)
+    assert.equal(activity.status, 200)
+    assert.match(activity.value, /the request exceeded its budget/)
     await app.command('envelope.unshare', { id, operatorId: actor.id })
     await assertHidden()
   } finally {
