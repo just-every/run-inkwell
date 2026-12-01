@@ -37,14 +37,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
-      if (path === '/api/rer/agent-policy') {
-        const response = await adoptPolicy(rt, request)
-        if (response.ok) {
-          const state = await policyState(rt)
-          await appendEvents(rt, [{ type: 'policy.adopted', uri: `${options.origin}/agents/policy/${state.seq}`, actor: { kind: 'business' }, data: { seq: state.seq, revision: state.revision } }])
-        }
-        return response
-      }
+      if (path === '/api/rer/agent-policy') return adoptPolicy(rt, request)
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
       if (path === '/agents' || /^\/agents\/approvals\/[^/]+$/.test(path)) {

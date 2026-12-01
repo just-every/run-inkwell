@@ -77,6 +77,9 @@ A person reviews the resulting prepared envelope in the workspace and approves
 it. Revoke the token in the same tab when finished. Tokens and signer codes must
 never go in source control, shell history, logs or screenshots.
 
+Agents connected through Business can follow an agreement live and replay
+missed status changes from a cursor. See [Company agents](docs/agent-door.md#follow-an-agreement).
+
 ## Move in
 
 Import Docusign envelope history from an Envelope Recipient Report CSV using

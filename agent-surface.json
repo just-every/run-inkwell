@@ -8,7 +8,9 @@
     "policy",
     "pause",
     "audit",
-    "idempotency"
+    "idempotency",
+    "events",
+    "subscriptions"
   ],
   "tools": [
     {
@@ -62,6 +64,17 @@
         "RECORD-001",
         "RECORD-002"
       ]
+    },
+    {
+      "name": "inkwell.events.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BASE-AGENT-010"
+      ]
     }
   ],
   "notTools": [
@@ -93,9 +106,7 @@
       "reason": "screen"
     }
   ],
-  "resources": [
-    "inkwell://agreements/{id}"
-  ],
+  "resources": ["inkwell://agreements/{id}", "inkwell://agreement/{id}"],
   "witness": {
     "tool": "inkwell.workspace.snapshot",
     "args": {}
@@ -168,6 +179,17 @@
           "standard"
         ],
         "confirmExternal": true
+      },
+      "resource": {
+        "uriTemplate": "inkwell://agreement/{id}",
+        "state": {
+          "id": {
+            "$from": "prepare",
+            "pointer": "/id"
+          },
+          "version": 1,
+          "status": "prepared"
+        }
       }
     },
     {
@@ -222,35 +244,17 @@
       ]
     },
     {
-      "id": "local-prepare",
-      "tool": "inkwell.drafts.prepare.prep_001",
-      "client": "local",
-      "args": {
-        "$fixture": "preparation",
-        "pointer": ""
-      },
+      "id": "events",
+      "tool": "inkwell.events.list",
+      "args": {},
       "expect": [
         {
           "class": "standard",
           "facts": {
             "measure": 1
           }
-        },
-        {
-          "class": "sensitive",
-          "facts": {
-            "measure": 1,
-            "kind": "agreement"
-          }
         }
-      ],
-      "inject": {
-        "internal": true,
-        "classes": [
-          "standard"
-        ],
-        "confirmExternal": true
-      }
+      ]
     }
   ],
   "spend": {

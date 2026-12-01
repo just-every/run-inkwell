@@ -13,6 +13,19 @@ export async function afterStep({ step, args, result, tool, phase }) {
     assert.equal(attribution.actor, `${attribution.preparedBy.agent.name} for ${attribution.preparedBy.for.name}`)
     assert.ok(attribution.preparedBy.agent.id)
     assert.ok(attribution.preparedBy.for.id)
+
+    // The verifier snapshots a declared write with the same credential. Keep the
+    // preparation-only credential narrow and witness its effect as Business.
+    const local = await tool(step.tool, { ...args, idempotency_key: crypto.randomUUID() }, { client: 'local' })
+    const localId = local.result?.structuredContent?.id
+    assert.equal(local.status, 200)
+    assert.ok(localId)
+    assert.equal(local.result.content.some(item => item.type === 'resource_link'), false)
+    assert.equal((await tool('inkwell.events.list', {}, { client: 'local' })).status, 403)
+    const events = await tool('inkwell.events.list', {})
+    const created = events.result.structuredContent.events.find(event => event.uri === 'inkwell://agreement/' + localId)
+    assert.equal(created?.actor.kind, 'agent')
+    assert.equal(created.actor.agent.id, latestLocalAgent)
   }
   if (step.id === 'verify') assert.equal(result.ok, true, 'native artifact and chain verification')
 }
@@ -69,7 +82,7 @@ export async function agreementResourcesJourney(harness) {
     const read = (token, uri, requestState) => mcp(token, 'resources/read', { uri, requestState })
     const list = await mcp(senderToken, 'resources/templates/list')
     assert.equal(list.status, 200)
-    assert.deepEqual(list.value.result.resourceTemplates.map(item => item.uriTemplate), ['inkwell://agreements/{id}'])
+    assert.deepEqual(list.value.result.resourceTemplates.map(item => item.uriTemplate), ['inkwell://agreements/{id}', 'inkwell://agreement/{id}'])
     assert.deepEqual((await mcp(prepareOnly, 'resources/templates/list')).value.result.resourceTemplates, [])
 
     const input = { ...await agreementPreparation('customer draft'), idempotency_key: crypto.randomUUID() }

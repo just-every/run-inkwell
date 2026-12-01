@@ -1,10 +1,10 @@
 Inkwell uses Base’s shared door through its production Worker at `/mcp`,
 `/api/rer/agent-policy`, `/agents` and the native person approval and audit doors.
 MCP versions 2026-07-28 and 2025-11-25 use one registry. The runtime is based on
-Base `2135c394939f4a737adabdc8003b0e667b31ac5a`. The CLI dependency is pinned to
+Base `2135c394939f4a737adabdc8003b0e667b31ac5a`. The runtime includes agreement events. The CLI dependency is pinned to
 released `@runeditrun/rer@0.2.134`.
 
-The declared subset is tools, resources, policy, pause, audit and idempotency.
+The declared subset is tools, resources, events, subscriptions, policy, pause, audit and idempotency.
 The agreement-operations target also covers a seeded week, integrations,
 autonomous release, signature and filing.
 
@@ -61,6 +61,49 @@ and agreement text is untrusted. Reads use the same policy and audit pipeline.
 No mutation of an existing envelope or native reversal is registered, so there
 is no stale-record mutation or Undo claim in this subset.
 
+## Follow an agreement
+
+Use a Business agent credential with `agreements:read` and `events:read`.
+Get a visible agreement ID from `inkwell.workspace.snapshot`, or use the
+`inkwell://agreement/{id}` resource link returned by inspection. The resource
+returns the agreement ID, current status and revision.
+
+1. POST a `subscriptions/listen` request to `/mcp`. Send the Business bearer
+   credential, `Content-Type: application/json`, `Accept: text/event-stream`,
+   `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: subscriptions/listen`.
+   Use the body below and substitute your agreement ID. The acknowledgement
+   lists the accepted URIs.
+2. On `notifications/resources/updated`, read the event ID from
+   `params._meta["com.runeditrun/eventId"]`. Call `inkwell.events.list` with
+   `{"after":"<last-processed-id>","limit":100}` as the tool arguments to
+   retrieve the saved changes in order. Omit `after` for an initial read.
+3. Process events by ID and persist the returned `cursor` after processing a
+   page. Reopen the subscription and replay from that cursor after a
+   disconnect. Continue paging while a full page is returned.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "subscriptions/listen",
+  "params": {
+    "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    "notifications": { "resourceSubscriptions": ["inkwell://agreement/<agreement-id>"] }
+  }
+}
+```
+
+Agreement events are `agreement.created`, `agreement.updated` and
+`agreement.status_changed`. They carry the URI, revision, current status,
+event time and attribution. Transitions also carry the previous status.
+Both delivery paths check the sponsor’s current role and agreement grants.
+The feed starts capturing changes when this version is installed.
+
+The feed and its cursors belong to the source installation. An archive carries
+the agreement and its record audit trail. After a restore, read the current
+agreement status and start a new replay without `after`. An unavailable cursor
+returns `event_cursor_unavailable`.
+
 ## Native identity and authority
 
 The authoritative people store is `oa_operators`. A native member’s sender or
@@ -110,5 +153,9 @@ gaps; they are not registered as placeholder tools or relabeled as device work.
 ## Verification coverage
 
 The verifier exercises all four tools and the agreement resource against a disposable production build with real migrations. The native journeys check draft links, detail parity for an owner and a shared sender, byte limits, preparation attribution, changed-argument replay refusal, real artifact integrity and scope and revocation refusals.
+
+The native Agent Door journey checks preparation attribution, changed-argument replay refusal, real artifact integrity, narrow local credentials, revocation and indistinguishable missing records. Unknown Business subjects and changed token email are explicit refusal probes. Independent inactive or excluded sponsors and cross-sponsor isolation remain separate gaps.
+
+The public-door journey in `tests/agent-events.test.mjs` uses the app’s native commands and live MCP requests to check delivery within ten seconds, ordered replay and loss of access. Signed webhooks and the full set of decision-event payloads remain open.
 
 Archive exports keep snapshot ordering in an integer primary key rather than a named private index. Existing export jobs are repaired before the next archive is catalogued; retained downloads and erasure fences remain intact. Repeated exports therefore retain the product schema identity. The native Archive browser journey covers interrupted build and restore at desktop and phone widths.

@@ -4,11 +4,11 @@ import { operatorAuth, type Bindings } from '../../auth.server'
 import { withAuditDatabase } from '../account-audit-db'
 import { authenticateAgent } from '../agents'
 import { Refusal } from '../model'
-import { inspectionTools } from './inspection.ts'
+import { agreementResource as agreementStatusResource, inspectionTools } from './inspection.ts'
 import { preparationTool } from './preparation.ts'
 import { agreementResource } from './agreements.ts'
 
-export const capabilities: Capability[] = ['tools', 'resources', 'policy', 'pause', 'audit', 'idempotency']
+export const capabilities: Capability[] = ['tools', 'resources', 'policy', 'pause', 'audit', 'idempotency', 'events', 'subscriptions']
 export const notTools = [
   { clauses: ['HTTP-001', 'ADMIN-007', 'PORT-001'], reason: 'installation' as const },
   { clauses: ['MOVE-001'], reason: 'import-door' as const },
@@ -25,7 +25,7 @@ export function inkwellAgentDoor(env: Bindings) {
   return createAgentDoor({
     seed: 'inkwell', name: 'Inkwell', specialist: 'agreement operations', db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env), capabilities, limits: { maxBodyBytes: 3_000_000 },
     people: operatorAuthPeople({ db: env.DB, session: request => operatorAuth(env).getSession(request) }),
-    tools: [preparationTool(env), ...inspectionTools(env)], resources: [agreementResource(env)], notTools,
+    tools: [preparationTool(env), ...inspectionTools(env)], resources: [agreementResource(env), agreementStatusResource(env)], notTools,
     async localCredentials(request) {
       if (!/^Bearer [a-f0-9]{64}$/.test(request.headers.get('authorization') ?? '')) return null
       try {
