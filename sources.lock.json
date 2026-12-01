@@ -6386,7 +6386,7 @@
       "executable": false
     },
     "tests/journeys/embedding.mjs": {
-      "sha256": "45ea9af7df6058860077377d789c9702f0809d4f6966c86fe15537861121e474",
+      "sha256": "b71b6c1b32887bcd6b52f6137638d28c25e6d008e6cb9ece87a87bb838d56d2b",
       "executable": false
     },
     "tests/journeys/envelope-detail.mjs": {

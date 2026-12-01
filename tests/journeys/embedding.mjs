@@ -61,7 +61,14 @@ try{
   await frame.getByRole('button',{name:'Email me a code',exact:true}).waitFor()
   const visibleLocation=await frame.locator('body').evaluate(()=>location.href)
   assert.notEqual(visibleLocation,launchUrl,'redemption removes the launch credential from the visible location')
-  assert.equal(await frame.locator('body').evaluate((el,secret)=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>value.includes(secret)),new URL(launchUrl).pathname.split('/').at(-1)),false,'launch credentials never enter browser storage')
+  const storedCredential=await frame.locator('body').evaluate((_,secret)=>{
+   for(const name of ['localStorage','sessionStorage']){
+    try{if(Object.values(window[name]).some(value=>value.includes(secret)))return true}
+    catch(error){if(error.name!=='SecurityError')throw error}
+   }
+   return false
+  },new URL(launchUrl).pathname.split('/').at(-1))
+  assert.equal(storedCredential,false,'launch credentials never enter any storage available to the frame')
   const popupPromise=page.waitForEvent('popup');await page.evaluate(url=>{window.open(url)},app.origin+'/payment-return');const popup=await popupPromise;await popup.setViewportSize({width,height:width===390?844:1000});await popup.waitForLoadState();await popup.evaluate(origin=>opener.postMessage({type:'inkwell.signed'},origin),allowedOrigin);await page.evaluate(()=>postMessage({type:'inkwell.signed'},location.origin));assert.deepEqual(await events(page),[],'wrong event origin and source window are ignored');await popup.screenshot({path:join(proof,`${width}-native-continuation.png`),fullPage:true});await axe(popup,'Payment return '+width);await popup.close()
   await frame.getByRole('button',{name:'Email me a code',exact:true}).click()
   await frame.getByRole('status').filter({hasText:'Code sent. Check your email.'}).waitFor()
