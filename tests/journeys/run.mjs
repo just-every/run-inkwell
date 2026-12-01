@@ -7,6 +7,7 @@ const groups = [[
  "tests/journeys/routing.mjs",
  "tests/journeys/healthcare.mjs",
  "tests/journeys/forms.mjs",
+ "tests/journeys/two-factor.mjs",
  "tests/journeys/embedding.mjs",
  "tests/journeys/payments.mjs"
 ], [

@@ -26,6 +26,7 @@ import { isLocalCli } from './local-cli.mjs';
 import { devAdmitted } from './dev-admission.mjs';
 import { oneClickAccounts } from './accounts/one-click.mjs';
 import { delegatedAdministration } from './accounts/delegated.mjs';
+import { createTwoFactor } from './identity/two-factor/index.mjs';
 
 export { STEP_UP_ACTIONS, STEP_UP_SECONDS } from './identity/email-link/index.mjs';
 export function createOperatorAuth(options) {
@@ -34,9 +35,11 @@ export function createOperatorAuth(options) {
   if (typeof clientIp !== 'function') throw new AuthError('client_ip_required', 503);
   if (!hooks || typeof hooks !== 'object' || ['beforeMagicLink', 'afterConfirm', 'audit'].some(name => hooks[name] !== undefined && typeof hooks[name] !== 'function')) throw new AuthError('invalid_configuration', 503);
   if (Object.hasOwn(options, 'accounts') || Object.hasOwn(options, 'proofs')) return createNativeAuth({ db, config, accounts: nativeAccounts, proofs, mailSender, clientIp, clock, hooks, fetch, waitUntil, businessSettings: options.businessSettings });
-  const store = new AuthStore(db);
+  const store = new AuthStore(db, { twoFactor: config.twoFactor });
   const sessions = oaSessions({ config, store, clock });
-  const { hash, newSession, completed, authenticate } = sessions;
+  const { hash, newSession, completed } = sessions;
+  const twoFactor = config.twoFactor ? createTwoFactor({ config, store, clock, authenticatePrimary: sessions.authenticate, hash }) : undefined;
+  const authenticate = twoFactor?.authenticate ?? sessions.authenticate;
   const accounts = createOaAccounts({ config, store, clock, sessions, rolePolicy });
   const admission = createAdmission({ accounts, config, clock, hooks });
   const policyVersion = async () => (await store.first('SELECT generation FROM oa_auth_settings WHERE singleton=1'))?.generation ?? -1;
@@ -91,6 +94,7 @@ export function createOperatorAuth(options) {
     ...emailChange({ config, store, clock, authenticate, requireFreshProof }),
     ...displayNameChange({ config, store, clock, authenticate }),
     presentation: config.branding,
+    twoFactor,
     oneClick: oneClickAccounts({ config, store, clock, sessions, authorizedLink, requireRoute, afterConfirm: admission.afterConfirm }),
     emailSignInAvailable: Boolean(mailSender),
     /** Identity providers (null when none is configured): routes, the sign-in page's list and owner actions. */

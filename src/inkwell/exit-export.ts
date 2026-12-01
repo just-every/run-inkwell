@@ -14,7 +14,7 @@ export async function exportActor(request:Request,env:Bindings):Promise<Actor>{
  insist(!request.headers.has('authorization'),'Use a member session for document exports.',403)
  const session=await operatorAuth(env).getSession(request);insist(session,'Sign in to export documents.',401);insist(['owner','admin'].includes(session.operator.role),'Only an owner or admin exports documents.',403)
  if(request.method!=='GET')insist(request.headers.get('origin')===env.AUTH_ORIGIN,'The request origin was refused.',403)
- return{id:session.operator.id,name:session.operator.displayName,email:session.operator.email,role:session.operator.role as 'owner'|'admin',version:session.operator.version,sessionId:session.id}
+ return{id:session.operator.id,name:session.operator.displayName,email:session.operator.email,role:session.operator.role as 'owner'|'admin',version:session.operator.version,sessionId:session.id,sessionSecondFactor:session.secondFactor}
 }
 async function* rows(db:D1Database,job:string,kind:string){for(let offset=0;;offset+=32){const batch=(await db.prepare('SELECT id,data,data AS value FROM iw_exit_snapshot_records WHERE job=? AND kind=? ORDER BY id LIMIT 32 OFFSET ?').bind(job,kind,offset).all<any>()).results;if(!batch.length)break;yield* batch}}
 export function discardExitQueries(job:string){return[...discardSnapshotQueries(job),{sql:'DELETE FROM iw_exit_members WHERE job=?',params:[job]},{sql:"UPDATE iw_exit_exports SET state='discarded' WHERE id=?",params:[job]}]}

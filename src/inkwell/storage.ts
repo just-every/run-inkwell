@@ -2,6 +2,7 @@
 // current-version facts are rechecked in the same atomic D1 batch as writes.
 import { insist, Refusal, id, type Actor, type Env, type Envelope } from './model'
 import { noticeWrites } from './notices'
+import { admittedFactorSql } from '../modules/operator-auth/identity/two-factor/store.mjs'
 export interface Guard { sql: string; values: unknown[] }
 /** A Base member's Inkwell role (ACCESS-001): sender or viewer, viewer when none was chosen. */
 export const memberRoleSql = (operator: string) => `COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=${operator}),'viewer')`
@@ -12,7 +13,7 @@ export function roleGuard(actor: Actor, roles = ['owner', 'admin', 'sender']): G
  const values: unknown[] = [actor.id, actor.version, ...base, ...member]
  if (actor.apiKeyId) return { sql: sql + " AND EXISTS(SELECT 1 FROM iw_api_keys k WHERE k.id=? AND k.member_id=? AND k.member_version=? AND k.member_role=? AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND k.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?))", values: [...values, actor.apiKeyId, actor.id, actor.version, actor.role, new Date().toISOString(), actor.apiKeyScope] }
  if (actor.agentId) return { sql: sql + ' AND EXISTS(SELECT 1 FROM iw_agents WHERE id=? AND owner_id=? AND owner_version=? AND revoked_at IS NULL)', values: [...values, actor.agentId, actor.id, actor.version] }
- if (actor.sessionId) return { sql: sql + ' AND EXISTS(SELECT 1 FROM oa_sessions WHERE id=? AND operator_id=? AND operator_version=? AND revoked_at IS NULL AND expires_at>?)', values: [...values, actor.sessionId, actor.id, actor.version, Date.now()] }
+ if (actor.sessionId) return { sql: sql + ` AND EXISTS(SELECT 1 FROM oa_sessions s WHERE s.id=? AND s.operator_id=? AND s.operator_version=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.second_factor IS ? AND ${admittedFactorSql('s')})`, values: [...values, actor.sessionId, actor.id, actor.version, Date.now(), actor.sessionSecondFactor ?? null] }
  return { sql, values }
 }
 export function guardStatements(db: D1Database, guards: Guard[]) { const key = id(); return { check: db.prepare(`INSERT INTO iw_guards(id,ok) VALUES(?,CASE WHEN ${guards.map(g => `(${g.sql})`).join(' AND ') || '1'} THEN 1 ELSE 0 END)`).bind(key, ...guards.flatMap(g => g.values)), clear: db.prepare('DELETE FROM iw_guards WHERE id=?').bind(key) } }

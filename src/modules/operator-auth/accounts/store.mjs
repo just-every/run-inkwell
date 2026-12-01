@@ -2,12 +2,13 @@ import { deny } from '../errors.mjs';
 import { auditDomainRule } from './domain-audit.mjs';
 import { policyActorFence } from '../scheduled/fence.mjs';
 import { providerPinFence, recordProviderPin } from './provider-pin.mjs';
+import { admittedFactorSql } from '../identity/two-factor/store.mjs';
 // D1 batches are transactions. All decisions that grant a session or mutate
 // operator authority are repeated inside the same database transaction.
 // RETURNING keys witness each write; D1 meta.changes also counts trigger writes.
 export const operatorColumns = 'id, email, display_name AS displayName, role, status, version, created_at AS createdAt';
 export class AuthStore {
-  constructor(db) { this.db = db; }
+  constructor(db, { twoFactor = false } = {}) { this.db = db; this.twoFactor = twoFactor; }
   statement(sql, args = []) { return this.db.prepare(sql).bind(...args); }
   async first(sql, args = []) { return this.statement(sql, args).first(); }
   async run(sql, args = []) { return this.statement(sql, args).run(); }
@@ -44,13 +45,14 @@ export class AuthStore {
   }
   // Snapshot authorization fence: both actor session and operator authority must
   // still be valid when the SQL mutation executes, not merely when JS checked it.
-  actorFence(actor, now) {
+  actorFence(actor, now, { primaryOnly = false } = {}) {
     const policy = policyActorFence(actor);
     if (policy) return policy;
     const pin = providerPinFence(actor.providerPin);
     return { sql: `${pin.sql} AND EXISTS(SELECT 1 FROM oa_sessions a JOIN oa_operators ao ON ao.id=a.operator_id
       WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND ao.status='active'
       AND a.operator_version=ao.version AND ao.id=? AND ao.version=?
+      AND ${this.twoFactor && !primaryOnly ? admittedFactorSql('a') : '1'}
       AND (a.kind!='oidc' OR EXISTS(SELECT 1 FROM oa_provider_sessions p JOIN oa_auth_settings c ON c.singleton=1 AND c.idp_sign_in=1 AND c.generation=p.generation WHERE p.session_id=a.id)))`, args: [...pin.args, actor.hash, now, actor.operator.id, actor.operator.version] };
   }
   async token(input, actor) {

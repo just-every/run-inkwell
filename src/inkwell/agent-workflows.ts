@@ -37,7 +37,7 @@ export async function requestInformation(env:Env,actor:Actor,input:Data) {
  if(kind==='title')insist(field&&before.signers[field.signer].email===recipient,'Ask the current client signer for their missing title.')
  else insist(!(await attachmentRows(env,before.id)).some(s=>s.label==='W-9'),'The W-9 is already attached.',409)
  insist(!(await stored(env,before.id)).some(r=>r.kind===kind&&r.fieldId===field?.id&&['pending','sending','sent','uncertain'].includes(r.state)),'This question is already outstanding.',409)
- const key=id(),at=now(),question=kind==='title'?'What is your signing title? Reply with only your title.':'Please reply with the missing W-9 as one PDF attachment.',data={kind,recipient,fieldId:field?.id,originalSha256:before.originalSha256,actor:{...actor,sessionId:undefined},at,question},after=structuredClone(before)
+ const key=id(),at=now(),question=kind==='title'?'What is your signing title? Reply with only your title.':'Please reply with the missing W-9 as one PDF attachment.',data={kind,recipient,fieldId:field?.id,originalSha256:before.originalSha256,actor:{...actor,sessionId:undefined,sessionSecondFactor:undefined},at,question},after=structuredClone(before)
  await appendEvent(after,'agent.information_requested',actor.id,{request:key,kind,agent:'deterministic v1'})
  await commitEnvelope(env,before,after,actor,[env.DB.prepare('INSERT INTO iw_agent_requests VALUES(?,?,?,?)').bind(key,before.id,JSON.stringify({...data,actor:undefined}),'pending'),env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,envelope_id,kind,data) VALUES(?,?,?,?,?)').bind(key,await sha256(await capability(env,key)),before.id,'information',JSON.stringify(data))])
  // Durable claim precedes the sole outbound attempt. Uncertain delivery is never retried automatically.
@@ -52,7 +52,7 @@ export async function configureInbound(env:Env,actor:Actor,input:Data) {
  if(input.revoke){await atomic(env.DB,[roleGuard(actor,['owner'])],[env.DB.prepare("UPDATE iw_agent_work_caps SET state='revoked' WHERE kind='inbound'")]);return{revoked:true}}
  insist(input.approve===true,'Explicitly grant inbound preparation.');const role=text(input.role,'a business signing role',100),memberId=text(input.memberId,'an internal signer'),forwarder=email(input.forwarder),returnTo=email(input.returnTo)
  const member=await env.DB.prepare("SELECT id,display_name,email,version FROM oa_operators o WHERE id=? AND status='active' AND (role IN ('owner','admin') OR (role='member' AND COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=o.id),'viewer')='sender'))").bind(memberId).first<Data>();insist(member,'Choose an active internal signer with sender authority.')
- const key=id(),data={actor:{...actor,sessionId:undefined},role,member,forwarder,returnTo,allowReturn:input.allowReturn===true,at:now()}
+ const key=id(),data={actor:{...actor,sessionId:undefined,sessionSecondFactor:undefined},role,member,forwarder,returnTo,allowReturn:input.allowReturn===true,at:now()}
  await atomic(env.DB,[roleGuard(actor,['owner'])],[env.DB.prepare("UPDATE iw_agent_work_caps SET state='revoked' WHERE kind='inbound'"),env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,kind,data) VALUES(?,?,?,?)').bind(key,await sha256(await capability(env,key)),'inbound',JSON.stringify(data))])
  return {grantId:key,address:await address(env,key),role,memberId,allowReturn:data.allowReturn}
 }
