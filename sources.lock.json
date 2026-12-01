@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "8c983b40d857bc817f50a72d488b8c6fb87013057c95e225fb5e522073daa5ce",
+      "sha256": "3e8093542db6e4890a6e573f4328027bc24e7e693d0df75ef6653be3f831bc39",
       "executable": false
     },
     "docs/bulk-send.md": {
@@ -317,7 +317,15 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "0c0e1877b5804a56115c2e0948ad0648a6cee909de9f3f89c252c42fa2ffacb3",
+      "sha256": "66b5426413278e5aac91e94452402df5f6b7ba87c1850976d0d9fe75cf4b8f12",
+      "executable": false
+    },
+    "docs/team-access.md": {
+      "sha256": "5d64e302a7fa29dca9df2a78dc0525cebf3f15289e183c19d42d435f887a3adc",
+      "executable": false
+    },
+    "docs/upgrading.md": {
+      "sha256": "93aca2f04a3aece2071f7c4767dfe0388d5790483f6b7065b356c7a9dd26eaec",
       "executable": false
     },
     "docs/verify-and-download.md": {
@@ -326,6 +334,18 @@
     },
     "edition.json": {
       "sha256": "eec823f17eb42702f4016bf07732e327955f13aaf073fb4dc0fb526ca93cf201",
+      "executable": false
+    },
+    "examples/northwind-freight/local-answers.json": {
+      "sha256": "e7c735aca12d8bf066df23ac81200df39eb63fd7297136048190341125446322",
+      "executable": false
+    },
+    "examples/northwind-freight/make-rate-confirmation.mjs": {
+      "sha256": "33b71d507487d9ca52ea14666b7b54f58a2dc1e37540421f66d3690db757e8f0",
+      "executable": false
+    },
+    "examples/northwind-freight/README.md": {
+      "sha256": "e15efadbc072d042229f49e3532d89665b193ab995b5838ff09687589b810952",
       "executable": false
     },
     "examples/test-mode-flow.mjs": {
@@ -729,7 +749,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "1838433ce4543421546d5c335c40d25517a375c7baba154f03ca3eba871d0fea",
+      "sha256": "6f5df11f199a5c0c124515a2333f2b68724e0b653587cfeb6f4d008aedb051e2",
       "executable": false
     },
     "package.json": {
@@ -893,7 +913,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6d7283ba51f879579904912fe74266c4e88725e3a4ed15b4c2408eea52217d95",
+      "sha256": "b6fd0d990dde33318c7060eda6c86e66da3773cff239bc32455475f1d271e0aa",
       "executable": false
     },
     "RELEASE.json": {
@@ -5741,7 +5761,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "576872237d4839684bd86f8ebdb86a0ee6e8083e813bdf839b85d338ab71f3b7",
+      "sha256": "322b135c9031cc297a3f20661c2fb001cb80d559cf6465bd1d92c0369d230e00",
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
@@ -6137,7 +6157,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "6f5b5b9937a5e85b605c53197a84fc87e75db9924e9de0b93f524bc1d18ef98b",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
@@ -6150,6 +6170,10 @@
     },
     "tests/journeys/sms.mjs": {
       "sha256": "d54fd4aecc2e3273b4b4e54d8748edd66e38ce52ebeb8a03fc00b75282bd21b7",
+      "executable": false
+    },
+    "tests/journeys/team-access.mjs": {
+      "sha256": "bd8300b4b6908fcac80621789e027589cbee7a1ab411ff0cef2d17c4f4354913",
       "executable": false
     },
     "tests/journeys/template-composition.mjs": {

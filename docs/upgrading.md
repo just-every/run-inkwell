@@ -1,5 +1,3 @@
-# Upgrade an adapted Inkwell
-
 Keep a Git remote named `upstream` pointing at the seed and record the upstream
 tag or commit your company started from. Use the release's tag for a planned
 update. Read `CHANGELOG.md` and `RELEASE.json` at that tag for the migration
@@ -32,22 +30,39 @@ Use `git merge --abort` if you need to stop a merge before committing.
 - Retain upstream tool pins and release metadata together. If both sides edited
   a generated file such as `sources.lock.json`, resolve its source inputs
   first, then regenerate it and check it with the edition-authoring CLI from
-  the installed, pinned `@runeditrun/rer` package.
+  the installed, pinned `@runeditrun/rer` package:
+
+  ```sh
+  node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+  node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
+  ```
+
 - Preserve the `signatures/inkwell` project ID and the names and bytes of every
   migration already applied to your installation. Resolve overlapping new
   migrations before applying either version. Do not change an applied migration
   to make Git happy.
 
+In the Northwind rehearsal, merging `v0.1.0` to `v0.1.1` kept the example
+files and saved branding and merged the generated lock cleanly. This release
+changed no migrations. A separate rehearsal that also changed the seed's
+`package.json` version on the business side conflicted on that line. Keep
+company recipe versions in business-owned files.
+
 ## Prove recovery before updating the installation
 
 Pause writes and scheduled work before taking the final backup. Keep the old
 revision, a restorable archive, the newest erasure journal and the private
-installation settings. Follow [backup and restore](backup-and-restore.md) to
+installation settings. Follow [backup and restore](/docs/backup-and-restore) to
 restore custody into a fresh checkout of the candidate, then complete owner
-setup and reapply the business settings. Test one known record's hashes, a new
-draft from your template, and a second person's actual role. Run `rer verify`
-from the candidate with dev stopped. A successful merge alone does not apply
-migrations, prove recovery or check role access.
+setup and reapply the business settings. If it rejects the archive because of
+schema or migration compatibility, first restore into a fresh checkout of the
+source release. Stop that app, merge the candidate in that rehearsal checkout
+and run setup with the saved owner to apply its forward migrations.
+
+Test one known record's hashes, a new draft from your template, and a second
+person's actual role. With dev stopped, run `rer verify` in the candidate.
+Review the staged merge, stage any conflict resolutions and regenerated lock,
+then commit the merge.
 
 For an existing local checkout, stop dev, take the backup and run
 `rer setup --owner-email <saved-owner-email>` on the merged revision to build

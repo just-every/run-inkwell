@@ -63,10 +63,12 @@ Do not use it for documents excluded from electronic signing. The certificate
 records the actual email-code check, consent and sequence; it is not KYC or
 notarization. An unfinished envelope can be voided with a recorded reason.
 
-Owner/admin roles can prepare, approve and void. Members can read native
-records. Only the owner manages agent credentials, move-in, backup/restore and
-erasure. Server handlers enforce these boundaries independently of the UI.
-Identity settings are linked from the workspace.
+## Add a teammate
+
+Invite them from **Settings → People**. After they accept, choose their role.
+A Viewer reads every native envelope. A Sender works on their own envelopes and
+can access records explicitly shared with them. See [add a teammate](docs/team-access.md)
+for the invitation, sharing and restore steps.
 
 ## Agent preparation
 
@@ -106,7 +108,8 @@ formats, empty-destination steps, excluded settings and erasure journal.
 
 Use the [upgrade guide](docs/upgrading.md) to merge a tagged release, rehearse
 with a private backup and verify your business settings and access before
-updating the installation.
+updating the installation. The [Northwind Freight example](examples/northwind-freight/README.md)
+uses the same process with a branded setup, a load number and a reminder rule.
 
 ## Deploy to your Cloudflare account
 

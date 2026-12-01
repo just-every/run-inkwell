@@ -5,6 +5,8 @@
       "pages": [
         { "slug": "overview", "title": "Overview", "file": "overview.md", "summary": "What Inkwell is, how an envelope moves from prepared to completed, and who can do what." },
         { "slug": "getting-started", "title": "Getting started", "file": "getting-started.md", "summary": "Start Inkwell on your computer with one line, and finish setup as the owner." },
+        { "slug": "team-access", "title": "Add a teammate", "file": "team-access.md", "summary": "Invite a member, choose a role, share records and verify access." },
+        { "slug": "upgrading", "title": "Upgrade an adapted copy", "file": "upgrading.md", "summary": "Merge a tagged seed release, rehearse recovery and check your business settings." },
         { "slug": "deploy", "title": "Deploy to Cloudflare", "file": "deploy.md", "summary": "Put Inkwell on your own Cloudflare account with a mail provider for invitations." }
       ]
     },

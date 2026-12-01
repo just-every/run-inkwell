@@ -12,7 +12,8 @@ const groups = [[
 ], [
  "tests/journeys/import-retention.mjs",
  "tests/journeys/freeform.mjs",
- "tests/journeys/sms.mjs"
+ "tests/journeys/sms.mjs",
+ "tests/journeys/team-access.mjs"
 ], [
  "tests/journeys/accessible-signing.mjs",
  "tests/journeys/mobile-sending.mjs",
