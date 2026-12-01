@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "42c13c34b969dfdcd021b05e2166047147348a951301838a6b154e4df2904b8e",
+      "sha256": "04559f1827023526b39f2548df880fa12056910d3cead36c6a0bac0eb8cf715c",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f657eed0ceae65b45b6ae7b5992176e1b78bae8a4e31d926ea0c1e5e888b31d2",
+      "sha256": "9e51711f44a4928e8ce6ae5b566cf860c345265f8213bca120a68cad6dbb3a8b",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "db11e166fe1c3bb6409efe14bb0d6c5c20634828f85ccbd88a551ee858b0afe8",
+      "sha256": "9e8794016744cdb13a3aeb2d8170586072acf5c0011ab088330aa199790b4f45",
       "executable": false
     },
     "docs/deploy.md": {
@@ -1901,7 +1901,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "0db61f43b0743eae80ec59870e3f2b4931485739983dc8d8d452a84b78b7bafe",
+      "sha256": "13c3ba108acd5b54cfd25d09c5e0d5ab8efcc0a9ddeb83413e6efc8941a899f8",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -2577,7 +2577,7 @@
       "executable": false
     },
     "src/inkwell/signing-auth.ts": {
-      "sha256": "49a99e7ab284285e440ea6510cfc4f175c046cd19eaffafada1a0ad9673df936",
+      "sha256": "b3ee8eff509e508fa12a10810ba2b40fdcb5820b8b8eb44106371208b4d9f7c0",
       "executable": false
     },
     "src/inkwell/signing-groups.ts": {
@@ -5805,7 +5805,7 @@
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "fd2a50ba7c26a9488acf5b72058337be71b07855d0ea4637f1981f9bcd343fde",
+      "sha256": "0637b4b36996f025e9a312ffcae309097faa436a6a976af1dc5bf5b55bca10d1",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {
@@ -5825,7 +5825,7 @@
       "executable": false
     },
     "src/ui/sms-authentication.tsx": {
-      "sha256": "f0428a0c9ad413b06aea10fe86f084e84a1ad3d1ebd486b9163faa1616dcc64a",
+      "sha256": "0bbc9ae6ea9c6773b5e21f2b1bf56ec56aad4519a499e6c8f9b3239c6f7964e6",
       "executable": false
     },
     "src/ui/stamp-input.tsx": {
@@ -6029,7 +6029,7 @@
       "executable": false
     },
     "tests/journeys/accessible-signing.mjs": {
-      "sha256": "7f313a6ec88fe7bef33ebb6348e439699724021b5375802d915f4a2193a5d38a",
+      "sha256": "7b1223b4f841c02f3b7c1db276a80db000450ceb57606d498b64777fc2d5b0f2",
       "executable": false
     },
     "tests/journeys/api-capacity.mjs": {
@@ -6230,6 +6230,10 @@
     },
     "tests/send-policies.test.mjs": {
       "sha256": "cf2ea20139e0fac0ea9b1816749f63d2127d549f6fe503063c28a87fbff2a3cf",
+      "executable": false
+    },
+    "tests/signing-language.test.mjs": {
+      "sha256": "7e46965adfa5edf8c7fdd2d6c762a0d67445d1ed72f8d99fcda2b16b8a436c78",
       "executable": false
     },
     "tests/supplements.test.mjs": {
