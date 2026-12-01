@@ -36,6 +36,7 @@ No scope implies another; send and manage must be granted explicitly. The member
    permissions before allowing or denying access. Senders need the
    workspace's existing **use API keys** permission to grant access.
 3. The callback receives `code` or `error=access_denied`, plus `state`.
+   Inkwell appends these fields to the registered callback URL and preserves its existing query.
    Verify that state matches the initiating request. Within five minutes,
    send a form-encoded `POST /api/oauth/token` with
    `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and
@@ -58,7 +59,8 @@ is off. Sending needs the send scope and the current autonomous API sending
 policy. Deferred sends recheck the grant and policy before releasing
 invitations. Losing the underlying member authority suspends the earlier
 grant permanently. Client registrations, pending consents, codes and tokens
-stay with this installation when documents are exported or restored.
+stay with this installation when documents are exported or restored. The
+archive carries each envelope's app and policy attribution with its audit events.
 
 
 Preparation takes the PDF, recipients and fields described in the OpenAPI document, plus a `commandId`. It returns `{ "result": { "id": "..." } }` for an unsigned draft. For 24 hours, retrying the same command ID and input returns the same result, independently for each key; changed input with that ID receives 409. At or after 24 hours it is a new request. Mint/rotate receipts never expire and never reveal a secret again. API send policy being off does not prevent draft preparation. `status: "sent"` requires the explicit send scope and an autonomous effective API policy. Off/person/refused policy returns 403 before any envelope is inserted. Creation, sending authority, quota admission, signer credentials and invitations commit together. Required internal approvals put the new draft into the existing approval wait; a key never supplies an approver's personal decision. API keys cannot call the member-session approval command.

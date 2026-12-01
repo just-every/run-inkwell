@@ -5,7 +5,7 @@ import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
 
 const apps = '/api/inkwell/oauth/apps'
-const callback = 'http://127.0.0.1:31984/callback?from=inkwell'
+const callback = 'http://127.0.0.1:31984/callback?from=inkwell&label=partner%20app&rule=rate%25'
 const digest = (value, encoding = 'hex') => createHash('sha256').update(value).digest(encoding)
 const bearer = token => ({ authorization: `Bearer ${token}` })
 
@@ -48,7 +48,9 @@ async function permit(h, request, cookie = h.owner) {
   const page = await h.send(request.url, undefined, cookie)
   const consent = await form(h, request.path, consentInput(page), cookie)
   assert.equal(consent.status, 303)
-  const location = new URL(consent.headers.get('location'))
+  const redirect = consent.headers.get('location')
+  assert.ok(redirect.startsWith(callback + '&'), 'the registered callback query is preserved verbatim')
+  const location = new URL(redirect)
   assert.equal(location.origin + location.pathname, new URL(callback).origin + new URL(callback).pathname)
   assert.equal(location.searchParams.get('state'), request.state)
   assert.equal(location.searchParams.get('from'), 'inkwell')
@@ -88,7 +90,18 @@ test('API-001: an OpenAPI client obtains member consent, uses PKCE once, prepare
     assert.equal(anonymous.status, 303)
     const signIn = new URL(anonymous.headers.get('location'), h.origin)
     assert.equal(signIn.pathname, '/signin')
-    assert.equal(signIn.searchParams.get('returnTo'), request.url)
+    const signInPage = await h.send(signIn.pathname + signIn.search)
+    const returnTo = signInPage.value.match(/name="returnTo" value="([^"]+)"/)[1].replaceAll('&amp;', '&')
+    const email = 'owner@harbour.example'
+    assert.equal((await form(h, '/auth/magic-link', { email, returnTo })).status, 303)
+    const message = await h.mail(email)
+    const link = new URL(message.text.match(/http:\/\/[^\s]+\/auth\/confirm\?token=[^\s]+/)[0])
+    const signedIn = await h.send('/auth/confirm', { token: link.searchParams.get('token') })
+    assert.equal(signedIn.status, 303)
+    assert.equal(new URL(signedIn.headers.get('location'), h.origin).pathname, flow.authorizationUrl)
+    const loginConsent = await h.send(signedIn.headers.get('location'), undefined, signedIn.cookie)
+    assert.equal(loginConsent.status, 200)
+    assert.match(loginConsent.value, /Connect an app/)
 
     for (const replacement of [
       { redirect_uri: 'https://unregistered.example/callback' },
@@ -240,15 +253,43 @@ test('API-001: rotating refresh preserves scopes and loses authority on replay, 
 test('API-001 and SEND-001: OAuth sends obey policy, record the app and hold after grant revocation', async () => {
   const h = await harness()
   try {
-    const client = await register(h, ['envelopes:send'])
-    const code = await permit(h, authorize('/api/oauth/authorize', client, 'envelopes:send'))
+    const client = await register(h, ['envelopes:read', 'envelopes:send'])
+    const code = await permit(h, authorize('/api/oauth/authorize', client, 'envelopes:read envelopes:send'))
     const { value: tokens, status } = await form(h, '/api/oauth/token', code)
     assert.equal(status, 200)
     const envelope = { ...await draft('Scheduled app send'), status: 'sent' }
     const refused = await api(h, tokens.access_token, '/api/v1/envelopes', envelope)
     assert.equal(refused.status, 403)
     assert.equal(refused.value.code, 'send_policy_off')
+    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM iw_envelopes').first()).n, 0)
     await h.command('account.send_policy', { source: 'api', expectedVersion: 0, mode: 'autonomous' })
+
+    const immediate = {
+      ...await draft('Agreement sent by an app'), status: 'sent',
+      signers: [{ name: 'Dana Ray', email: 'dana@supplier.example' }],
+    }
+    const released = await api(h, tokens.access_token, '/api/v1/envelopes', immediate)
+    assert.equal(released.status, 200)
+    const releasedId = released.value.result.id
+    const storedEnvelope = async installation => JSON.parse((await installation.db.prepare('SELECT data FROM iw_envelopes WHERE id=?')
+      .bind(releasedId).first()).data)
+    const original = await storedEnvelope(h)
+    assert.equal(original.status, 'awaiting_signature')
+    assert.ok(await h.mail('dana@supplier.example', 'Please sign:'))
+    assert.equal(original.sendOrigin.credential.clientId, client)
+
+    const archive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+    const other = await harness()
+    try {
+      assert.equal((await api(other, tokens.access_token)).status, 401)
+      await other.post('/api/inkwell/archive/restore', { archive })
+      assert.deepEqual(await storedEnvelope(other), original, 'every exported envelope field, including OAuth sending evidence, survives restore')
+      assert.equal((await api(other, tokens.access_token)).status, 401)
+      const refresh = await form(other, '/api/oauth/token', refreshInput(client, tokens.refresh_token))
+      assert.equal(refresh.status, 400)
+      assert.equal(refresh.value.error, 'invalid_client')
+    } finally { await other.close() }
+
     const sendAt = { at: new Date(Date.now() + 86_400_000).toISOString().slice(0, 16), timeZone: 'Pacific/Honolulu' }
     const sent = await api(h, tokens.access_token, '/api/v1/envelopes', { ...envelope, sendAt })
     assert.equal(sent.status, 200)

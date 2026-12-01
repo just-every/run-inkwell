@@ -51,7 +51,7 @@ import { apiCredentialLabel } from './api-command'
 import {
   authenticateOAuthAccess, beginOAuthConsent, disableOAuthClient, disconnectOAuthGrant, finishOAuthConsent,
   oauthAppsPath, oauthAuthorization, oauthAuthorizePath, oauthConnections, oauthRevoke, oauthRevokePath,
-  oauthRoles, oauthToken, oauthTokenPath, readOAuthForm, registerOAuthClient,
+  oauthRoles, oauthSignInReturnTo, oauthToken, oauthTokenPath, readOAuthForm, registerOAuthClient,
 } from './oauth'
 import { oauthAppsPage, oauthConsentPage, oauthPageError } from './oauth-pages'
 import { apiCommandActor, apiKeyContext, authenticateApiKey, changeApiKey, listApiKeys, type ApiScope } from './api-keys'
@@ -361,6 +361,10 @@ api.post('/api/inkwell/bulk',async c=>{sameOrigin(c.req.raw,c.env);const actor=a
 api.get('/api/inkwell/bulk/:id',async c=>c.json(await bulkView(c.env,await requireActor(c.req.raw,c.env,['owner','admin','sender']),c.req.param('id'))))
 for(const step of ['approve','process','save-list'] as const)api.post(`/api/inkwell/bulk/:id/${step}`,async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']),body=await readJson(c.req.raw,4096),key=c.req.param('id');return c.json(await(step==='approve'?approveBulk(c.env,actor,key,body.eligible):step==='process'?processBulk(c.env,actor,key):saveBulkList(c.env,actor,key,body.name)))})
 // OAuth uses native member sessions for browser decisions and no ambient authority for token requests.
+function oauthSignIn(c: Context<ApiContext>, returnTo: string) {
+  return c.redirect('/signin?' + new URLSearchParams({ returnTo }), 303)
+}
+
 async function oauthBrowserPage(c: Context<ApiContext>, title: string, run: () => Promise<Response>) {
   try {
     insist(new URL(c.req.url).origin === new URL(c.env.AUTH_ORIGIN).origin, 'Use this installation’s own address.', 403)
@@ -369,7 +373,7 @@ async function oauthBrowserPage(c: Context<ApiContext>, title: string, run: () =
     if (!(error instanceof Refusal)) throw error
     if (error.status === 401 && c.req.method === 'GET') {
       const url = new URL(c.req.url)
-      return c.redirect('/signin?' + new URLSearchParams({ returnTo: url.pathname + url.search }), 303)
+      return oauthSignIn(c, url.pathname + url.search)
     }
     return oauthPageError(title, error.message, error.status)
   }
@@ -379,7 +383,11 @@ api.get(oauthAuthorizePath, c => oauthBrowserPage(c, 'Connect an app', async () 
   const url = new URL(c.req.url)
   insist((url.pathname + url.search).length <= 2048, 'This authorization request is too long.')
   const authorization = await oauthAuthorization(c.env, url.searchParams)
-  const actor = await requireActor(c.req.raw, c.env, oauthRoles)
+  const actor = await requireActor(c.req.raw, c.env, oauthRoles).catch(error => {
+    if (error instanceof Refusal && error.status === 401) return null
+    throw error
+  })
+  if (!actor) return oauthSignIn(c, oauthSignInReturnTo(authorization))
   const consentId = await beginOAuthConsent(c.env, actor, authorization)
   return oauthConsentPage(actor, authorization, consentId)
 }))

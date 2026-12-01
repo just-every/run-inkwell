@@ -28,6 +28,7 @@ const refreshPattern = /^iwr_[a-f0-9]{64}$/
 const codePattern = /^[a-f0-9]{64}$/
 const clientAdmins = ['owner', 'admin'] as const
 const clientActive = 'EXISTS(SELECT 1 FROM iw_oauth_clients WHERE id=? AND disabled_at IS NULL)'
+const authorizationFields = ['client_id', 'redirect_uri', 'code_challenge', 'scope', 'state']
 
 interface OAuthClient {
   id: string
@@ -120,7 +121,42 @@ export async function disconnectOAuthGrant(env: Env, actor: Actor, grantId: stri
   ])
 }
 
-export async function oauthAuthorization(env: Env, params: URLSearchParams) {
+export function oauthSignInReturnTo(authorization: Awaited<ReturnType<typeof oauthAuthorization>>) {
+  const { client, redirect, challenge, scopes, state } = authorization
+  // The native sign-in flow repeatedly decodes return URLs. Carry the validated
+  // request in URL-safe form so an escaped callback query survives sign-in.
+  const request = JSON.stringify([client.id, redirect, challenge, scopes.join(' '), state])
+  return oauthAuthorizePath + '?resume=' + base64url(new TextEncoder().encode(request))
+}
+
+function resumeAuthorization(params: URLSearchParams) {
+  if (!params.has('resume')) return params
+  const resume = single(params, 'resume')
+  insist(params.size === 1 && /^[A-Za-z0-9_-]+$/.test(resume), 'This sign-in return request is invalid.')
+  let values: unknown
+  try {
+    const bytes = Uint8Array.from(atob(resume.replaceAll('-', '+').replaceAll('_', '/')), character => character.charCodeAt(0))
+    values = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch {
+    throw new Refusal('This sign-in return request is invalid.')
+  }
+  insist(Array.isArray(values) && values.length === authorizationFields.length && values.every(value => typeof value === 'string'),
+    'This sign-in return request is invalid.')
+  const restored = new URLSearchParams({ response_type: 'code', code_challenge_method: 'S256' })
+  for (const [index, field] of authorizationFields.entries()) restored.set(field, values[index])
+  return restored
+}
+
+type AuthorizationRequest = {
+  client: OAuthClient
+  redirect: string
+  challenge: string
+  scopes: ApiScope[]
+  state: string
+}
+
+export async function oauthAuthorization(env: Env, query: URLSearchParams): Promise<AuthorizationRequest> {
+  const params = resumeAuthorization(query)
   const client = await registeredClient(env, single(params, 'client_id'))
   const redirect = single(params, 'redirect_uri')
   insist(redirect === client.redirect_uri, 'The callback must match the registered URL exactly.')
@@ -159,11 +195,10 @@ export async function finishOAuthConsent(env: Env, actor: Actor, params: URLSear
     roleGuard(actor), { sql: clientActive, values: [row.client_id] },
     { sql: `EXISTS(SELECT 1 FROM iw_oauth_authorizations WHERE ${pending} AND expires_at>${oauthClock})`, values: [...binding, Date.now()] },
   ]
-  const callback = new URL(row.redirect_uri)
-  callback.searchParams.set('state', row.state)
+  const response = new URLSearchParams({ state: row.state })
   if (decision === 'deny') {
     await atomic(env.DB, guards, [env.DB.prepare('DELETE FROM iw_oauth_authorizations WHERE id=?').bind(consentId)])
-    callback.searchParams.set('error', 'access_denied')
+    response.set('error', 'access_denied')
   } else {
     const code = secret(), grantId = id(), at = Date.now(), expiresAt = at + codeLifetime
     await atomic(env.DB, [...guards, ...await selfServiceKeyGuard(env, actor)], [
@@ -172,9 +207,10 @@ export async function finishOAuthConsent(env: Env, actor: Actor, params: URLSear
       env.DB.prepare(`UPDATE iw_oauth_authorizations SET code_hash=?,grant_id=?,expires_at=?,session_id=NULL,state=NULL WHERE id=?`)
         .bind(await sha256(code), grantId, expiresAt, consentId),
     ])
-    callback.searchParams.set('code', code)
+    response.set('code', code)
   }
-  return callback.href
+  const separator = row.redirect_uri.includes('?') ? '&' : '?'
+  return row.redirect_uri + separator + response.toString()
 }
 
 const byCode = `FROM iw_oauth_authorizations a JOIN iw_oauth_grants g ON g.id=a.grant_id${oauthGrantJoins}
@@ -182,7 +218,7 @@ const byCode = `FROM iw_oauth_authorizations a JOIN iw_oauth_grants g ON g.id=a.
  AND a.expires_at>${oauthClock} AND ${liveOAuthGrant}`
 const byRefresh = `FROM iw_oauth_tokens t JOIN iw_oauth_grants g ON g.id=t.grant_id${oauthGrantJoins}
  WHERE t.refresh_hash=? AND g.client_id=? AND ${liveOAuthGrant}`
-const base64url = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
   .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 
 async function issueOAuthTokens(env: Env, grantId: string, scopes: string, guard: Guard, consume: D1PreparedStatement) {
@@ -201,7 +237,7 @@ async function issueOAuthTokens(env: Env, grantId: string, scopes: string, guard
 async function exchangeCode(env: Env, clientId: string, params: URLSearchParams) {
   const code = single(params, 'code'), redirect = single(params, 'redirect_uri'), verifier = single(params, 'code_verifier')
   if (!codePattern.test(code) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw invalidGrant()
-  const challenge = base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))
   const at = Date.now(), values = [await sha256(code), clientId, redirect, challenge, at, at]
   const row = await env.DB.prepare(`SELECT a.id,g.id AS grant_id,g.scopes ${byCode}`).bind(...values)
     .first<{id: string; grant_id: string; scopes: string}>()

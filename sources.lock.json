@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "476019569fb568b458525d7989138a8bd3d027f2a899a34b26fa6cbe5e054d98",
+      "sha256": "9d762acc3a65b74e784bd595f56087d2149aa89b15ea43545bc00ed39ea468cc",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2e314345bdd72d688d1cf6eb9028e8824d1229bb212c502bc5fe0cfdf25e05b0",
+      "sha256": "28c34f9be4e6acdb197cb9e09153e307b8c48a5f6916ef6e49b462c73d57bfa7",
       "executable": false
     },
     "DEMO.md": {
@@ -233,7 +233,7 @@
       "executable": false
     },
     "docs/api.md": {
-      "sha256": "98535cac5ce2a8367a8d69e2234ff337beb511258edf065df08307d4dddeb8f3",
+      "sha256": "3d0878792f10255fe0d7ccccf0afae96f940ac43c62b71d2492f4bfcb1631c48",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -1905,7 +1905,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "250797e6d51a0b9490bea931f76bafe7dfe25819c6d1786fcf825dd45afb647e",
+      "sha256": "6c9773698882922c5d01e785fa13eaded274bb5e26d526541f20f9a1a41f18b6",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -2361,7 +2361,7 @@
       "executable": false
     },
     "src/inkwell/oauth.ts": {
-      "sha256": "433932508c5cf62ce02e969e555e000e03675b6bcf969165388f1ff86db1e353",
+      "sha256": "e42b28d1f5ac909d68897570e822fe4195af7531d3a21491285978e4c1fa6dc4",
       "executable": false
     },
     "src/inkwell/own-signing.ts": {
@@ -5913,7 +5913,7 @@
       "executable": false
     },
     "tests/api-oauth.test.mjs": {
-      "sha256": "e02129689c6a2532c2815481a40f262509bafe1dc51ec2937c0ba88027718392",
+      "sha256": "8d71099f87de3539ab4a60e386b213843d0b8608fd162a5f63af62d1a887d052",
       "executable": false
     },
     "tests/api-worker.ts": {
