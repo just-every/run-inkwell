@@ -26,7 +26,14 @@ import { AdoptSignature, defaultAdoption, defaultAllowedAdoption, fromSaved, typ
 
 type Disclosure = { version: string; title: string; sections: { heading: string; body: string }[]; acceptedAt?: string }
 type SigningSession = { payment?:SigningPaymentStatus; providerLocked?:boolean; providerAuth?: 'identity'|'voice'|'knowledge'; adoptionMethods?: AdoptionInput['method'][];delegation?:{targets:DelegatedTarget[];fields:Field[];canonicalPages:number[]}; sms?: boolean; phone?: string; role?: RecipientRole; completedAt?: string; witnessAddressRequired?:boolean; witnessedSigner?: {name:string;email:string}; witnesses?: WitnessView; part11?: boolean; signingMeanings?: string[]; documents?: (import('../inkwell/documents').EnvelopeDocument & {index:number})[]; freeForm?: boolean; signedFields?: Field[]; supplements?: SupplementView[]; savedInitials?: { value: string } & SavedMark;  group?: { name: string; signedBy?: { name: string; at: string; byYou: boolean } }; inPerson?: boolean; message?: string; privateMessage?: string; savedSignature?: string | null; savedMark?: SavedMark | null; title: string; status: string; verified: boolean; mailSuppressed: boolean; signer: { name: string; email: string; signedAt?: string }; fields: Field[]; signerIndex: number; linkOnly?: boolean; canSign: boolean; waitingForTurn: boolean; signedAt?: string; declined?: { by?: string; at?: string; withdrawn?: boolean }; disclosure: Disclosure; allowPaper: boolean; allowReassign?: boolean; paper?: { status: 'pending' | 'accepted' | 'rejected'; uploadedAt: string; pages: number; reason?: string }; access?: { required: boolean; passed: boolean; locked: boolean }; pageSizes: { width: number; height: number }[]; progress?: Record<string, string> }
-export function SignerApp({ token, parentOrigin }: { token: string; parentOrigin?: string }) {
+type SignerProps = { token: string; parentOrigin?: string }
+
+export function SignerApp(props: SignerProps) {
+  // A new invitation starts a new session, including any pending PDF reads and private questions.
+  return <SigningSessionScreen key={props.token} {...props} />
+}
+
+function SigningSessionScreen({ token, parentOrigin }: SignerProps) {
   const [session, setSession] = useState<SigningSession>()
   const [signerPassword,setSignerPassword]=useState(''),[identityConfirmed,setIdentityConfirmed]=useState(false)
   const [signatureCode,setSignatureCode]=useState(''),[signingReason,setSigningReason]=useState(''),[signatureCodeSent,setSignatureCodeSent]=useState(false)
@@ -77,7 +84,7 @@ export function SignerApp({ token, parentOrigin }: { token: string; parentOrigin
     const locked = Object.fromEntries(next.fields.filter(field => field.prefill && field.readOnly).map(field => [field.id, field.prefill!.value]))
     setValues(current => ({ ...prefills, ...(saved ? Object.fromEntries(next.fields.filter(field => field.type === 'signature').map(field => [field.id, saved])) : {}), ...(next.savedInitials ? Object.fromEntries(next.fields.filter(f => f.type === 'initials').map(f => [f.id, next.savedInitials!.value])) : {}), ...next.progress, ...current, ...locked }))
   }
-  useEffect(() => { setSession(undefined); setWitnessDeclined(false); setSignatureCode('');setSigningReason('');setSignatureCodeSent(false); setCodeSent(false); setCode(''); setAccessCode(''); setValues({}); setConsent(false); setSigned(false); setDeclining(false); setReason(''); setAgreed(false); setWithdrawing(false); setPaperOpen(false); setScan(undefined); setCurrentField(undefined); setAdoption(undefined); setInitialsAdoption(undefined); void preloadPdf().catch(() => {}); void action.run(refresh) }, [token])
+  useEffect(() => { void preloadPdf().catch(() => {}); void action.run(refresh) }, [token])
   const signingValues = { ...values, ...Object.fromEntries((session?.fields ?? []).filter(f => f.type === 'date_signed').map(f => [f.id, signingDay(new Date().toISOString(), timeZone)])) }
   let resolved = signingValues, fieldError = ''
   try { resolved = resolveFieldValues(session?.fields ?? [], signingValues) } catch (error) { fieldError = error instanceof Error ? error.message : 'Check your numeric fields.' }

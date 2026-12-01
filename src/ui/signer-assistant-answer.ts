@@ -3,7 +3,8 @@ import type { PdfPassage } from './pdf-viewer'
 const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 const commonWords = new Set(`a an and are can could do does for from how i in is it me must of on or please say
   should tell that the their there this to what when where which who will with would you about agreement contract document
-  period plazo time long length many much days dias need required requirement require give before after section clause mean means meaning significa
+  period plazo time long length many much days dias need have has had required requirement require give before after section clause
+  under regarding get s mean means meaning significa
   a al con como cual cuanto cuanta cuantos cuantas cuando de del dice el en es esta este hay la las lo los me para por
   pide que se si son su un una y debo debe deben exige exigen contrato acuerdo documento`.split(/\s+/))
 const aliases = new Map(Object.entries({
@@ -31,8 +32,8 @@ export function requestedHelp(question: string) {
   return 'document'
 }
 
-const asksForTiming = /\b(?:how (?:long|many|much time)|when|period|deadline|plazo|cuando|cuantos?|cuantas?|vencimiento)\b/
-const hasDuration = /\b(?:\d+|one|two|three|five|seven|ten|fifteen|twenty|thirty|sixty|ninety|uno|dos|tres|cinco|siete|diez|quince|veinte|treinta|sesenta|noventa)(?:\s+|-)(?:(?:business|calendar|habiles|naturales)\s+)?(?:hours?|days?|weeks?|months?|years?|horas?|dias?|semanas?|mes(?:es)?|anos?)\b/
+const asksForTiming = /\b(?:how (?:long|many|much)|when|period|deadline|plazo|cuando|cuantos?|cuantas?|vencimiento)\b/
+const hasDuration = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|sixty|ninety|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|cuarenta|sesenta|noventa)(?:\s+|-)(?:(?:business|calendar)\s+)?(?:hours?|days?|weeks?|months?|years?|horas?|dias?|semanas?|mes(?:es)?|anos?)\b/
 
 /** Quote the closest passage containing every material term, or abstain. Document text is only evidence. */
 export function answerFromPdf(question: string, passages: PdfPassage[]) {
@@ -40,21 +41,22 @@ export function answerFromPdf(question: string, passages: PdfPassage[]) {
   if (!query.length) return undefined
   const timing = asksForTiming.test(normalize(question))
   let match: PdfPassage | undefined
-  let matchHasDuration = false
+  let matchRank = -1
   for (const passage of passages) {
     let text = passage.text
     const words = terms(passage.text)
-    if (!query.every(term => words.has(term))) {
+    const direct = query.every(term => words.has(term))
+    if (!direct) {
       // A heading can clarify a related sentence. The sentence itself must mention part of the question.
       if (!passage.heading || !query.some(term => words.has(term))) continue
       const headingWords = terms(passage.heading)
       if (!query.every(term => words.has(term) || headingWords.has(term))) continue
       text = `${passage.heading} ${text}`
     }
-    const duration = timing && hasDuration.test(normalize(passage.text))
-    if (!match || (duration === matchHasDuration ? text.length < match.text.length : duration)) {
+    const rank = Number(timing && hasDuration.test(normalize(passage.text))) * 2 + Number(direct)
+    if (!match || rank > matchRank || (rank === matchRank && text.length < match.text.length)) {
       match = { page: passage.page, text }
-      matchHasDuration = duration
+      matchRank = rank
     }
   }
   return match

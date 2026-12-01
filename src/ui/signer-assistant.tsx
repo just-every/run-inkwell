@@ -28,20 +28,24 @@ const copy = {
   en: {
     title: 'Signer assistant', privacy: 'Questions stay in this tab until you share them with the sender.',
     field: 'Field to explain', page: 'Page', locked: 'This field is read-only.',
+    calculated: 'This amount is calculated from other fields and updates automatically.',
     question: 'Ask about the document', ask: 'Ask privately', searching: 'Searching the document…',
+    scope: 'Searches text in the signing PDF and quotes it in the original language.',
     action: 'I can’t fill fields, submit the document, or sign for you.', advice: 'I can show you what the document says. I can’t give legal advice.',
     noMatch: 'I couldn’t find an answer in the text of the documents you can see.', unavailable: 'Document text is unavailable. Try again once the PDF has loaded.',
-    source: 'The document says', net: (days: string) => `“Net ${days}” means payment is due within ${days} days.`,
+    source: 'The document says', net: (days: string) => `“Net ${days}” usually means payment is due within ${days} days.`,
     share: 'Share question with sender', sharing: 'Sharing question…', shared: 'Question shared with the sender in Document comments.',
     shareError: 'The question could not be sent. Try again.',
   },
   es: {
     title: 'Asistente de firma', privacy: 'Las preguntas quedan en esta pestaña hasta que las compartas con el remitente.',
     field: 'Campo que quieres entender', page: 'Página', locked: 'Este campo es de solo lectura.',
+    calculated: 'Este importe se calcula a partir de otros campos y se actualiza automáticamente.',
     question: 'Pregunta sobre el documento', ask: 'Preguntar en privado', searching: 'Buscando en el documento…',
+    scope: 'Busca en el texto del PDF de firma y muestra citas en el idioma original.',
     action: 'No puedo rellenar campos, enviar el documento ni firmar por ti.', advice: 'Puedo mostrarte lo que dice el documento. No puedo dar asesoramiento legal.',
     noMatch: 'No encontré una respuesta en el texto de los documentos que puedes ver.', unavailable: 'El texto no está disponible. Vuelve a intentarlo cuando cargue el PDF.',
-    source: 'El documento dice', net: (days: string) => `«Net ${days}» significa que el pago vence en ${days} días.`,
+    source: 'El documento dice', net: (days: string) => `«Net ${days}» suele indicar que el pago vence en ${days} días.`,
     share: 'Compartir pregunta con el remitente', sharing: 'Compartiendo pregunta…', shared: 'Pregunta compartida con el remitente en los comentarios.',
     shareError: 'No se pudo enviar la pregunta. Inténtalo de nuevo.',
   },
@@ -61,6 +65,7 @@ export function SignerAssistant({ fields, activeField, reader, shareQuestion }: 
   const [shareFailed, setShareFailed] = useState(false)
   const t = copy[language]
   const field = fields.find(item => item.id === (selected ?? activeField)) ?? fields[0]
+  const explanation = field?.calculation ? t.calculated : field?.readOnly ? t.locked : field && explanations[field.type][language === 'es' ? 1 : 0]
 
   async function ask() {
     const question = draft.trim()
@@ -109,10 +114,11 @@ export function SignerAssistant({ fields, activeField, reader, shareQuestion }: 
           <label>{t.field}<select value={field.id} onChange={event => setSelected(event.target.value)}>
             {fields.map(item => <option value={item.id} key={item.id}>{item.label} · {t.page} {item.page + 1}</option>)}
           </select></label>
-          <p role="status">{field.readOnly ? t.locked : explanations[field.type][language === 'es' ? 1 : 0]}</p>
+          <p role="status">{explanation}</p>
         </div>}
         <form className="iw-stack" onSubmit={event => { event.preventDefault(); void ask() }}>
           <label>{t.question}<textarea required autoComplete="off" spellCheck={false} maxLength={1000} rows={2} value={draft} disabled={searching || sharing} onChange={event => setDraft(event.target.value)} /></label>
+          <p className="iw-muted">{t.scope}</p>
           <p className="iw-muted">{t.privacy}</p>
           <button type="submit" className="iw-fit" disabled={!draft.trim() || searching || sharing}>{t.ask}</button>
         </form>

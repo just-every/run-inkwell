@@ -5737,7 +5737,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "a15ad0319344352d448312c7606d5a015d976505b5c38904dceb30435d134b4c",
+      "sha256": "2d6473725a3bc0641dd895a4e410525d8e3b77fa1c9c2d38fca6c9d13e67e602",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5801,15 +5801,15 @@
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "691ad5ae66389a5b991492f420766541fcf37da586f7e1a6e50aafb408bb83ed",
+      "sha256": "d3bbc071bfcde40af3d1e528975e0bb6ec8c7e49bfd5bfea9f1bb8208b6591f0",
       "executable": false
     },
     "src/ui/signer-assistant-answer.ts": {
-      "sha256": "7216e80e7a88b2b75ec3818a2792ef03ee354281694effa4de7854bd64f8772f",
+      "sha256": "9ffd54c2994ee5d47c8ea7de004b6599053298c4986e12e70b58857dfc99f00a",
       "executable": false
     },
     "src/ui/signer-assistant.tsx": {
-      "sha256": "f6c7eb69b930f156f0aad04c9a22a11661f819c94fb894068d02612b5c1ca0c3",
+      "sha256": "2a6391c2378af1eb44a417abcad7bacfadcbf18d90a39a05712d345f23fa9cd8",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {
@@ -6153,7 +6153,7 @@
       "executable": false
     },
     "tests/journeys/signer-assistant.mjs": {
-      "sha256": "156e32f65133157ef2f9a86902da4237400f475106fa9b72768ba66552c365e9",
+      "sha256": "0323794c81a646c072977010543a7281b734f9a5046618c743c736b5e6d3ce8d",
       "executable": false
     },
     "tests/journeys/signing-mobile.mjs": {

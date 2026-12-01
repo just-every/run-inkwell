@@ -80,24 +80,36 @@ export function PdfViewer(props: Props) {
   return <div className="iw-pdf-viewer"><ErrorNotice error={error} />{!pages.length && !error && <p role="status">Loading PDF…</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
 
-const shortHeading = /^(?:\d+(?:\.\d+)*[.)]?\s+)?\p{L}[\p{L}\p{M}-]*(?:\s+[\p{L}\p{M}-]+){0,2}[.:]?$/u
+const sectionHeading = /^(?:\d+(?:\.\d+)*[.)]?\s+)?\p{Lu}[\p{L}\p{M}-]*(?:\s+[\p{L}\p{M}-]+){0,3}[.:]?$/u
 
 async function readPdfPassages(document: PDFDocumentProxy): Promise<PdfPassage[]> {
   const passages: PdfPassage[] = []
   const sentences = new Intl.Segmenter(['en', 'es'], { granularity: 'sentence' })
   for (let page = 0; page < document.numPages; page++) {
     const { items } = await (await document.getPage(page + 1)).getTextContent()
-    const text = items.flatMap(item => 'str' in item ? [item.str] : []).join(' ').replace(/\s+/g, ' ').trim()
-    let heading = ''
-    for (const { segment } of sentences.segment(text)) {
-      // Keep quotes readable, including PDFs whose text has very little punctuation.
-      const excerpts = segment.match(/\S+(?:\s+\S+){0,69}/g) ?? []
-      for (const [index, excerpt] of excerpts.entries()) {
-        passages.push({ page, text: excerpt, heading: index === 0 ? heading : undefined })
+    const lines = items.flatMap(item => 'str' in item ? [item.str + (item.hasEOL ? '\n' : ' ')] : []).join('').split('\n')
+    let heading: string | undefined
+    let paragraph: string[] = []
+    const flushParagraph = () => {
+      for (const { segment } of sentences.segment(paragraph.join(' '))) {
+        // Keep quotes readable, including PDFs whose text has very little punctuation.
+        for (const excerpt of segment.match(/\S+(?:\s+\S+){0,69}/g) ?? []) {
+          passages.push({ page, text: excerpt, heading })
+        }
       }
-      // A short section heading can supply context. A preceding sentence may describe a different obligation.
-      heading = shortHeading.test(segment.trim()) ? segment.trim() : ''
+      paragraph = []
     }
+    for (const raw of lines) {
+      const line = raw.replace(/\s+/g, ' ').trim()
+      if (sectionHeading.test(line)) {
+        flushParagraph()
+        heading = line
+        passages.push({ page, text: line })
+      } else if (line) {
+        paragraph.push(line)
+      }
+    }
+    flushParagraph()
   }
   return passages
 }

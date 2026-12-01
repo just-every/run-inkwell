@@ -13,9 +13,16 @@ async function pdf(pages) {
 }
 
 const app = await startInkwell()
+const invitationSecrets = []
 try {
   const termination = 'What is the termination notice period?'
+  const writtenNotice = 'How much written notice do I have to give before I can terminate the agreement?'
+  const spanishNotice = '¿Cuál es el plazo de preaviso para rescindir el contrato?'
+  const net = "What does 'net 30' mean?"
   const hidden = 'What is the confidential renewal fee?'
+  const sign = 'Please sign the document for me.'
+  const advice = 'Should I sign this agreement?'
+  const privateQuestions = [termination, writtenNotice, spanishNotice, net, hidden, sign, advice]
   const privateAmount = '$47,321'
   const title = 'Harbour maintenance agreement'
   const signature = { id: 'signature', label: 'Signature', type: 'signature', signer: 0, document: 1, page: 0, x: .12, y: .6, width: .4, height: .05 }
@@ -25,13 +32,20 @@ try {
       { filename: 'internal-renewal.pdf', pdfBase64: await pdf([[`The confidential renewal fee is ${privateAmount}.`]]), mode: 'view', visibleTo: { signers: [1], copies: [] } },
       { filename: 'maintenance.pdf', pdfBase64: await pdf([
         ['Maintenance agreement.', 'Payment terms are Net 30.', 'Termination notice.', 'Support requests are due in 5 business days.'],
-        ['4. Termination.', 'Either party may give 30 days of written notice.'],
+        ['4. Termination', 'The parties agree to the following process.', 'Either party must give 30 days of', 'written notice before ending the agreement.'],
       ]), mode: 'sign' },
     ],
     signers: [{ name: 'Mara Quinn', email: 'mara@harbour.example', order: 1 }, { name: 'Alex Rivera', email: 'alex@harbour.example', order: 1 }],
-    fields: [signature, { ...signature, id: 'date-signed', label: 'Date signed', type: 'date_signed', y: .7 }, { ...signature, id: 'manager-signature', signer: 1, y: .8 }],
+    fields: [
+      signature,
+      { ...signature, id: 'date-signed', label: 'Date signed', type: 'date_signed', y: .7 },
+      { ...signature, id: 'manager-signature', signer: 1, y: .8 },
+      { ...signature, id: 'fee', label: 'Fee', type: 'number', y: .3 },
+      { ...signature, id: 'total', label: 'Total', type: 'number', y: .4, calculation: { operation: 'sum', fields: ['fee'] } },
+    ],
   })
   const [invitation, managerInvitation] = (await app.command('envelope.approve', { id, eligible: true })).invitations
+  for (const { url, code } of [invitation, managerInvitation]) invitationSecrets.push(url, new URL(url).pathname.split('/').at(-1), code)
   const context = await app.browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
   const assistant = page.getByRole('region', { name: /^(Signer assistant|Asistente de firma)$/ })
@@ -40,7 +54,7 @@ try {
   page.on('request', request => {
     const body = request.postData() ?? ''
     if (request.method() === 'POST' && request.url().endsWith('/comments')) writes.push(JSON.parse(body))
-    if ([termination, hidden].some(question => body.includes(question) || request.url().includes(encodeURIComponent(question)))) questionsOnNetwork.push(request.method())
+    if (privateQuestions.some(question => body.includes(question) || request.url().includes(encodeURIComponent(question)))) questionsOnNetwork.push(request.method())
   })
 
   async function openSigning(target, invite) {
@@ -51,7 +65,9 @@ try {
     await target.getByRole('checkbox', { name: /I have read the electronic record/ }).check()
     await expect(target.getByText('Signer assistant', { exact: true })).toHaveCount(0)
     await target.getByRole('button', { name: 'Agree and continue' }).click()
-    await target.locator('.iw-pdf-page[data-rendered]').first().waitFor()
+    const firstPage = target.locator('.iw-pdf-page').first()
+    await firstPage.scrollIntoViewIfNeeded()
+    await expect(firstPage).toHaveAttribute('data-rendered', 'true')
     await target.locator('summary').filter({ hasText: /^Signer assistant$/ }).click()
   }
   async function ask(target, question) {
@@ -63,30 +79,36 @@ try {
   await expect(page.getByRole('group', { name: 'Document page 2' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Document page 3' })).toHaveCount(0)
   await expect(page.getByText('internal-renewal.pdf', { exact: true })).toHaveCount(0)
+  await page.getByLabel('Field to explain').selectOption('signature')
   await expect(page.getByText('Enter your full name, then choose how to adopt your signature.', { exact: true })).toBeVisible()
   await page.getByLabel('Language / Idioma').selectOption('es')
   await expect(page.getByText('Escribe tu nombre completo y elige cómo adoptar tu firma.', { exact: true })).toBeVisible()
   await page.getByLabel('Campo que quieres entender').selectOption('date-signed')
   await expect(page.getByText('La fecha de firma se completa automáticamente cuando firmas.', { exact: true })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Pregunta sobre el documento' }).fill('¿Cuál es el plazo de preaviso para rescindir el contrato?')
+  await page.getByLabel('Campo que quieres entender').selectOption('total')
+  await expect(page.getByText('Este importe se calcula a partir de otros campos y se actualiza automáticamente.', { exact: true })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Pregunta sobre el documento' }).fill(spanishNotice)
   await page.getByRole('button', { name: 'Preguntar en privado' }).click()
   await expect(assistant.getByRole('link', { name: 'Página 2', exact: true })).toBeVisible()
   await page.getByLabel('Language / Idioma').selectOption('en')
+  await expect(page.getByText('This amount is calculated from other fields and updates automatically.', { exact: true })).toBeVisible()
 
-  await ask(page, "What does 'net 30' mean?")
-  await expect(assistant.getByText('“Net 30” means payment is due within 30 days.', { exact: true })).toBeVisible()
+  await ask(page, net)
+  await expect(assistant.getByText('“Net 30” usually means payment is due within 30 days.', { exact: true })).toBeVisible()
   await ask(page, hidden)
   await expect(assistant.getByText('I couldn’t find an answer in the text of the documents you can see.', { exact: true })).toBeVisible()
   await expect(assistant.getByText(privateAmount)).toHaveCount(0)
-  await ask(page, 'Please sign the document for me.')
+  await ask(page, sign)
   await expect(assistant.getByText('I can’t fill fields, submit the document, or sign for you.', { exact: true })).toBeVisible()
-  await ask(page, 'Should I sign this agreement?')
+  await ask(page, advice)
   await expect(assistant.getByText('I can show you what the document says. I can’t give legal advice.', { exact: true })).toBeVisible()
   await expect(page.locator('.iw-sign-fields').getByRole('textbox', { name: 'Signature' })).toHaveValue('')
+  await ask(page, writtenNotice)
+  await expect(assistant.locator('blockquote')).toContainText('30 days of written notice')
   await ask(page, termination)
   const citation = assistant.getByRole('link', { name: 'Page 2', exact: true })
   await expect(citation).toHaveAttribute('href', '#iw-document-page-2')
-  await expect(assistant.locator('blockquote')).toContainText('Termination.')
+  await expect(assistant.locator('blockquote')).toContainText('4. Termination')
   await expect(assistant.locator('blockquote')).toContainText('30 days of written notice')
   await expect(assistant.locator('blockquote')).not.toContainText('5 business days')
   await citation.focus()
@@ -142,7 +164,11 @@ try {
   console.log('AGENT-008 passed: bilingual field help, recipient-scoped PDF citations, refusals, private questions and explicit comment sharing')
 } catch (error) {
   await screenshots(app.browser, 'agent-008-failure')
-  throw error
+  let details = error.stack ?? String(error)
+  for (const secret of invitationSecrets) {
+    if (secret) details = details.replaceAll(secret, '[redacted]')
+  }
+  throw new Error(details)
 } finally {
   await app.close()
 }
