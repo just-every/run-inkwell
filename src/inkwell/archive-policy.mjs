@@ -56,7 +56,9 @@ export default {
       }
       if(index!==e.events.length)return false;
       const artifacts=[['original',e.originalSha256],['signed',e.signedSha256],['certificate',e.certificateSha256],...(e.supplements??[]).map(s=>[`supplement-${s.id}`,s.sha256]),...(e.documents??[]).flatMap((d,i)=>[[`document-${i}`,d.sha256],[`executed-${i}`,d.signedSha256]]),...e.signers.flatMap((s,i)=>[...(s.paper?[['paper-'+i,s.paper.sha256]]:[]),...(s.adoption?.sha256?[['mark-'+i,s.adoption.sha256]]:[]),...(s.initialsAdoption?.sha256?[['initials-'+i,s.initialsAdoption.sha256]]:[])])];
-      for(const [kind,hash] of artifacts){if(!hash){if(kind==='original'||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
+      // The report carries historical metadata only. Its stored source must match the import event.
+      const reportOnly=e.status==='imported'&&e.imported===true&&e.source?.provider==='docusign'&&e.source?.format==='envelope-recipient-report'&&e.originalSha256===''&&!e.signedSha256&&!e.certificateSha256&&e.events[0]?.action==='envelope.imported'&&canonicalJson(e.source)===canonicalJson(e.events[0].detail.source);
+      for(const [kind,hash] of artifacts){if(!hash){if((kind==='original'&&!reportOnly)||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
     }
     for await(const row of rows('iw_agent_attachments')) {
       const a=JSON.parse(row.data);if(a.id!==row.id||!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[row.envelope_id,'agent-'+a.id],a.sha256))return false;

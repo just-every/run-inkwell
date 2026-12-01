@@ -1,3 +1,31 @@
+## Docusign eSignature envelope history
+
+1. In Docusign, open **Reports → Envelope Recipient Report**. Keep the default
+   columns and add **Sender Account ID**, **Sender Email**, **Recipient ID**,
+   and **Recipient Email**. For more detail, also add **Recipient Type**,
+   **Sign Date**, **Declined Date**, **Declined Reason**, **Status Changed Date**,
+   and **Envelope Voided Reason**. Run the report for one sender account and
+   download the CSV. Use English (US) date and time formatting and UTC for
+   timestamps without a zone. Use smaller date ranges for files over 200
+   recipient rows or 512 KB. [Docusign report columns](https://support.docusign.com/s/document-item?bundleId=cnu1642812012214&language=en_US&topicId=kdr1581533675526.html)
+2. As the Inkwell owner, open **Move in → Move in from Docusign**. Upload the
+   CSV, enter its **Sender Account ID**, and enter an active owner or
+   administrator email for senders who cannot be matched by email.
+3. Choose **Preview Docusign report**. Review the assigned owners, any
+   skipped records, columns with data that will be skipped, and the fingerprint,
+   then approve the import.
+   Open **Envelopes → Imported** to find completed, declined, and voided
+   envelope history with its recipients, source dates, and reported completion
+   duration. Overlapping reports skip previously imported envelopes. Inkwell
+   sends no invitations. Records without a source terminal date use the import
+   date for retention.
+
+The importer reads envelope and recipient metadata from the CSV. Keep the signed
+PDFs and certificates you download from Docusign with your other records.
+To try the importer, use
+`tests/fixtures/docusign/envelope-recipient-report.csv` with sender account
+ID **842617593**.
+
 ## Dropbox Sign requests and templates
 
 The owner can import completed and declined Dropbox Sign requests, their combined

@@ -11,7 +11,8 @@ import { hubspotSyncConfig, hubspotSyncProgress, hubspotSyncOperation } from './
 import { remoteImportJob } from './remote-import-jobs'
 import { configureInbound, informationView, requestInformation, returnInbound, informationArtifact } from './agent-workflows'
 import { microsoftSource, microsoftReply } from './microsoft'
-import { previewRemoteImport, applyRemoteImport } from './remote-import'
+import { previewRemoteImport, applyRemoteImport, previewDocusignReport } from './remote-import'
+import { DOCUSIGN_REPORT_BYTES } from './docusign-report'
 import { receiveGoogleReplies } from './google-replies'
 import { googleDrive, googleMessage, googleAttachment } from './google'
 import { matchedRoutes } from 'hono/route'
@@ -253,6 +254,12 @@ api.post('/api/inkwell/notices/settings',async c=>{sameOrigin(c.req.raw,c.env);c
 // ROUTE-008: the shared contact book and the member's recent recipients, for owners, admins and senders.
 const contactRoles=['owner','admin','sender'] as const
 api.post('/api/inkwell/remote-import/jobs/:action',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner']),input=await readJson(c.req.raw,12000);return c.json(await remoteImportJob(c.env,actor,c.req.param('action'),input))})
+api.post('/api/inkwell/remote-import/docusign/preview', async c => {
+ sameOrigin(c.req.raw, c.env)
+ const actor = await requireActor(c.req.raw, c.env, ['owner'])
+ const input = await readJson(c.req.raw, DOCUSIGN_REPORT_BYTES * 2 + 2048)
+ return c.json(await previewDocusignReport(c.env, actor, input))
+})
 api.post('/api/inkwell/remote-import/:action',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner']),input=await readJson(c.req.raw,12000),action=c.req.param('action');insist(['preview','apply'].includes(action),'Import route not found.',404);return c.json(action==='preview'?await previewRemoteImport(c.env,actor,input):await applyRemoteImport(c.env,actor,input))})
 api.get('/api/inkwell/contacts',async c=>{const actor=await requireActor(c.req.raw,c.env,contactRoles);return c.json({...await searchContacts(c.env,new URL(c.req.url).searchParams),recent:await recentRecipients(c.env,actor)})})
 api.post('/api/inkwell/contacts',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,contactRoles);return c.json({ok:true,result:await saveContact(c.env,actor,await readJson(c.req.raw,8192))})})
