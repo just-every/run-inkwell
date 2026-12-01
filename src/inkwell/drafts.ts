@@ -18,6 +18,7 @@ import { accessCodeHash, appendEvent, insist, now, object, sha256, text, type Ac
 import { commandWrite, commitEnvelope, getEnvelope } from './storage'
 import { chooseExpiry } from './expiry'
 import { chooseReminders } from './reminders'
+import { isSigningLanguage } from './signing-language'
 import { chooseCopies } from './completed-copies'
 import { insistAccess } from './members'
 import type { CommandContext } from './envelopes'
@@ -60,6 +61,8 @@ export async function readDraft(env: Env, input: Record<string, unknown>, base: 
     const keep = s.keepAccessCode === true && !code
     insist(!keep || (previous?.signers[i]?.email === email && previous.signers[i].accessCode), `Enter the access code for ${email} again: a kept code stays with the same recipient in the same place.`)
     accessCodes.push(keep ? 'keep' : code)
+    const language = s.language === undefined && chosen?.email === email ? chosen?.language : s.language
+    insist(language === undefined || isSigningLanguage(language), 'Choose English or Spanish for each recipient.')
     const message = optional(s.message, 'the private message', 1000)
     // IDV-001: link only is a choice per recipient, refused when mail is off (the owner's private link would be the only factor).
     insist(s.linkOnly === undefined || typeof s.linkOnly === 'boolean', 'Choose email code or link only for each recipient.')
@@ -77,7 +80,7 @@ export async function readDraft(env: Env, input: Record<string, unknown>, base: 
     insist(provider.providerAuth !== 'voice' || s.phone || previous?.signers[i]?.phone, 'Enter a US phone number for voice verification.')
     const sms = smsIdentity({sms:s.sms,phone:s.phone,linkOnly:s.linkOnly,inPerson,group:s.group},previous?.signers[i])
     insist(!sms.sms || smsReady(env), 'SMS delivery is not configured. Ask the owner to configure Twilio.',503)
-    return { ...(payment?{payment,paymentAuthority}:{}), ...provider, ...sms, ...(unresolved ? {unresolvedIdentity:true as const} : {}), ...(s.delegates === undefined ? {} : {delegates:delegatedPlaces(s.delegates)}), ...(role !== 'signer' ? { role } : {}), ...(witnesses ? { witnesses } : {}), ...(s.includeWhen===undefined?{}:{includeWhen:normalizeRoutingRule(s.includeWhen)}), ...(group ? groupPlace(group) : { name: unresolved ? '' : text(s.name, 'the signer name', 100), email }), order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(code || keep ? { accessCode: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}) }
+    return { ...(language ? { language } : {}), ...(payment?{payment,paymentAuthority}:{}), ...provider, ...sms, ...(unresolved ? {unresolvedIdentity:true as const} : {}), ...(s.delegates === undefined ? {} : {delegates:delegatedPlaces(s.delegates)}), ...(role !== 'signer' ? { role } : {}), ...(witnesses ? { witnesses } : {}), ...(s.includeWhen===undefined?{}:{includeWhen:normalizeRoutingRule(s.includeWhen)}), ...(group ? groupPlace(group) : { name: unresolved ? '' : text(s.name, 'the signer name', 100), email }), order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(code || keep ? { accessCode: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}) }
   }))
   if(previous?.signers.some((signer,i)=>signer.payment&&!samePaymentRequirement(signer.payment,signers[i]?.payment)))insist(actor&&['owner','admin'].includes(actor.role),'Only an owner or admin can remove a payment requirement.',403)
   validateDelegationGrants(signers);requireDelegationAuthority(signers,actor)

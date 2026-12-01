@@ -1,3 +1,4 @@
+import { localized, type SigningLanguage } from '../inkwell/signing-language'
 import { useState } from 'react'
 import type { Supplement } from '../inkwell/model'
 import { PdfViewer } from './pdf-viewer'
@@ -6,22 +7,23 @@ import { ErrorNotice, useAction } from './feedback'
 
 export type SupplementView = Supplement & { viewedAt?: string; acknowledgedAt?: string }
 /** Small extension of the existing document and field panels; all styling comes from the seed's approved controls. */
-export function SignerSupplements({ documents, base, refresh, canAct }: { documents: SupplementView[]; base: string; refresh: () => Promise<void>; canAct: boolean }) {
+export function SignerSupplements({ language, documents, base, refresh, canAct }: { language?: SigningLanguage; documents: SupplementView[]; base: string; refresh: () => Promise<void>; canAct: boolean }) {
+  const t = localized(language)
   const [opened, setOpened] = useState<string>(), action = useAction()
   const show = async (s: Supplement) => {
     // Fetch and verify server custody before reporting that it opened. The viewer receives these same bytes.
     const response = await fetch(`${base}/supplements/${s.id}/document`, { credentials: 'same-origin' })
-    if (!response.ok) { const error = await response.json() as { error?: string }; throw new Error(error.error ?? 'Could not open the supplemental document.') }
+    if (!response.ok) { const error = await response.json() as { error?: string }; throw new Error(error.error ?? t('Could not open the supplemental document.', 'No se pudo abrir el documento complementario.')) }
     const url = URL.createObjectURL(await response.blob())
     setOpened(current => { if (current) URL.revokeObjectURL(current.split('|')[1]); return `${s.id}|${url}` })
     await refresh()
   }
   if (!documents.length) return null
-  return <section className="iw-callout iw-stack" aria-label="Supplemental documents"><h2>Supplemental documents</h2><p>Reference documents from the sender. These documents are not signed.</p>
-    {documents.map(s => <div className="iw-stack" key={s.id}><h3>{s.label}</h3><p>{s.pages} page(s) · {s.requirement === 'acknowledge' ? 'Acknowledgment required before signing' : 'Open before signing'}</p><button type="button" className="iw-fit" disabled={action.busy} onClick={() => void action.run(() => show(s))}>Open {s.label}</button>
-      {s.viewedAt && <p role="status">Opened {dateTime(s.viewedAt)}</p>}
-      {s.acknowledgedAt ? <p role="status">Acknowledged {dateTime(s.acknowledgedAt)}</p> : s.requirement === 'acknowledge' && canAct && <button type="button" className="iw-fit" disabled={action.busy || !s.viewedAt} onClick={() => void action.run(async () => { await request(`${base}/supplements/${s.id}/acknowledge`, { acknowledge: true }); await refresh() })}>I acknowledge {s.label}</button>}
-      {opened?.startsWith(`${s.id}|`) && <div role="group" aria-label={`${s.label} document`}><PdfViewer source={opened.split('|')[1]} /></div>}
+  return <section className="iw-callout iw-stack" aria-label={t('Supplemental documents', 'Documentos complementarios')}><h2>{t('Supplemental documents', 'Documentos complementarios')}</h2><p>{t('Reference documents from the sender. These documents are not signed.', 'Documentos de referencia de la persona remitente. Estos documentos no se firman.')}</p>
+    {documents.map(s => <div className="iw-stack" key={s.id}><h3>{s.label}</h3><p>{s.pages} {t('page(s)', 'páginas')} · {s.requirement === 'acknowledge' ? t('Acknowledgment required before signing', 'Confirme la recepción antes de firmar') : t('Open before signing', 'Abra antes de firmar')}</p><button type="button" className="iw-fit" disabled={action.busy} onClick={() => void action.run(() => show(s))}>{t('Open', 'Abrir')} {s.label}</button>
+      {s.viewedAt && <p role="status">{t('Opened', 'Abierto')} {dateTime(s.viewedAt, language)}</p>}
+      {s.acknowledgedAt ? <p role="status">{t('Acknowledged', 'Recepción confirmada')} {dateTime(s.acknowledgedAt, language)}</p> : s.requirement === 'acknowledge' && canAct && <button type="button" className="iw-fit" disabled={action.busy || !s.viewedAt} onClick={() => void action.run(async () => { await request(`${base}/supplements/${s.id}/acknowledge`, { acknowledge: true }); await refresh() })}>{t('I acknowledge', 'Confirmo la recepción de')} {s.label}</button>}
+      {opened?.startsWith(`${s.id}|`) && <div role="group" aria-label={`${s.label} document`}><PdfViewer language={language} source={opened.split('|')[1]} /></div>}
     </div>)}<ErrorNotice error={action.error} /></section>
 }
 

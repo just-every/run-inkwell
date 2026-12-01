@@ -1,3 +1,4 @@
+import { recipientLanguage } from './disclosure'
 import { dispatchSalesforceWriteback } from './salesforce-writeback'
 import { dispatchHubspotWriteback } from './hubspot-writeback'
 import { dispatchFiling } from './filing'
@@ -8,20 +9,70 @@ import { operatorMail } from '../mail.server.mjs'
 import { id, now, insist, party, type Env, type Envelope } from './model'
 import { readBlob } from './blobs'
 import { dispatchNotices } from './notices'
+import type { SigningLanguage } from './signing-language'
+const invitationActions = {
+  signer: ['Please sign', 'Firme', 'review and sign', 'revise y firme'],
+  approver: ['Please approve', 'Apruebe', 'review and approve', 'revise y apruebe'],
+  form_filler: ['Please complete fields', 'Complete los campos', 'complete your assigned fields for', 'complete los campos asignados de'],
+  specify_recipients: ['Please name recipients', 'Indique los destinatarios', 'name the granted later recipients for', 'indique los destinatarios posteriores autorizados para'],
+  editor: ['Please edit recipients', 'Edite los destinatarios', 'edit the granted later recipients for', 'edite los destinatarios posteriores autorizados para'],
+  needs_to_view: ['Please open documents', 'Abra los documentos', 'open the documents for', 'abra los documentos de'],
+  certified_delivery: ['Please open documents', 'Abra los documentos', 'open the documents for', 'abra los documentos de'],
+  witness: ['Please sign', 'Atestigüe la firma', 'witness', 'atestigüe la firma de'],
+} as const
+
 /** ROUTE-005: a group place's mail goes to one member (`member`), never to the group's list of addresses. */
-export function mailWrite(db: D1Database, envelope: Envelope, signer: number, kind: 'invitation' | 'code', body: string, member?: number) { insist(!envelope.signers[signer].inPerson, 'In-person signers use a hosted session and cannot receive signing invitations or email verification codes.', 409); insist(!envelope.signers[signer].group === (member === undefined), 'Signing group mail goes to one member at a time.', 409); return db.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,state) VALUES(?,?,?,?,?,?,?,?,?)').bind(id(),envelope.id,signer,kind,party(envelope,signer,member).email,kind==='code'?'Your Inkwell verification code':envelope.subject??`${envelope.signers[signer].role==='approver'?'Please approve':envelope.signers[signer].role==='form_filler'?'Please complete fields':envelope.signers[signer].role==='specify_recipients'?'Please name recipients':envelope.signers[signer].role==='editor'?'Please edit recipients':['needs_to_view','certified_delivery'].includes(envelope.signers[signer].role??'')?'Please open documents':'Please sign'}: ${envelope.title}`,envelope.testMode?'':body,now(),envelope.testMode?'cancelled':'pending') }
+export function mailWrite(db: D1Database, envelope: Envelope, signer: number, kind: 'invitation' | 'code', body: string, member?: number, language = envelope.signers[signer].language ?? 'en') {
+  const place = envelope.signers[signer], spanish = language === 'es'
+  insist(!place.inPerson, 'In-person signers use a hosted session and cannot receive signing invitations or email verification codes.', 409)
+  insist(!place.group === (member === undefined), 'Signing group mail goes to one member at a time.', 409)
+  const subject = kind === 'code' ? (spanish ? 'Su código de verificación de Inkwell' : 'Your Inkwell verification code')
+    : envelope.subject ?? `${invitationActions[place.role ?? 'signer'][spanish ? 1 : 0]}: ${envelope.title}`
+  return db.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,state) VALUES(?,?,?,?,?,?,?,?,?)')
+    .bind(id(), envelope.id, signer, kind, party(envelope, signer, member).email, subject, envelope.testMode ? '' : body, now(), envelope.testMode ? 'cancelled' : 'pending')
+}
+
 /** A notice to someone who is not the signer at `signer`, such as the sender or an earlier signer. */
 export function noticeWrite(db: D1Database, envelope: Envelope, signer: number, recipient: string, subject: string, body: string) { return db.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,state) VALUES(?,?,?,?,?,?,?,?,?)').bind(id(),envelope.id,signer,'notice',recipient,subject,envelope.testMode?'':body,now(),envelope.testMode?'cancelled':'pending') }
 /** DELIV-007: a party's completed copy (a secure link, or the files attached at dispatch when `token` is absent), or
  * with `code`, the code that opens that link. `signer` holds the party's index (completed-copies.ts). */
-export function copyWrite(env: Env, envelope: Envelope, party: number, recipient: { name: string; email: string }, token?: string, code?: string) {
-  const [kind, subject, body, attach] = code ? ['copy_code', 'Your Inkwell code for a completed copy', `Your code to open the completed copy of ${envelope.title} is ${code}.\n\nIt expires in 10 minutes. Do not share it.`, 0]
-    : token ? ['copy', `Completed: ${envelope.title}`, `${recipient.name},\n\nEveryone has signed ${envelope.title}. Your completed copy, the executed PDF and its certificate, is here:\n${new URL('/copy/' + token, env.AUTH_ORIGIN).href}\n\nYou will enter a code sent to this mailbox before downloading.`, 0]
-    : ['copy', `Completed: ${envelope.title}`, `${recipient.name},\n\nEveryone has signed ${envelope.title}. Your completed copy, the executed PDF and its certificate, is attached.`, 1]
-  return env.DB.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,attach) VALUES(?,?,?,?,?,?,?,?,?)').bind(id(), envelope.id, party, kind, recipient.email, subject, body, now(), attach)
+export function copyWrite(env: Env, envelope: Envelope, party: number, recipient: { name: string; email: string; language?: SigningLanguage }, token?: string, code?: string) {
+  const spanish = recipient.language === 'es', url = token && new URL('/copy/' + token, env.AUTH_ORIGIN).href
+  const subject = code ? (spanish ? 'Su código de Inkwell para una copia final' : 'Your Inkwell code for a completed copy')
+    : `${spanish ? 'Completado' : 'Completed'}: ${envelope.title}`
+  const body = code ? (spanish
+    ? `Su código para abrir la copia final de ${envelope.title} es ${code}.\n\nCaduca en 10 minutos. No lo comparta.`
+    : `Your code to open the completed copy of ${envelope.title} is ${code}.\n\nIt expires in 10 minutes. Do not share it.`)
+    : spanish
+      ? `${recipient.name},\n\nTodas las personas han firmado ${envelope.title}. ${url ? `Aquí está su copia final, con el PDF firmado y su certificado:\n${url}\n\nAntes de descargarla, introduzca el código que recibirá en este correo.` : 'Adjuntamos su copia final, con el PDF firmado y su certificado.'}`
+      : `${recipient.name},\n\nEveryone has signed ${envelope.title}. Your completed copy, the executed PDF and its certificate, is ${url ? `here:\n${url}\n\nYou will enter a code sent to this mailbox before downloading.` : 'attached.'}`
+  return env.DB.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,attach) VALUES(?,?,?,?,?,?,?,?,?)')
+    .bind(id(), envelope.id, party, code ? 'copy_code' : 'copy', recipient.email, subject, body, now(), code || token ? 0 : 1)
 }
+
 /** An invitation: the envelope's message and only this recipient's private message (PREP-009), then the link. */
-export function invitationWrite(env: Env, envelope: Envelope, signer: number, token: string, member?: number) { const group=envelope.signers[signer].group; return mailWrite(env.DB,envelope,signer,'invitation',`${party(envelope,signer,member).name},\n\n${[envelope.message,envelope.signers[signer].message].filter(Boolean).map(m=>m+'\n\n').join('')}Please ${envelope.signers[signer].role==='approver'?'review and approve':envelope.signers[signer].role==='form_filler'?'complete your assigned fields for':envelope.signers[signer].role==='specify_recipients'?'name the granted later recipients for':envelope.signers[signer].role==='editor'?'edit the granted later recipients for':['needs_to_view','certified_delivery'].includes(envelope.signers[signer].role??'')?'open the documents for':envelope.signers[signer].role==='witness'?`witness ${envelope.signers[envelope.signers[signer].witnessFor!].name}’s completed signature on`:'review and sign'} ${envelope.title}${group?` for the signing group ${group.name}. Any one member of the group signs for it; once one has signed, the others no longer need to`:''}.\n${new URL('/sign/'+token,env.AUTH_ORIGIN).href}\n\nThis invitation expires ${envelope.expiresAt}. You will verify ${envelope.signers[signer].sms?'a code sent to your mobile number':'your email'} and explicitly confirm your ${envelope.signers[signer].role==='approver'?'approval':envelope.signers[signer].role==='form_filler'?'completed fields':envelope.signers[signer].role && !['signer','witness'].includes(envelope.signers[signer].role!)?'assigned action':'signature'}.`,member) }
+export function invitationWrite(env: Env, envelope: Envelope, signer: number, token: string, member?: number) {
+  const place = envelope.signers[signer], role = place.role ?? 'signer', spanish = place.language === 'es'
+  const action = role === 'witness'
+    ? (spanish ? `atestigüe la firma de ${envelope.signers[place.witnessFor!].name} en` : `witness ${envelope.signers[place.witnessFor!].name}’s completed signature on`)
+    : invitationActions[role][spanish ? 3 : 2]
+  const group = place.group && (spanish
+    ? ` para el grupo de firma ${place.group.name}. Basta con la firma de un miembro del grupo`
+    : ` for the signing group ${place.group.name}. Any one member of the group signs for it; once one has signed, the others no longer need to`)
+  const authentication = place.sms ? (spanish ? 'un código enviado a su teléfono móvil' : 'a code sent to your mobile number') : (spanish ? 'su correo electrónico' : 'your email')
+  const confirmation = role === 'approver' ? (spanish ? 'su aprobación' : 'your approval')
+    : role === 'form_filler' ? (spanish ? 'los campos completados' : 'your completed fields')
+    : role === 'signer' || role === 'witness' ? (spanish ? 'su firma' : 'your signature') : (spanish ? 'la acción que se le asignó' : 'your assigned action')
+  const spanishAuthentication = place.linkOnly ? 'Abra el enlace'
+    : place.providerAuth ? 'Complete la verificación de identidad'
+    : `Verifique ${authentication}`
+  const instructions = spanish
+    ? `Esta invitación vence el ${envelope.expiresAt}. ${spanishAuthentication} y confirme explícitamente ${confirmation}.`
+    : `This invitation expires ${envelope.expiresAt}. You will verify ${authentication} and explicitly confirm ${confirmation}.`
+  const name = party(envelope, signer, member).name, message = [envelope.message, place.message].filter(Boolean).map(m => m + '\n\n').join('')
+  return mailWrite(env.DB, envelope, signer, 'invitation',
+    `${name},\n\n${message}${spanish ? 'Por favor,' : 'Please'} ${action} ${envelope.title}${group ?? ''}.\n${new URL('/sign/' + token, env.AUTH_ORIGIN).href}\n\n${instructions}`, member)
+}
 const escape = (value: string) => value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 export function htmlBody(body: string, label: string) { return body.split('\n').map(line => /^https?:\/\/[^\s]+$/.test(line) ? `<p><a href="${escape(line)}">${label}</a></p>` : `<p>${escape(line) || '&nbsp;'}</p>`).join('') }
 /** Durable jobs are claimed once. Uncertain provider responses never trigger blind retries. DELIV-001: each message keeps
@@ -55,7 +106,14 @@ export async function dispatchMail(env: Env, envelopeId: string) {
    const envelope=await getEnvelope(env.DB,envelopeId)
    const recipient=followupRecipients(envelope).find(p=>(p.place===claimed.signer||p.row===claimed.signer)&&p.email.toLowerCase()===claimed.recipient.toLowerCase())
    const reply=recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined
-   const result=await sender.send({deliveryId:claimed.id,from:env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text:claimed.body,html:htmlBody(claimed.body,claimed.kind==='copy'?'Open your completed copy':'Review and sign'),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
+   const place = envelope.signers[claimed.signer]
+   const language = claimed.kind === 'copy'
+     ? (place ? recipientLanguage(place) : envelope.copies?.[claimed.signer - envelope.signers.length]?.language)
+     : place?.language
+   const label = claimed.kind === 'copy'
+     ? (language === 'es' ? 'Abra su copia final' : 'Open your completed copy')
+     : (language === 'es' ? 'Revise la solicitud' : 'Review and sign')
+   const result=await sender.send({deliveryId:claimed.id,from:env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text:claimed.body,html:htmlBody(claimed.body,label),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
    state=['accepted','development'].includes(result.status)?'sent':result.status;messageId=result.providerMessageId
   }catch{state='uncertain'}
   await env.DB.prepare("UPDATE iw_mail SET state=?,provider=?,provider_message_id=?,sent_at=CASE WHEN ?='sent' THEN ? END,body=CASE WHEN ?='sent' THEN '' ELSE body END WHERE id=?").bind(state,env.MAIL_PROVIDER??null,messageId,state,now(),state,claimed.id).run()
