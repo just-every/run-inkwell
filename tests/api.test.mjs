@@ -1120,6 +1120,16 @@ test('MANAGE-002: required template metadata survives edits, copies and combined
   assert.equal((await read(combined)).customFields[0].required,true)
   const exportRecord=await h.send('/api/inkwell/envelopes/'+id+'/artifacts/custody',undefined,h.owner)
   assert.equal(exportRecord.status,200);assert.ok(JSON.stringify(exportRecord.value).includes('Finance 43'))
+  const archive = await h.send('/api/inkwell/archive', undefined, h.owner)
+  assert.equal(archive.status, 200)
+  const destination = await harness()
+  try {
+   await destination.post('/api/inkwell/archive/restore', { archive: archive.value })
+   const result = await destination.send('/api/inkwell/envelopes/' + id, undefined, destination.owner)
+   assert.equal(result.status, 200)
+   assert.deepEqual(result.value.envelope.customFields, e.customFields)
+   assert.deepEqual(result.value.envelope.tags, e.tags)
+  } finally { await destination.close() }
  } finally {await h.close()}
 })
 

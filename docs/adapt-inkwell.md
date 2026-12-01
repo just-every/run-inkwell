@@ -11,13 +11,15 @@ Before first setup, edit `src/branding.json`. Set `name` to the name your
 operators and recipients should see and `primaryColor` to a six-digit hex
 colour. The optional `signingLabel` replaces the short label in the signing
 page header. Setup's `APP_NAME` and `PRIMARY_COLOR` update the same file and
-preserve the label. Rebuild the installation after changing the file.
+preserve the label. Rebuild the installation after changing the file. Each
+checkout has one installation brand, shared by all of its templates.
 
 The installed Lobby, sign-in, workspace, recipient page titles and verification
 messages use the installation name. The workspace and recipient
 wordmarks use the colour. The source mark is in `public/brand/`, and
-`public/rer-theme.css` controls the full palette. The marketing site, icon
-assets and outbound `MAIL_FROM` have their own configuration. Set invitation
+`public/rer-theme.css` controls the full palette. Set the installed app icons
+and manifest separately from the wordmark, and use `MAIL_FROM` for the outbound
+email address. Set invitation
 wording in the template's **Email subject** and **Message to everyone** fields.
 
 ## Envelope metadata
