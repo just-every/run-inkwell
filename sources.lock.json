@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "fc6ff350ecba7d35bd4f2eef983cb908d7e72d6236cc3d28a9d4d80af9fffde5",
+      "sha256": "6379c509ef7d7b09ff0de745eefc45420aeaad25214a06ad7bb0a5503a813ac9",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3c89d7ff3dd099fa52bbb3337ea92a0c98abb49a4347d16ae6595f8dd38c955d",
+      "sha256": "9532a8a2d0e78260f450ea106caa9313edbea06ae4c60a6b79d9b256046380ba",
       "executable": false
     },
     "DEMO.md": {
@@ -253,7 +253,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "86e3240c6bb6790aae9f80278af76e606162eae9fe8d8f2b0ba2bea74dce9463",
+      "sha256": "eea73c6c01029f155851cac3fdad28c2735642b6b4c66bcda7b0dbe5e0179ff0",
       "executable": false
     },
     "docs/healthcare.md": {
@@ -361,7 +361,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "21fa1e2b4979b73f899d945413c849961b0b52dc9d6adcee8251c004bad2ad58",
+      "sha256": "adf322bd0c9b80097dcf3e4fd7447bc400ab07d82e829b0c0cc72cbf2abd679e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -722,6 +722,10 @@
     },
     "migrations/core/0090_scim.sql": {
       "sha256": "e308ac304fe322a1e5a69d66b49bb9a2946ef085ce919fe87203db1d74adfa8c",
+      "executable": false
+    },
+    "migrations/core/0091_scim_audit.sql": {
+      "sha256": "df8ada217c53e3494024203fff608e5f607f95f3739a95b692962f5773962d83",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2553,7 +2557,7 @@
       "executable": false
     },
     "src/inkwell/scim/accounts.mjs": {
-      "sha256": "762c784a901e6e5fb396fbc5232f5e30be7375a141751220cce65c48251ff7fe",
+      "sha256": "07b877cfb58026c15eb10958ebf1fa752a4f05f2cf3d55417e81383ad65cdc5a",
       "executable": false
     },
     "src/inkwell/scim/routes.d.mts": {
@@ -2561,7 +2565,7 @@
       "executable": false
     },
     "src/inkwell/scim/routes.mjs": {
-      "sha256": "2d330103c5de8d381f9a57bbf72858d32cf0924080c679e04bba1f691a833c44",
+      "sha256": "a896f9834f2da9ab54c7f8e07d385d79446f78f0992d648617d139a43d4c6ae9",
       "executable": false
     },
     "src/inkwell/seal.ts": {
@@ -6241,7 +6245,7 @@
       "executable": false
     },
     "tests/scim.test.mjs": {
-      "sha256": "2e96404cdfb95a6ac442ea5360f94ad60703dc3b08403e1d335098a7c9d8c113",
+      "sha256": "c02460b1be0cf1c9b45c2fad140767202c75b66124a104c354276ce545587beb",
       "executable": false
     },
     "tests/send-policies.test.mjs": {

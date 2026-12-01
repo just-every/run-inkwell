@@ -125,7 +125,7 @@ test('ADMIN-003: a local identity provider provisions a native member and deacti
     await h.post('/auth/magic-link', { email }, '', 202)
     assert.equal(h.sent(), mailCount, 'an inactive account receives no sign-in link')
 
-    const restored = await provider.patch(user.id, { op: 'replace', value: { active: true } })
+    const restored = await provider.patch(user.id, { Op: 'replace', Value: { Active: true } })
     assert.equal(restored.status, 200)
     assert.equal(restored.value.active, true)
     assert.equal((await h.send('/api/inkwell', undefined, cookie)).status, 401, 'reactivation cannot revive a session')
@@ -143,6 +143,7 @@ test('ADMIN-003: the owner controls one installation credential and SCIM cannot 
     const adminEmail = 'admin.scim@harbour.example'
     const admin = await h.invite(adminEmail, 'admin')
     const member = await h.invite('manual.scim@harbour.example', 'member')
+    const ownerId = (await h.send('/auth/session', undefined, h.owner)).value.operator.id
     for (const cookie of ['', admin, member]) {
       assert.equal((await h.send(settings, undefined, cookie)).status, cookie ? 403 : 401)
       assert.equal((await settingForm(h, 'rotate', { cookie })).status, cookie ? 403 : 401)
@@ -160,6 +161,7 @@ test('ADMIN-003: the owner controls one installation credential and SCIM cannot 
     }
     assert.equal((await provider.send()).value.totalResults, 0)
     assert.equal((await provider.find('displayName co "a"')).value.scimType, 'invalidFilter')
+    assert.equal((await provider.create('duplicate@harbour.example', { USERNAME: 'different@harbour.example' })).status, 400)
 
     const request = email => provider.create(email, { externalId: 'one', active: false, roles: [{ value: 'owner' }] })
     const results = await Promise.all([request('one@harbour.example'), request('two@harbour.example')])
@@ -173,6 +175,9 @@ test('ADMIN-003: the owner controls one installation credential and SCIM cannot 
     assert.equal(rejected.status, 400)
     assert.equal((await provider.send(users + '/' + provisioned.id)).value.active, false, 'a bad patch applies none of its operations')
     assert.equal((await h.send('/auth/operators', undefined, h.owner)).value.find(person => person.id === provisioned.id).role, 'member')
+    const activated = await provider.patch(provisioned.id, { op: 'replace', path: userSchema + ':Active', value: true })
+    assert.equal(activated.status, 200)
+    assert.equal(activated.value.active, true)
 
     const other = await harness()
     try {
@@ -186,10 +191,39 @@ test('ADMIN-003: the owner controls one installation credential and SCIM cannot 
     assert.equal((await replacement.send(users + '/' + provisioned.id)).status, 200)
     const row = await h.db.prepare('SELECT token_hash FROM oa_scim_settings').first()
     assert.ok(row.token_hash !== second && /^[a-f0-9]{64}$/.test(row.token_hash), 'only a digest is stored')
-    const archive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
-    assert.ok(archive.ndjson && !archive.ndjson.includes(second) && !archive.ndjson.includes(row.token_hash), 'the installation archive excludes the credential')
+    const archive = await h.send('/api/inkwell/archive', undefined, h.owner)
+    assert.equal(archive.status, 200)
+    const { ndjson } = archive.value
+    const manifest = JSON.parse(ndjson.split('\n', 1)[0])
+    for (const table of ['oa_scim_settings', 'oa_scim_users']) {
+      assert.ok(manifest.excludedTables.includes(table), 'the archive reports excluded SCIM installation state')
+      assert.ok(!manifest.tables.some(entry => entry.name === table), 'the archive contains no SCIM configuration or mapping rows')
+    }
+    assert.ok(!ndjson.includes(second) && !ndjson.includes(row.token_hash), 'the installation archive excludes the credential')
     assert.equal((await settingForm(h, 'disable')).status, 200)
     assert.equal((await replacement.send()).status, 401)
+    assert.equal((await settingForm(h, 'disable')).status, 200)
+
+    const query = '?target=settings%3Ascim'
+    const audit = await h.send('/api/inkwell/audit' + query, undefined, admin)
+    assert.equal(audit.status, 200)
+    for (const event of audit.value.entries) {
+      assert.equal(event.actorId, ownerId)
+      assert.ok(Number.isFinite(Date.parse(event.at)))
+    }
+    const changes = Object.fromEntries(audit.value.entries.map(({ action, before, after }) => [action, [before, after]]))
+    assert.equal(audit.value.entries.length, 3, 'only actual credential changes are recorded')
+    assert.deepEqual(changes, {
+      'scim.enabled': [{ enabled: false }, { enabled: true }],
+      'scim.rotated': [{ enabled: true }, { enabled: true }],
+      'scim.disabled': [{ enabled: true }, { enabled: false }],
+    })
+    const csv = await h.send('/api/inkwell/audit.csv' + query, undefined, admin)
+    assert.equal(csv.status, 200)
+    for (const action of Object.keys(changes)) assert.ok(csv.value.includes(action))
+    for (const secret of [first, second, row.token_hash]) {
+      assert.ok(!JSON.stringify(audit.value).includes(secret) && !csv.value.includes(secret), 'audit omits SCIM credential material')
+    }
     assert.equal((await h.send('/api/inkwell', undefined, h.owner)).status, 200, 'the owner recovery path is independent of SCIM')
   } finally { await h.close() }
 })

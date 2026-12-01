@@ -61,9 +61,8 @@ export function scimAccounts({ db, config: input, requireStepUp }) {
       const token = enabled ? opaqueToken() : null;
       const digest = token ? await hash('scim', token) : null;
       const fence = store.actorFence(actor, clock());
-      const saved = await store.first(`INSERT INTO oa_scim_settings(singleton,token_hash)
-        SELECT 1,? WHERE ${fence.sql} AND ?=(${currentOwner})
-        ON CONFLICT(singleton) DO UPDATE SET token_hash=excluded.token_hash RETURNING singleton`,
+      const saved = await store.first(`UPDATE oa_scim_settings SET token_hash=?
+        WHERE singleton=1 AND ${fence.sql} AND ?=(${currentOwner}) RETURNING singleton`,
       [digest, ...fence.args, actor.operator.id]);
       if (!saved) deny('authority_changed', 409);
       return token;

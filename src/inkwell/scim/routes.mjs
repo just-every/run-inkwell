@@ -50,27 +50,40 @@ async function scimInput(request, schema) {
   if (!['application/scim+json', 'application/json'].includes(type)) deny('unsupported_media_type', 415);
   const headers = new Headers(request.headers);
   headers.set('Content-Type', 'application/json');
-  const input = await readInput(new Request(request, { headers }));
+  const input = scimAttributes(await readInput(new Request(request, { headers })));
   if (!Array.isArray(input.schemas) || !input.schemas.includes(schema)) deny('invalid_input', 400);
   return input;
 }
 
+function scimAttributes(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) deny('invalid_input', 400);
+  const attributes = Object.create(null);
+  for (const [name, attribute] of Object.entries(value)) {
+    const key = name.toLowerCase();
+    if (Object.hasOwn(attributes, key)) deny('invalid_input', 400);
+    attributes[key] = attribute;
+  }
+  return attributes;
+}
+
 function createInput(input) {
-  const { userName, displayName, externalId = null, active = true } = input;
+  const { username: userName, displayname: displayName, externalid: externalId = null, active = true } = input;
   if (typeof active !== 'boolean'
     || (externalId !== null && (typeof externalId !== 'string' || !externalId.trim() || externalId.length > 254 || /[\x00-\x1f\x7f]/.test(externalId)))) deny('invalid_input', 400);
   return { userName, displayName, externalId, active };
 }
 
-function patchActive({ Operations }) {
-  if (!Array.isArray(Operations) || !Operations.length) deny('invalid_input', 400);
+function patchActive({ operations }) {
+  if (!Array.isArray(operations) || !operations.length) deny('invalid_input', 400);
   let active;
-  for (const operation of Operations) {
-    if (typeof operation?.op !== 'string' || !['add', 'replace'].includes(operation.op.toLowerCase())) deny('invalid_path', 400);
-    const { path, value } = operation;
-    if (path === undefined && value && typeof value === 'object' && Object.keys(value).length === 1 && Object.hasOwn(value, 'active')) {
-      active = value.active;
-    } else if (typeof path === 'string' && path.toLowerCase() === 'active') {
+  for (const operation of operations) {
+    const { op, path, value } = scimAttributes(operation);
+    if (typeof op !== 'string' || !['add', 'replace'].includes(op.toLowerCase())) deny('invalid_path', 400);
+    if (path === undefined) {
+      const attributes = scimAttributes(value);
+      if (Object.keys(attributes).length !== 1 || !Object.hasOwn(attributes, 'active')) deny('invalid_path', 400);
+      active = attributes.active;
+    } else if (typeof path === 'string' && ['active', `${USER.toLowerCase()}:active`].includes(path.toLowerCase())) {
       active = value;
     } else deny('invalid_path', 400);
     if (typeof active !== 'boolean') deny('invalid_input', 400);

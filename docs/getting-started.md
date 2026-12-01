@@ -50,6 +50,9 @@ The endpoint supports creating and looking up SCIM-managed users, including equa
 filters on `userName` and `externalId`. Use SCIM PATCH to set `active` to `false`
 when a member leaves. Their existing sessions immediately lose workspace access.
 New members start as Viewers and use the installation's usual sign-in flow.
+SCIM manages the accounts it creates while they have the Viewer or Sender role.
+The account audit log records provisioning changes and the owner’s credential changes.
+The document archive lists SCIM credentials and account mappings as installation state to configure again after a restore.
 
 ## Stop and start again
 

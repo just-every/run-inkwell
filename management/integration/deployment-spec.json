@@ -546,6 +546,12 @@
       "name": "core-0090_scim.sql",
       "sha256": "e308ac304fe322a1e5a69d66b49bb9a2946ef085ce919fe87203db1d74adfa8c",
       "sql": "CREATE TABLE oa_scim_settings (\n  singleton INTEGER PRIMARY KEY CHECK(singleton=1),\n  token_hash TEXT\n);\n\nCREATE TABLE oa_scim_users (\n  operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n  external_id TEXT UNIQUE\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0091_scim_audit.sql",
+      "sha256": "df8ada217c53e3494024203fff608e5f607f95f3739a95b692962f5773962d83",
+      "sql": "-- Seed the disabled state on fresh installs and retain existing credentials.\nINSERT INTO oa_scim_settings(singleton,token_hash) VALUES(1,NULL)\nON CONFLICT(singleton) DO NOTHING;\n\n-- Record credential changes in the same transaction, omitting both digests.\nCREATE TRIGGER iw_audit_scim_settings_update AFTER UPDATE OF token_hash ON oa_scim_settings\nWHEN OLD.token_hash IS NOT NEW.token_hash\n AND EXISTS(SELECT 1 FROM iw_account_audit_context WHERE singleton=1)\nBEGIN\n INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)\n VALUES(lower(hex(randomblob(16))),strftime('%Y-%m-%dT%H:%M:%fZ','now'),\n  (SELECT actor_id FROM iw_account_audit_context WHERE singleton=1),\n  CASE WHEN OLD.token_hash IS NULL THEN 'scim.enabled'\n       WHEN NEW.token_hash IS NULL THEN 'scim.disabled' ELSE 'scim.rotated' END,\n  'settings:scim',\n  json_object('enabled',json(CASE WHEN OLD.token_hash IS NULL THEN 'false' ELSE 'true' END)),\n  json_object('enabled',json(CASE WHEN NEW.token_hash IS NULL THEN 'false' ELSE 'true' END)));\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
