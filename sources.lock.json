@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cfb12bbc9329f16626b2bed42d00626856407c30aabfa8be0fb87412dfd48028",
+      "sha256": "67e0cb5e53a55e7fd915d4e0b6ad394c4bbb95fc938cc46b87c25b6483431502",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "539202870544c458171488bdc29830842cb693a7d100c0886f42d3c755e76bba",
+      "sha256": "23029abbbb7b0cacacb3cd7e89334f053b8fce76a564c54edc6ba004caa78a52",
       "executable": false
     },
     "DEMO.md": {
@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/agent-workflows.md": {
-      "sha256": "f9b2510d79f3638edd4644503d7e4ecfa9feacf3b9e0caa6a237550d0f375df7",
+      "sha256": "67663a90f3cd261724f32dadbe82a7699b95b37574dae6d96294586bf8ff6af4",
       "executable": false
     },
     "docs/api.md": {
@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "8c983b40d857bc817f50a72d488b8c6fb87013057c95e225fb5e522073daa5ce",
+      "sha256": "c9c91088acc9d6d8c091cff4004d11738e40ff8dc641d2256da911121703d8aa",
       "executable": false
     },
     "docs/bulk-send.md": {
@@ -1873,7 +1873,7 @@
       "executable": false
     },
     "src/inkwell/agent-workflows.ts": {
-      "sha256": "39f991889d9c02a81e6b265b04abff28421a882301b9880a9e44a0d32e2330da",
+      "sha256": "658a05fd3836f2e7a777246e47ff4c5a18fdd0719ffa8ac886adb902844d0627",
       "executable": false
     },
     "src/inkwell/agents.ts": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "src/inkwell/drafts.ts": {
-      "sha256": "02b583f1bb54ba74b3bc180ddcb603b3ee18a1c0ca47eb54813386693136860c",
+      "sha256": "eb32b846d0f5e4bd11ff0ad8809c55fa0f1b39aa745eac5e4baaf9be9fa555b7",
       "executable": false
     },
     "src/inkwell/embed-database.ts": {
@@ -2121,7 +2121,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "c5afff417f78f3f404e8370c70a2b5dc58396a9dcf013ba860eccd0cf261b986",
+      "sha256": "d0cf2dcea929eb937ceff5026d1f9cc8c119ae456eb8cf936fcaec5e8faec825",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -5589,7 +5589,7 @@
       "executable": false
     },
     "src/ui/deal-draft.tsx": {
-      "sha256": "3475d099ffaf30d670ac1ca0708299ceaaff68cc1f0bfedc10b85580719afbff",
+      "sha256": "df448a24cd4856b82d5a84904b2d086ec4c9bd38d6ee1fe5b22d3b11b323a209",
       "executable": false
     },
     "src/ui/editable-field.tsx": {
@@ -5605,7 +5605,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "94614a1f3c5f65d3a8e729aeb1d21e65b0f4f8479beb7a6a5e2a560cde2e02ee",
+      "sha256": "0b588af0591b7724ba6eaacbc069b659ec8a28d22f6e8a3f3aba1939ef009dcc",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
@@ -5897,7 +5897,7 @@
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
-      "sha256": "73626f28d134f6934728043cd495c85af488c9e7e97e47cdea3bdc82da2538bb",
+      "sha256": "732bbb0fc052c5b8f1fca1428b0b86b7ea11cfc457b76f9c001522c09e358ae1",
       "executable": false
     },
     "tests/api-keys.test.mjs": {
@@ -6053,7 +6053,7 @@
       "executable": false
     },
     "tests/journeys/deal-draft.mjs": {
-      "sha256": "e86cb35a5e0289e62218152aca11fb265f246ff5bc87f224fb419f90b8b62b54",
+      "sha256": "da6a8a1abc8426d586ae3881dbb4751bac147cccca3929db5b0e303744b75e5b",
       "executable": false
     },
     "tests/journeys/document-capacity.mjs": {

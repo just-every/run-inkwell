@@ -11,6 +11,7 @@ import { draftDetail } from './drafts'
 import { dispatchMail, noticeWrite, htmlBody } from './mail'
 import { generatedField } from './business-fields'
 import { templateForDealStage, useTemplate } from './templates'
+import { usMobile } from './sms'
 
 type Data = Record<string, any>
 type Capability = {id:string;envelope_id:string|null;kind:string;data:string;state:string}
@@ -45,8 +46,14 @@ function suppliedContext(raw: unknown, kind: string) {
 /** AGENT-001: only explicit, unambiguous facts are proposed, and the native template action saves a draft. */
 export async function draftFromDealContext(env: Env, context: CommandContext, input: Record<string, unknown>) {
  person(context.actor)
+ insist(context.actor.sessionId, 'Sign in to prepare a draft from deal context.', 403)
  const { template, stage, guard } = await templateForDealStage(env, context.actor, input.stage)
- insist(!template.roles.some(role => role.accessCode), 'This template requires access codes. Use the standard template draft to enter them securely.', 409)
+ const expected = input.expectedTemplate === undefined ? undefined : object(input.expectedTemplate)
+ const version = template.version ?? 1
+ insist(!expected || (expected.id === template.id && expected.version === version), 'The template approved for this stage changed. Reopen the context form to review it.', 409)
+ const codes = input.accessCodes === undefined ? {} : object(input.accessCodes)
+ insist(Object.keys(codes).every(key => /^[1-9]\d*$/.test(key) && template.roles[Number(key) - 1]?.accessCode),
+  'Enter access codes only for the template roles that require them.')
  const sources = [suppliedContext(input.deal, 'deal'), ...(input.email === undefined ? [] : [suppliedContext(input.email, 'email')])]
  const lookup = (label: string, max = 500): SourcedValue | undefined => {
   const key = label.toLowerCase(), matches = sources.filter(source => source.entries.has(key))
@@ -56,12 +63,17 @@ export async function draftFromDealContext(env: Env, context: CommandContext, in
   insist(value.length <= max && !/[\x00-\x1f\x7f]/.test(value), `Use one line of at most ${max} characters for ${label}.`)
   return { value, source: matches.map(match => match.source).join(' · ') }
  }
- const recipients = template.roles.map(({ role, unresolvedIdentity, sms, providerAuth }): ProposedRecipient | null => {
+ const recipients = template.roles.map(({ role, unresolvedIdentity, sms, providerAuth }, index): ProposedRecipient | null => {
   if (unresolvedIdentity) return null
-  const name = lookup(`${role} name`, 100), address = lookup(`${role} email`, 254)
+  const roleFact = (fact: string, max: number) => {
+   const key = `role.${index + 1}.${fact}`
+   return sources.some(source => source.entries.has(key)) ? lookup(key, max) : lookup(`${role} ${fact}`, max)
+  }
+  const name = roleFact('name', 100), address = roleFact('email', 254)
   insist(name && address, `Supply one unambiguous name and email for the ${role} role.`)
-  const phone = sms || providerAuth === 'voice' ? lookup(`${role} phone`, 40) : undefined
-  return { role, name, email: { ...address, value: email(address.value) }, title: lookup(`${role} title`, 100), entity: lookup(`${role} entity`, 200), phone }
+  const phone = sms || providerAuth === 'voice' ? roleFact('phone', 40) : undefined
+  return { role, name, email: { ...address, value: email(address.value) }, title: roleFact('title', 100), entity: roleFact('entity', 200),
+   ...(phone ? { phone: { ...phone, value: usMobile(phone.value) } } : {}) }
  })
  const prefill: Record<string, SourcedValue> = Object.create(null)
  const labelCounts = new Map<string, number>()
@@ -85,8 +97,10 @@ export async function draftFromDealContext(env: Env, context: CommandContext, in
    return []
   },
  }, {
-  id: template.id, expectedVersion: template.version ?? 1, prefill,
-  recipients: recipients.map(recipient => recipient ? { name: recipient.name.value, email: recipient.email.value, phone: recipient.phone?.value } : {}),
+  id: template.id, expectedVersion: version, prefill,
+  recipients: recipients.map((recipient, index) => recipient ? {
+   name: recipient.name.value, email: recipient.email.value, phone: recipient.phone?.value, accessCode: codes[String(index + 1)],
+  } : {}),
  })
 }
 async function attachmentRows(env:Env,eid:string) { return(await env.DB.prepare('SELECT data FROM iw_agent_attachments WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{data:string}>()).results.map(r=>JSON.parse(r.data)) }

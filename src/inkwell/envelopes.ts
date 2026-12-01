@@ -63,6 +63,7 @@ export async function approveEnvelope(env: Env, context: CommandContext, input: 
 export async function approvePreparedEnvelope(env:Env,context:CommandContext,input:Record<string,unknown>,before:Envelope,creating?:D1PreparedStatement[]) {
  if (before.events.some(event => event.action === 'agent.context_prepared')) {
   insist(context.actor.sessionId && !context.actor.agentId && !context.actor.apiKeyId && !context.crm?.origin && !context.form?.origin, 'A signed-in sender must approve a draft prepared from deal context.', 403)
+  insist(input.expectedVersion === undefined || input.expectedVersion === before.version, 'This draft changed. Reopen it and review the current version before approving.', 409)
  }
  if(before.testMode)insist(!input.sendAt,'Test mode does not schedule production deliveries.',409)
  if(before.formSubmission&&!context.form){const {formReviewGuard}=await import('./web-forms');context={...context,guards:[...(context.guards??[]),await formReviewGuard(env,before.formSubmission,context.actor)]}}

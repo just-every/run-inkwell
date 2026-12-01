@@ -15,7 +15,7 @@ try {
  ]
  for (const width of [1440, 390]) {
   const title = `Services agreement ${width}`, stage = `Contract sent ${width}`, recipient = `amy${width}@clients.example`
-  const template = await app.command('template.save', { title, filename: 'services.pdf', pdfBase64, roles: [{ role: 'Client', order: 1 }], fields })
+  const template = await app.command('template.save', { title, filename: 'services.pdf', pdfBase64, roles: [{ role: 'Client', order: 1, accessCode: true }], fields })
   const browser = await app.browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1000 }, hasTouch: width === 390 })
   await browser.addCookies([app.ownerCookie()])
   const page = await browser.newPage()
@@ -37,6 +37,7 @@ try {
   await page.getByRole('alert').filter({ hasText: 'No approved template is available for this deal stage' }).waitFor()
   await page.getByLabel('Deal stage', { exact: true }).fill(stage)
   await page.getByText(`Approved template ${title} · version 1`, { exact: true }).waitFor()
+  await page.getByLabel('Client access code').fill('demo-code')
   await axe(page, `AGENT-001 context form ${width}`)
   await page.getByRole('button', { name: 'Prepare draft', exact: true }).press('Enter')
 

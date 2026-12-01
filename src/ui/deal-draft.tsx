@@ -15,9 +15,12 @@ export function DealDraft({ templates, onCancel, onDraft }: { templates: Templat
     <div className="iw-section-head"><h1>Draft from deal and email</h1><button type="button" disabled={action.busy} onClick={onCancel}>Cancel</button></div>
     <form className="iw-stack" onSubmit={event => {
       event.preventDefault()
+      const form = new FormData(event.currentTarget)
+      const accessCodes = Object.fromEntries(template?.roles.flatMap((role, index) => role.accessCode ? [[String(index + 1), form.get(`access-code-${index}`)]] : []) ?? [])
       void action.run(async () => {
         const { id } = await command<{ id: string }>('template.draft_from_context', {
           stage, deal: { reference: dealReference, excerpt: deal }, ...(email.trim() ? { email: { reference: emailReference, excerpt: email } } : {}),
+          ...(template ? { expectedTemplate: { id: template.id, version: template.version ?? 1 }, accessCodes } : {}),
         })
         await onDraft(id)
       })
@@ -27,13 +30,16 @@ export function DealDraft({ templates, onCancel, onDraft }: { templates: Templat
       {template && <p>Approved template {template.title} · version {template.version ?? 1}</p>}
       <p className="iw-muted">Supply one fact per line in <code>Label: value</code> format. Use template field labels and give each recipient’s name and email using their role, for example <code>Client email: amy@example.com</code>. Omit facts you cannot confirm.</p>
       {template && <details><summary>Context labels for this template</summary>
-        <ul>{template.roles.filter(role => !role.unresolvedIdentity).map(role => <li key={role.role}>{role.role} name, {role.role} email, {role.role} title, {role.role} entity{(role.sms || role.providerAuth === 'voice') && `, ${role.role} phone`}</li>)}</ul>
+        <ul>{template.roles.map((role, index) => !role.unresolvedIdentity && <li key={role.role}>{role.role} name, {role.role} email, {role.role} title, {role.role} entity{(role.sms || role.providerAuth === 'voice') && `, ${role.role} phone`}. You can also use labels such as <code>role.{index + 1}.email</code>.</li>)}</ul>
         {fields?.length ? <ul>{fields.map(field => <li key={field.id}>{field.label} <code>field.{field.id}</code></li>)}</ul> : null}
       </details>}
       <label>Deal reference<input required maxLength={64} value={dealReference} onChange={event => setDealReference(event.target.value)} /></label>
       <label>Deal data<textarea required rows={5} maxLength={12000} value={deal} onChange={event => setDeal(event.target.value)} /></label>
       <label>Email reference<input required={Boolean(email.trim())} maxLength={64} value={emailReference} onChange={event => setEmailReference(event.target.value)} /></label>
       <label>Email excerpts (optional)<textarea rows={5} maxLength={12000} value={email} onChange={event => setEmail(event.target.value)} /></label>
+      {template?.roles.some(role => role.accessCode) && <div className="iw-stack" key={`${template.id}:${template.version ?? 1}`}>
+        {template.roles.map((role, index) => role.accessCode && <label key={role.role}>{role.role} access code<input type="password" name={`access-code-${index}`} autoComplete="new-password" required minLength={4} maxLength={32} /></label>)}
+      </div>}
       <ErrorNotice error={action.error} />
       <button className="iw-primary iw-fit" disabled={action.busy}>{action.busy ? 'Preparing…' : 'Prepare draft'}</button>
     </form>
@@ -72,7 +78,7 @@ export function DealDraftReview({ envelope }: { envelope: Envelope }) {
   return <section className="iw-stack iw-context-sources" aria-label="Deal and email sources">
     <h3>Deal stage {context.stage}</h3>
     {envelope.template && <p>{envelope.template.title} · version {envelope.template.version}</p>}
-    <p>Confirm the sender-supplied values and each recipient’s signing authority before approving.</p>
+    <p>Values from the supplied deal and email are unverified. Confirm them and each recipient’s signing authority before approving.</p>
     {context.recipients.map((proposal, index) => {
       const recipient = envelope.signers[index]
       if (!proposal || !recipient || recipient.removedAt) return null

@@ -54,7 +54,8 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   useEffect(() => { if (envelope.freeForm && envelope.status === 'prepared') void action.run(async () => { const result = await request<{ policy: { enabled: boolean } }>('/api/inkwell/freeform-policy'); setFreeFormAllowed(result.policy.enabled) }) }, [envelope.id, envelope.events.length])
   // TMPL-003: the template this envelope was just saved as.
   const [savedAs, setSavedAs] = useState('')
-  const [eligible, setEligible] = useState(false)
+  const [eligibleVersion, setEligibleVersion] = useState<number>()
+  const eligible = eligibleVersion === envelope.version
   // PREP-009: approve now and send at a wall-clock time in a US time zone.
   const [later, setLater] = useState(false)
   const [sendAt, setSendAt] = useState('')
@@ -104,7 +105,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const ownAction = myRecipient?.witnessReturnRequired ? 'Nominate a replacement witness' : myRecipient?.role === 'approver' ? 'Review and approve' : myRecipient?.role === 'form_filler' ? 'Review and fill fields' : myRecipient?.role==='specify_recipients'?'Name later recipients':myRecipient?.role==='editor'?'Edit later recipients':['needs_to_view','certified_delivery'].includes(myRecipient?.role??'')?'Open required documents':'Review and sign'
   const signsFirst = deciding && currentSigners(envelope).some(index => !envelope.signers[index].inPerson && me(envelope.signers[index].email))
   async function approve() {
-    const result = await command<InvitationResult>('envelope.approve', { id: envelope.id, eligible: true, ...(later ? { sendAt: { at: sendAt, timeZone: zone } } : {}) })
+    const result = await command<InvitationResult>('envelope.approve', { id: envelope.id, eligible: true, expectedVersion: envelope.version, ...(later ? { sendAt: { at: sendAt, timeZone: zone } } : {}) })
     if (!result.signInApp) return saveInvitation(result)
     const { signing } = await command<OwnSigningResult>('envelope.open_signing', { id: envelope.id }); window.location.assign(signing.url)
   }
@@ -173,7 +174,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     </div></div>
     <ErrorNotice error={action.error} />
     {deciding && <div className="iw-detail-foot">
-      <label className="iw-check"><input type="checkbox" checked={eligible} onChange={event => setEligible(event.target.checked)} />I reviewed this envelope, confirm it is eligible for electronic signature, and authorize the first invitation.</label>
+      <label className="iw-check"><input type="checkbox" checked={eligible} onChange={event => setEligibleVersion(event.target.checked ? envelope.version : undefined)} />I reviewed this envelope, confirm it is eligible for electronic signature, and authorize the first invitation.</label>
       <label className="iw-check"><input type="checkbox" checked={later} onChange={event => setLater(event.target.checked)} />Send later</label>
       {later && <div className="iw-two"><label>Send at<input type="datetime-local" required value={sendAt} onChange={event => setSendAt(event.target.value)} /></label><label>Time zone<select value={zone} onChange={event => setZone(event.target.value)}>{[['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>}
       {envelope.freeForm && !freeFormAllowed && <p role="status">Free-form signing is off. An owner or admin must allow it before this draft can be sent.</p>}
