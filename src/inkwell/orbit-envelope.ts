@@ -1,0 +1,107 @@
+import { appendEvent, insist, object, Refusal, text, type Env } from './model'
+import type { CommandContext } from './envelopes'
+import { loadTemplate, useTemplate } from './templates'
+
+const dealFields = ['title', 'stage_id', 'value_cents', 'company_id', 'expected_close_at', 'owner_id', 'products'] as const
+const consentStatement = 'I authorize Inkwell to read this Orbit deal and merge the mapped fields into this draft.'
+
+function connection(env: Env) {
+  if (!env.ORBIT_ORIGIN || !env.ORBIT_ACCESS_TOKEN || /[\x00-\x20\x7f]/.test(env.ORBIT_ACCESS_TOKEN)) return
+  let url: URL
+  try { url = new URL(env.ORBIT_ORIGIN) } catch { return }
+  const local = env.AUTH_LOCAL === 'true' && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if ((url.protocol !== 'https:' && !local) || url.href !== url.origin + '/') return
+  return { origin: url.origin, token: env.ORBIT_ACCESS_TOKEN }
+}
+
+export const orbitConfigured = (env: Env) => Boolean(connection(env))
+
+async function readOrbit(env: Env, path: string, fields: readonly string[]) {
+  const config = connection(env)
+  insist(config, 'Ask the owner to configure the Orbit connection.', 503)
+  const url = new URL('/api/rest/v1/deals' + path, config.origin)
+  url.searchParams.set('fields', [...new Set(fields)].join(','))
+  let response: Response
+  try {
+    response = await fetch(url, {
+      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch {
+    throw new Refusal('Orbit could not be reached. Try again.', 502)
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    if (response.status === 401 || response.status === 403) throw new Refusal('Orbit refused access. Ask the owner to check the connection and its deal permissions.', 403)
+    if (response.status === 404) throw new Refusal('This deal is no longer available to the Orbit connection.', 404)
+    throw new Refusal('Orbit could not return deals. Try again.', 502)
+  }
+  try {
+    const body = await response.text()
+    insist(body.length <= 1_000_000, 'Orbit returned too much data.', 502)
+    return object(JSON.parse(body))
+  } catch {
+    throw new Refusal('Orbit returned an invalid response.', 502)
+  }
+}
+
+const validDealId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value)
+
+function dealValue(raw: unknown, property: typeof dealFields[number], type: string) {
+  if (property === 'value_cents' && type === 'number' && typeof raw === 'number' && Number.isSafeInteger(raw)) {
+    const cents = BigInt(Math.abs(raw))
+    return `${raw < 0 ? '-' : ''}${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`
+  }
+  if (property === 'expected_close_at' && type === 'date' && typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(raw)) return raw.slice(0, 10)
+  if (typeof raw === 'string' || typeof raw === 'number') return String(raw)
+  return Array.isArray(raw) && raw.every(item => typeof item === 'string') ? raw.join(', ') : ''
+}
+
+export async function listOrbitDeals(env: Env) {
+  const { deals } = await readOrbit(env, '', ['title'])
+  insist(Array.isArray(deals) && deals.length <= 100, 'Orbit returned an invalid deal list.', 502)
+  return deals.map(deal => {
+    insist(validDealId(deal?.id) && typeof deal.title === 'string' && deal.title.trim().length > 0, 'Orbit returned an invalid deal.', 502)
+    return { id: deal.id, title: deal.title as string }
+  })
+}
+
+export async function prepareOrbitEnvelope(env: Env, context: CommandContext, input: Record<string, unknown>) {
+  const dealId = input.recordId
+  insist(validDealId(dealId), 'Choose an Orbit deal.')
+  insist(input.consent === true, consentStatement, 403)
+  insist(input.send === undefined || input.send === false, 'Prepare an Orbit draft and approve it separately.')
+  const templateId = text(input.templateId, 'a template ID')
+  const { template } = await loadTemplate(env, context.actor, templateId, 'use')
+  insist(Array.isArray(input.mappings) && input.mappings.length >= 1 && input.mappings.length <= 100, 'Map 1–100 template fields.')
+  const mappings = input.mappings.map(raw => {
+    const mapping = object(raw)
+    const fieldId = text(mapping.field, 'a template field ID', 100)
+    const field = template.fields.find(candidate => candidate.id === fieldId)
+    insist(field, 'Map only fields belonging to the selected template.')
+    const property = dealFields.find(candidate => candidate === mapping.property)
+    insist(property, 'Choose a readable Orbit deal field.')
+    insist(mapping.readOnly === undefined || typeof mapping.readOnly === 'boolean', 'Choose whether the mapped field is read-only.')
+    return { field, property, readOnly: Boolean(field.readOnly || mapping.readOnly) }
+  })
+  insist(new Set(mappings.map(mapping => mapping.field.id)).size === mappings.length, 'Map each template field once.')
+
+  const result = await readOrbit(env, '/' + encodeURIComponent(dealId), mappings.map(mapping => mapping.property))
+  const deal = result.deal as Record<string, unknown> | undefined
+  insist(deal?.id === dealId, 'Orbit returned a different or invalid deal.', 502)
+  const prefill = Object.fromEntries(mappings.map(({ field, property, readOnly }) => {
+    const value = dealValue(deal[property], property, field.type)
+    insist(value.trim(), `The selected Orbit field is empty or invalid: ${property}.`, 422)
+    return [field.id, { value, source: `Orbit deal ${dealId}.${property}`, readOnly }]
+  }))
+  return useTemplate(env, {
+    ...context,
+    crm: {
+      prepare: envelope => appendEvent(envelope, 'orbit.record_prepared', context.actor.id, {
+        dealId, templateId, mappings: mappings.map(({ field, property, readOnly }) => ({ field: field.id, property, readOnly })), consent: consentStatement,
+      }),
+      writes: async () => [],
+    },
+  }, { id: templateId, recipients: input.recipients, prefill })
+}

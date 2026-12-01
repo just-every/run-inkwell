@@ -51,6 +51,8 @@ export interface Bindings {
  MAIL_API_KEY?: string
  HUBSPOT_ACCESS_TOKEN?: string
  HUBSPOT_ACCOUNT_ID?: string
+ ORBIT_ORIGIN?: string
+ ORBIT_ACCESS_TOKEN?: string
  MICROSOFT_GRAPH_ACCESS_TOKEN?: string
  GOOGLE_PUBSUB_EMAIL?: string
  GOOGLE_PUBSUB_SUBSCRIPTION?: string

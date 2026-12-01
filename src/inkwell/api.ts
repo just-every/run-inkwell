@@ -6,6 +6,7 @@ import { salesforceNativeAdministrator } from './salesforce-envelope-authority'
 import { noticeReconciliation, repairNoticeConnection } from './notice-reconciliation'
 import { deliveryReconciliation, repairDeliveryRecords } from './delivery-reconciliation'
 import { prepareHubspotEnvelope } from './hubspot-envelope'
+import { listOrbitDeals, orbitConfigured, prepareOrbitEnvelope } from './orbit-envelope'
 import { getHubspotWriteback, retryHubspotWriteback } from './hubspot-writeback'
 import { hubspotSyncConfig, hubspotSyncProgress, hubspotSyncOperation } from './hubspot-sync'
 import { remoteImportJob } from './remote-import-jobs'
@@ -165,6 +166,23 @@ api.post('/api/inkwell/hubspot/prepare',async c=>{
  const previous=await previousCommand(c.env.DB,actor.id,commandId,fingerprint)
  const result=previous??await prepareHubspotEnvelope(c.env,{actor,commandId,fingerprint,client:clientEvidence(c.req.raw)},input)
  if(input.send===true){await dispatchMail(c.env,(result as {id:string}).id);await dispatchSms(c.env,(result as {id:string}).id)}
+ return c.json(result)
+})
+api.get('/api/inkwell/orbit/config', async c => {
+ await requireActor(c.req.raw, c.env, ['owner', 'admin', 'sender'])
+ return c.json({ configured: orbitConfigured(c.env) })
+})
+api.get('/api/inkwell/orbit/deals', async c => {
+ await requireActor(c.req.raw, c.env, ['owner', 'admin', 'sender'])
+ return c.json({ deals: await listOrbitDeals(c.env) })
+})
+api.post('/api/inkwell/orbit/prepare', async c => {
+ sameOrigin(c.req.raw, c.env)
+ const actor = await requireActor(c.req.raw, c.env, ['owner', 'admin', 'sender'])
+ const input = await readJson(c.req.raw, 32768)
+ const commandId = text(input.commandId, 'a command ID', 100), fingerprint = await sha256(canonical({ orbit: input }))
+ const result = await previousCommand(c.env.DB, actor.id, commandId, fingerprint)
+   ?? await prepareOrbitEnvelope(c.env, { actor, commandId, fingerprint, client: clientEvidence(c.req.raw) }, input)
  return c.json(result)
 })
 api.get('/api/inkwell/envelopes/:id/delivery-reconciliation',async c=>c.json(await deliveryReconciliation(c.env,await requireActor(c.req.raw,c.env,['owner']),c.req.param('id'))))
