@@ -19,7 +19,7 @@ try {
   const writtenNotice = 'How much written notice do I have to give before I can terminate the agreement?'
   const spanishNotice = '¿Cuál es el plazo de preaviso para rescindir el contrato?'
   const net = "What does 'net 30' mean?"
-  const hidden = 'What is the confidential renewal fee?'
+  const hidden = 'How much is the confidential renewal fee?'
   const sign = 'Please sign the document for me.'
   const advice = 'Should I sign this agreement?'
   const privateQuestions = [termination, writtenNotice, spanishNotice, net, hidden, sign, advice]
@@ -29,7 +29,10 @@ try {
   const { id } = await app.command('envelope.prepare', {
     title,
     documents: [
-      { filename: 'internal-renewal.pdf', pdfBase64: await pdf([[`The confidential renewal fee is ${privateAmount}.`]]), mode: 'view', visibleTo: { signers: [1], copies: [] } },
+      { filename: 'internal-renewal.pdf', pdfBase64: await pdf([[
+        'The confidential renewal fee is due in 30 days.',
+        `The confidential renewal fee is ${privateAmount}.`,
+      ]]), mode: 'view', visibleTo: { signers: [1], copies: [] } },
       { filename: 'maintenance.pdf', pdfBase64: await pdf([
         ['Maintenance agreement.', 'Payment terms are Net 30.', 'Termination notice.', 'Support requests are due in 5 business days.'],
         ['4. Termination', 'The parties agree to the following process.', 'Either party must give 30 days of', 'written notice before ending the agreement.'],
@@ -108,9 +111,8 @@ try {
   await ask(page, termination)
   const citation = assistant.getByRole('link', { name: 'Page 2', exact: true })
   await expect(citation).toHaveAttribute('href', '#iw-document-page-2')
-  await expect(assistant.locator('blockquote')).toContainText('4. Termination')
-  await expect(assistant.locator('blockquote')).toContainText('30 days of written notice')
-  await expect(assistant.locator('blockquote')).not.toContainText('5 business days')
+  await expect(citation.locator('..')).toContainText('4. Termination')
+  await expect(assistant.locator('blockquote')).toHaveText('Either party must give 30 days of written notice before ending the agreement.')
   await citation.focus()
   await page.keyboard.press('Enter')
   const citedPage = page.locator('#iw-document-page-2')

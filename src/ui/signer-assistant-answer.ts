@@ -32,7 +32,7 @@ export function requestedHelp(question: string) {
   return 'document'
 }
 
-const asksForTiming = /\b(?:how (?:long|many|much)|when|period|deadline|plazo|cuando|cuantos?|cuantas?|vencimiento)\b/
+const asksForTiming = /\b(?:how (?:long|many|much (?:time|(?:written )?notice))|when|period|deadline|plazo|cuando|cuantos?|cuantas?|vencimiento)\b/
 const hasDuration = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|sixty|ninety|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|cuarenta|sesenta|noventa)(?:\s+|-)(?:(?:business|calendar)\s+)?(?:hours?|days?|weeks?|months?|years?|horas?|dias?|semanas?|mes(?:es)?|anos?)\b/
 
 /** Quote the closest passage containing every material term, or abstain. Document text is only evidence. */
@@ -43,7 +43,6 @@ export function answerFromPdf(question: string, passages: PdfPassage[]) {
   let match: PdfPassage | undefined
   let matchRank = -1
   for (const passage of passages) {
-    let text = passage.text
     const words = terms(passage.text)
     const direct = query.every(term => words.has(term))
     if (!direct) {
@@ -51,11 +50,10 @@ export function answerFromPdf(question: string, passages: PdfPassage[]) {
       if (!passage.heading || !query.some(term => words.has(term))) continue
       const headingWords = terms(passage.heading)
       if (!query.every(term => words.has(term) || headingWords.has(term))) continue
-      text = `${passage.heading} ${text}`
     }
     const rank = Number(timing && hasDuration.test(normalize(passage.text))) * 2 + Number(direct)
-    if (!match || rank > matchRank || (rank === matchRank && text.length < match.text.length)) {
-      match = { page: passage.page, text }
+    if (!match || rank > matchRank || (rank === matchRank && passage.text.length < match.text.length)) {
+      match = { ...passage, heading: direct ? undefined : passage.heading }
       matchRank = rank
     }
   }

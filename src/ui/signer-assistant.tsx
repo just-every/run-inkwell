@@ -128,7 +128,7 @@ export function SignerAssistant({ fields, activeField, reader, shareQuestion }: 
             <p><strong>{answer.question}</strong></p>
             {answer.kind === 'passage' ? <>
               {explainNet && <p>{t.net(netDays)}</p>}
-              <p>{t.source} · <a href={`#${pdfPageAnchor(answer.passage.page)}`}>{t.page} {answer.passage.page + 1}</a></p>
+              <p>{t.source} · <a href={`#${pdfPageAnchor(answer.passage.page)}`}>{t.page} {answer.passage.page + 1}</a>{answer.passage.heading && ` · ${answer.passage.heading}`}</p>
               <blockquote>{answer.passage.text}</blockquote>
             </> : <p>{t[answer.kind]}</p>}
           </div>
