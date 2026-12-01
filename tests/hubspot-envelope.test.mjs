@@ -319,3 +319,26 @@ test('INTEG-001 SEND-001 A1 A2 A6-A8: internal approval remains additional, defe
   assert.equal((await read(h,changed.id)).status,'prepared');assert.ok((await read(h,changed.id)).sendHold)
  }finally{await h.close()}
 })
+
+test('AGENT-004: a held completion cannot write back to HubSpot immediately, on cron, or on manual retry', async () => {
+ const edge = hubspotEdge(), h = await harness({ bindings, networkEdge: edge.networkEdge })
+ try {
+  const templateId = await template(h)
+  const { id } = await launch(h, templateId)
+  const prepared = await read(h, id)
+  const [approved] = prepared.signers
+  await h.command('envelope.pin_revision', {
+   id, version: prepared.version, templateId, templateVersion: 1, entity: 'Brightwater Medical',
+   recipients: [{ name: approved.name, email: approved.email }], confirmed: true,
+  })
+  await h.command('envelope.approve', { id, eligible: true })
+  const replacement = { name: 'Robin Stone', email: 'robin@brightwater.example' }
+  await h.command('envelope.correct', { id, signers: [replacement] })
+  await finish(h, id)
+  assert.ok((await read(h, id)).events.some(event => event.action === 'envelope.handoff_held'))
+  await h.scheduled(Date.now())
+  const retry = await h.post(`/api/inkwell/hubspot/envelopes/${id}/writeback`, { commandId: crypto.randomUUID() }, h.owner, 409)
+  assert.match(JSON.stringify(retry.value), /Handoff is held/)
+  assert.deepEqual([edge.patches(), edge.files(), edge.notes()], [[], [], []])
+ } finally { await h.close() }
+})

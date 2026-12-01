@@ -1,4 +1,5 @@
 import { brandAppearance } from './brands'
+import { verifyCompletedRevision } from './approved-revision'
 import { signingPaymentProof, requirePaidSignature } from './payments'
 import { filingWrites } from './filing'
 import {delegationView} from './recipient-delegation'
@@ -124,7 +125,7 @@ export async function advanceAfterSigning(env: Env, after: Envelope, index: numb
       signedSha256: after.signedSha256, originalSha256: after.originalSha256, documents: after.documents,
       ...(after.pdfSeal ? { pdfSeal: after.pdfSeal } : {}),
     })
-    await resolveCopyRouting(after, now())
+    await verifyCompletedRevision(env,after);await resolveCopyRouting(after, now())
     const mailed = await completedCopyRecipients(env, after)
     const certificate = await certificatePdf(after, mailed)
     after.certificateSha256 = await sha256(certificate)

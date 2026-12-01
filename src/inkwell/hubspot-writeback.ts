@@ -1,3 +1,4 @@
+import { handoffHold } from './approved-revision'
 import { canonical, id, insist, now, Refusal, type Actor, type Envelope, type Env } from './model'
 import { atomic, commandWrite, getEnvelope, previousCommand, roleGuard, type Guard } from './storage'
 import { readBlob } from './blobs'
@@ -92,6 +93,7 @@ export async function retryHubspotWriteback(env:Env,context:CommandContext,input
   const previous=await previousCommand(env.DB,context.actor.id,context.commandId,context.fingerprint);if(previous)return previous
   const initial=await linkOf(env,input.id);insist(initial,'This envelope has no active HubSpot write-back authorization.',404)
   const e=await getEnvelope(env.DB,input.id);insist(e.status==='completed'&&e.signedSha256,'Complete the envelope before writing back.',409)
+  insist(!handoffHold(e),'Handoff is held by an envelope verification exception.',409)
   // Check the native caller's live role before claiming; provider authority is independently checked in deliver.
   await atomic(env.DB,[roleGuard(context.actor,['owner','admin'])],[])
   if(input.renewAuthorization===true){
@@ -141,10 +143,10 @@ export async function dispatchHubspotWriteback(env:Env,envelopeId:string) {
   const initial=await linkOf(env,envelopeId)
   if(!initial||!['waiting','working'].includes(initial.status))return
   const e=await getEnvelope(env.DB,envelopeId)
-  if(e.status!=='completed'||!e.signedSha256)return
+  if(e.status!=='completed'||!e.signedSha256||handoffHold(e))return
   const row=await claim(env,envelopeId);if(row)await deliver(env,row,e)
 }
 export async function dispatchHubspotWritebacks(env:Env) {
-  const pending=(await env.DB.prepare("SELECT h.envelope_id FROM iw_hubspot_envelopes h JOIN iw_envelopes e ON e.id=h.envelope_id WHERE h.status IN ('waiting','working') AND json_extract(e.data,'$.status')='completed' ORDER BY h.authorized_at LIMIT 10").all<{envelope_id:string}>()).results
-  for(const item of pending){const row=await claim(env,item.envelope_id);if(row)await deliver(env,row,await getEnvelope(env.DB,item.envelope_id))}
+  const pending=(await env.DB.prepare("SELECT h.envelope_id FROM iw_hubspot_envelopes h JOIN iw_envelopes e ON e.id=h.envelope_id WHERE h.status IN ('waiting','working') AND json_extract(e.data,'$.status')='completed' AND NOT EXISTS (SELECT 1 FROM iw_events v WHERE v.envelope_id=e.id AND json_extract(v.data,'$.action')='envelope.handoff_held') ORDER BY h.authorized_at LIMIT 10").all<{envelope_id:string}>()).results
+  for(const item of pending)await dispatchHubspotWriteback(env,item.envelope_id)
 }
