@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
+import branding from '../src/branding.json' with { type: 'json' }
 import { harness } from './harness.mjs'
 
 // DELIV-001: per-message status from the provider's signed delivery webhooks, through Base's verified intake.
@@ -103,7 +104,9 @@ test('DELIV-001: through the Resend fake, a sent invitation moves to delivered a
   assert.equal((await invitation(h, uncertainId)).status, 'uncertain')
   const unresolved=(await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).value
   assert.equal(unresolved.unresolvedMessages,2);assert.deepEqual(unresolved.changes,[],'uncertain sends and missing receipts never become delivery proof')
-  const codeMessage=h.attempted().find(m=>m.to.includes(other)&&m.subject.startsWith('Your Inkwell verification code'))
+  const codeSubject = `Your ${branding.name} verification code`
+  const codeMessage = h.attempted().find(m => m.to.includes(other) && m.subject === codeSubject)
+  assert.ok(codeMessage.text.startsWith(`${codeSubject} is `), 'the code subject and body use the same installation name')
   await h.db.prepare("INSERT INTO rer_mail_event_states(provider,tenant_id,event_namespace,provider_message_id,recipient,status,occurred_at,event_id,terminal) VALUES('resend','inkwell','resend-webhook',?,?,'delivered',?,'synthetic-inkwell-54',1)").bind(codeMessage.id,other,Date.now()).run()
   assert.equal((await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).status,409,'unsupported delivery states remain unresolved rather than being blessed or removed')
   assert.equal((await messages(h, uncertainId)).find(m => m.kind === 'code').status, 'sent')

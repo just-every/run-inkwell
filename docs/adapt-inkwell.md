@@ -14,7 +14,7 @@ page header. Setup's `APP_NAME` and `PRIMARY_COLOR` update the same file and
 preserve the label. Rebuild the installation after changing the file.
 
 The installed Lobby, sign-in, workspace, recipient page titles and verification
-email subjects use the installation name. The workspace and recipient
+messages use the installation name. The workspace and recipient
 wordmarks use the colour. The source mark is in `public/brand/`, and
 `public/rer-theme.css` controls the full palette. The marketing site, icon
 assets and outbound `MAIL_FROM` have their own configuration. Set invitation

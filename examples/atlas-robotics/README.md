@@ -56,7 +56,8 @@ node examples/atlas-robotics/rehearse.mjs
 
 Run with the checkout's pinned Node and Chromium, as described in the
 [development guide](../../README.md#develop). The rehearsal starts an isolated
-test Worker with a temporary database and a generated one-page PDF. It checks
-the customer-facing branding, sets the expiry in Settings, and creates a draft
-from the saved template. It verifies the list, search, CSV and the expiry of
-both new and existing drafts. It sends no mail.
+test Worker with a temporary database and a generated one-page PDF. It sets
+the expiry in Settings, creates a draft from the saved template, and verifies
+the list, search, CSV and expiry. It then approves the draft in the workspace
+and completes the branded signing flow on a phone-sized screen using the
+local invitation link and code. It sends no mail.

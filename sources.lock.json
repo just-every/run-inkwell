@@ -221,7 +221,7 @@
       "executable": false
     },
     "docs/adapt-inkwell.md": {
-      "sha256": "efe5727f18142490e2c43a2d5e1250c3fe8550cf2358dd88e7cceeea8a368986",
+      "sha256": "db0343de9c225f4699e990b5874a844c6de0267f21604df23cf79651df91c3da",
       "executable": false
     },
     "docs/agent-commands.md": {
@@ -337,11 +337,11 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "282e859beb4fed62c499cbb108f36f264f6281ccf09f60d5d01d266953add541",
+      "sha256": "a6a0581e26daae37f20c46646fb033145e5cfcdf7222f5744e267a40e4dad752",
       "executable": false
     },
     "examples/atlas-robotics/rehearse.mjs": {
-      "sha256": "8a30046938dc8132ffb172228e2b88ef6381d571753a8bd6095b95f1d3118959",
+      "sha256": "d763df84647964c9fdc2e53ccacb07a6c3646c83f2c942dd6b02c07de94a14f9",
       "executable": false
     },
     "examples/atlas-robotics/workspace.json": {
@@ -2601,7 +2601,7 @@
       "executable": false
     },
     "src/inkwell/signing-auth.ts": {
-      "sha256": "13e45f1acc50a6136ededa80c00619d5ac1b99f09cde705ed553f8e28fc7b3c3",
+      "sha256": "0e2789c1ca49b3d04adaecd1ada222c3a408c91bec08e0f0db75f468c2767fd4",
       "executable": false
     },
     "src/inkwell/signing-groups.ts": {
@@ -5341,7 +5341,7 @@
       "executable": false
     },
     "src/routes/payment-return.tsx": {
-      "sha256": "e404294c0c973d20ae2f57fc1305647710b4c2c61780c7cdfe0496bc622c581e",
+      "sha256": "c74df20436c96a951d0c4db4093921e7012a4e925b1ffef8fb524ad0250adcd4",
       "executable": false
     },
     "src/routes/sign.$token.tsx": {
@@ -5937,7 +5937,7 @@
       "executable": false
     },
     "tests/delivery.test.mjs": {
-      "sha256": "606efe5d2b81c7617bcb3bd38480086212be0a497b997159b7e2ebbf5ef66964",
+      "sha256": "f12fe6b87c8ee66ff402e231f63a8a349e08118ca3a357c69eae1cbb9dcc849a",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
