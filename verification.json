@@ -24,7 +24,6 @@
         "pnpm run build",
         "pnpm run typecheck",
         "INKWELL_JOURNEY_SHARD=2/4 pnpm run test:api",
-        "pnpm run test:runtime",
         "INKWELL_JOURNEY_SHARD=2/4 pnpm run test:journey"
       ]
     },
@@ -38,7 +37,6 @@
         "pnpm run build",
         "pnpm run typecheck",
         "INKWELL_JOURNEY_SHARD=3/4 pnpm run test:api",
-        "pnpm run test:runtime",
         "INKWELL_JOURNEY_SHARD=3/4 pnpm run test:journey"
       ]
     },
@@ -52,7 +50,6 @@
         "pnpm run build",
         "pnpm run typecheck",
         "INKWELL_JOURNEY_SHARD=4/4 pnpm run test:api",
-        "pnpm run test:runtime",
         "INKWELL_JOURNEY_SHARD=4/4 pnpm run test:journey"
       ]
     }

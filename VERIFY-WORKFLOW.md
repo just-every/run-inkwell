@@ -3,8 +3,8 @@
 This edition owns `.github/workflows/verify.yml` and
 `.github/workflows/verify-nightly.yml`. They merge Base's seed Verify
 lifecycle with Inkwell's four partitions, their assertions and a 15-minute
-shard deadline. Verify runs on every branch push, pull requests and manual
-dispatch. Do not dispatch or re-run Verify for a SHA that already has a run.
+shard deadline. Branch pushes trigger Verify. Manual dispatch is also
+available. Do not dispatch or re-run Verify for a SHA that already has a run.
 
 A plan job checks reusable workflow permissions and shared artifact names with
 `node scripts/verify-ci.mjs --check-workflows`, then plans coverage from
@@ -25,8 +25,8 @@ installed authoring package and runs `pnpm run deps`. It installs Chromium and
 adds Chromium's system libraries only after a failed launch probe. The pnpm
 store, Chromium and apt package caches live in the runner's temporary
 directory. The partition then runs `rer check --profile first-party`, the
-source lock check, the build, TypeScript, its quarter of the API suite, the
-runtime tests and its quarter of the browser journeys. The
+source lock check, the build, TypeScript, its quarter of the API suite and its
+quarter of the browser journeys. Partition 1 also runs the runtime smoke test. The
 `INKWELL_JOURNEY_SHARD=N/4` selector makes the partitions. Partition 1 runs
 them through `pnpm run verify`, which keeps rer's hosted-output and hydration
 checks; the other partitions use `pnpm run verify:app`. Without the selector,
