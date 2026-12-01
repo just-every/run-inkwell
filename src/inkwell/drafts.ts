@@ -134,6 +134,13 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
   // ROUTE-004: a draft waiting for internal approval is locked; a rejected one keeps its rejection until it is sent again.
   insist(before.internalApproval?.state !== 'pending', 'This envelope is waiting for internal approval and cannot be edited.', 409)
   const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor)
+  if (before.events.some(event => event.action === 'agent.context_prepared')) {
+    const previous = new Map(before.fields.map(field => [field.id, field.prefill]))
+    for (const field of draft.fields) {
+      const prior = previous.get(field.id)
+      if (prior && field.prefill && prior.value !== field.prefill.value && prior.source === field.prefill.source) field.prefill.source = 'Sender edit'
+    }
+  }
   const after: Envelope = { ...(before.microsoftSource ? {microsoftSource:structuredClone(before.microsoftSource)} : {}), folderId:before.folderId,id: before.id, version: before.version, status: 'prepared', createdAt: before.createdAt, createdBy: before.createdBy, ...(before.sendHold ? { sendHold: before.sendHold } : {}), ...(before.template ? { template: before.template } : {}), ...(before.templates ? { templates: structuredClone(before.templates) } : {}), ...(before.approvalRules ? { approvalRules: structuredClone(before.approvalRules) } : {}), ...(before.copiedFrom ? { copiedFrom: before.copiedFrom } : {}), ...(before.approvalRule ? { approvalRule: before.approvalRule } : {}), ...(before.internalApproval ? { internalApproval: before.internalApproval } : {}), events: structuredClone(before.events), ...(before.supplements ? { supplements: structuredClone(before.supplements) } : {}), ...draft }
   await appendEvent(after, 'envelope.updated', context.actor.id, draftDetail(draft))
   const result = { id: after.id }

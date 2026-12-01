@@ -17,7 +17,7 @@ export function Prepare() {
         <div className="ik-copy">
           <Eyebrow>Prepare · Mon Oct 12</Eyebrow>
           <Heading id="prepare-title" first="From the deal" second="to the envelope." />
-          <p className="ik-body">Move a HubSpot deal to <strong>Contract sent</strong> and the agent builds the envelope from your template, then asks about anything missing.</p>
+          <p className="ik-body">Supply the details of a HubSpot deal at <strong>Contract sent</strong> and excerpts from the email thread. The agent builds a draft from the approved template, with sources you can review before sending.</p>
         </div>
         <div className="ik-stage ik-prepare-stage">
           <article className="ik-card ik-deal">

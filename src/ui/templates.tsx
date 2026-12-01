@@ -14,14 +14,15 @@ import { RoutingPreview } from './routing-rules'
 import { ErrorNotice, useAction } from './feedback'
 import { PrepareEnvelope } from './prepare-envelope'
 import { SharePanel, type TemplateFolder, type TemplateShare } from './template-sharing'
+import { DealDraft, StageApproval } from './deal-draft'
 
 // TMPL-001: the templates this person may use, a new one from the prepare screen, and a send that asks only for each
 // role's person (and the access code a role needs); the new envelope opens for approval like any other draft.
 type Role = { payment?: PaymentRequirement; providerAuth?: 'identity' | 'voice' | 'knowledge'; sms?: boolean; action?: Exclude<import('./types').RecipientRole,'witness'>; delegates?:number[];unresolvedIdentity?:true; witnesses?: import('../inkwell/model').WitnessRule; includeWhen?: RoutingRule; role: string; order: number; accessCode?: boolean; linkOnly?: boolean; message?: string }
-export type Template = { customFields?: import('../inkwell/envelope-metadata').CustomEnvelopeField[]; documents?: import('../inkwell/documents').EnvelopeDocument[]; maintenanceAvailable?: boolean; approval?: ApprovalRule; id: string; title: string; filename: string; roles: Role[]; fields: Field[]; expiryDays: number; reminders?: { afterDays: number; everyDays: number }; subject?: string; message?: string; allowPaper?: boolean; allowReassign?: boolean; version?: number; tags?: string[]; access?: 'use' | 'edit' | 'manage'; folder?: { id: string; name: string } | null; shares?: TemplateShare[] }
+export type Template = { customFields?: import('../inkwell/envelope-metadata').CustomEnvelopeField[]; documents?: import('../inkwell/documents').EnvelopeDocument[]; maintenanceAvailable?: boolean; approval?: ApprovalRule; id: string; title: string; filename: string; roles: Role[]; fields: Field[]; expiryDays: number; reminders?: { afterDays: number; everyDays: number }; subject?: string; message?: string; allowPaper?: boolean; allowReassign?: boolean; version?: number; tags?: string[]; stages?: string[]; access?: 'use' | 'edit' | 'manage'; folder?: { id: string; name: string } | null; shares?: TemplateShare[] }
 type Person = { name: string; email: string; phone: string; accessCode: string }
 
-export function Templates({ onSent }: { onSent: (id: string) => Promise<void> }) {
+export function Templates({ canApproveStages, onSent }: { canApproveStages: boolean; onSent: (id: string) => Promise<void> }) {
   const [templates, setTemplates] = useState<Template[]>()
   // TMPL-002: the folders this person reaches, the search by name or tag, the folder shown and the sharing panel open.
   const [folders, setFolders] = useState<TemplateFolder[]>([])
@@ -33,6 +34,7 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   // TMPL-003: a template being edited; saving it makes its next version.
   const [editing, setEditing] = useState<Template>()
   const [using, setUsing] = useState<Template>()
+  const [dealTemplates, setDealTemplates] = useState<Template[]>()
   const [selected, setSelected] = useState<Template[]>([])
   const [combining, setCombining] = useState(false)
   const action = useAction()
@@ -42,8 +44,11 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   if (creating || editing) return <PrepareEnvelope asTemplate template={editing} folders={folders.filter(f => f.access !== 'use')} defaultFolder={shownFolder && shownFolder.access !== 'use' ? shownFolder.id : ''} onCancel={() => { setCreating(false); setEditing(undefined) }} onSaved={async () => { await load(); setCreating(false); setEditing(undefined) }} />
   if (combining) return <TemplateComposition templates={selected} onCancel={() => setCombining(false)} onSent={onSent} />
   if (using) return <SendFromTemplate template={using} onCancel={() => setUsing(undefined)} onSent={onSent} />
+  if (dealTemplates) return <DealDraft templates={dealTemplates} onCancel={() => setDealTemplates(undefined)} onDraft={onSent} />
   return <><BulkSend templates={templates??[]} onOpen={id=>void onSent(id)} /><section className="iw-panel iw-stack">
     <div className="iw-section-head"><div><h2>Your templates</h2><p className="iw-muted">A template keeps the PDF, roles, fields, messages, reminders and expiry. Sending asks only who fills each role.</p></div><button className="iw-primary iw-fit" type="button" onClick={() => setCreating(true)}>New template</button></div>
+    <button className="iw-fit" type="button" disabled={action.busy} onClick={() => void action.run(async () => setDealTemplates((await request<{ templates: Template[] }>('/api/inkwell/templates')).templates))}>Draft from deal and email</button>
+    {canApproveStages && templates && <StageApproval templates={templates} onChange={load} />}
     <div className="iw-actions"><label>Search templates<input type="search" placeholder="Name or tag" value={query} onChange={event => { setQuery(event.target.value); void action.run(() => load(event.target.value)) }} /></label><label>Folder<select aria-label="Folder" value={folder} onChange={event => { setFolder(event.target.value); setSharing(undefined); void action.run(() => load(query, event.target.value)) }}><option value="">All folders</option><option value="personal">My templates</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
       <form className="iw-actions" onSubmit={event => { event.preventDefault(); void action.run(async () => { const { id } = await command<{ id: string }>('template.folder_create', { name: folderName }); setFolderName(''); setFolder(id); await load(query, id) }) }}><label>New folder name<input required maxLength={80} value={folderName} onChange={event => setFolderName(event.target.value)} /></label><button type="submit" disabled={action.busy}>Create folder</button></form></div>
     <div className="iw-stack" aria-label="Template combination"><div className="iw-actions"><button type="button" className="iw-fit" disabled={action.busy || selected.length < 2} onClick={() => setCombining(true)}>Combine selected templates</button>{selected.length > 0 && <button type="button" disabled={action.busy} onClick={() => setSelected([])}>Clear selection</button>}<span role="status">{selected.length} templates selected</span></div>{selected.length > 0 && <p className="iw-muted" style={{ overflowWrap: 'anywhere' }}>Selected in order: {selected.map(template => template.title).join(' · ')}. You can reorder them before preparing.</p>}</div>

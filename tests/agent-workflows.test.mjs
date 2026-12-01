@@ -18,6 +18,86 @@ const envelope=async(h,id,cookie=h.owner)=>(await h.post('/api/inkwell/envelopes
 const question=async(h,id,kind,email,extra={})=>(await h.post('/api/inkwell/information',{id,kind,email,approveContact:true,...extra})).value
 const replyAddress=async(h,email)=>{const message=await h.mail(email,'Information needed:');assert.ok(message,'the specific question reached the approved person');return message.reply_to}
 
+test('AGENT-001: a mapped deal and email prepare a sourced draft that only a human can send', async () => {
+ const h = await harness(), original = await pdf()
+ try {
+  const roles = [{ role: 'Client', order: 1 }]
+  const field = (id, label, type, y) => ({ id, label, type, signer: 0, page: 0, x: .1, y, width: .4, height: .05 })
+  const definition = {
+   title: 'Approved service agreement', filename: 'services.pdf', pdfBase64: original.toString('base64'), roles,
+   fields: [field('sig', 'Signature', 'signature', .7), field('company', 'Company', 'company', .6),
+    field('title', 'Signing title', 'title', .5), field('amount', 'Amount', 'number', .4), field('reference', 'Reference', 'text', .3)],
+  }
+  const approved = (await h.command('template.save', definition)).result
+  await h.command('template.save', { ...definition, title: 'Unapproved alternative' })
+  const senderEmail = 'sender@harbour.example', sender = await h.invite(senderEmail, 'member')
+  const senderId = (await h.post('/api/inkwell', undefined, sender)).value.actor.id
+  await h.command('member.role', { operatorId: senderId, role: 'sender' })
+  const viewer = await h.invite('viewer@harbour.example', 'member')
+  const stage = 'Contract sent', recipient = 'amy@clients.example'
+  const input = {
+   stage: '  CONTRACT SENT  ', send: true, eligible: true,
+   deal: { reference: 'HubSpot deal D-42', excerpt: `Client name: Amy Chen\nClient email: ${recipient}\nClient entity: Brightwater Medical\nAmount: 4050\nReference: Draft A` },
+   email: { reference: 'Thread M-17', excerpt: 'Client title: Medical Director\nReference: Draft B\nUnrelated private excerpt for our records.' },
+  }
+  const mapping = { stage, id: approved.id, version: approved.version }
+  await h.command('template.approve_stage', mapping, sender, 403)
+  await h.command('template.approve_stage', mapping)
+  await h.command('template.draft_from_context', input, sender, 409)
+  await h.command('template.share', { id: approved.id, email: senderEmail, access: 'use' })
+  const commandId = crypto.randomUUID()
+  const transport = { command: 'template.draft_from_context', commandId, input }
+  await h.post('/api/inkwell/commands', transport, '', 401)
+  await h.post('/api/inkwell/commands', transport, viewer, 403)
+  const bearer = (await h.command('agent.issue')).result.token
+  await h.post('/api/inkwell/commands', transport, sender, 403, { authorization: `Bearer ${bearer}` })
+  await h.post('/api/inkwell/commands', transport, sender, 403, { origin: 'https://elsewhere.example' })
+  const unmapped = await h.command('template.draft_from_context', { ...input, stage: 'Negotiation' }, sender, 409)
+  assert.match(unmapped.error, /No approved template is available for this deal stage/)
+  assert.equal((await h.post('/api/inkwell/envelopes', undefined, sender)).value.total, 0)
+
+  const { id } = (await h.command('template.draft_from_context', input, sender, 200, commandId)).result
+  assert.equal((await h.command('template.draft_from_context', input, sender, 200, commandId)).result.id, id)
+  const draft = await envelope(h, id, sender)
+  assert.equal(draft.status, 'prepared')
+  assert.deepEqual(draft.template, { id: approved.id, title: definition.title, version: approved.version })
+  assert.equal(draft.originalSha256, digest(original))
+  assert.deepEqual(draft.signers.map(({ name, email }) => ({ name, email })), [{ name: 'Amy Chen', email: recipient }])
+  const proposal = draft.events.find(event => event.action === 'agent.context_prepared').detail
+  assert.deepEqual(proposal.recipients[0].title, { value: 'Medical Director', source: 'Supplied email: Thread M-17' })
+  assert.deepEqual(proposal.recipients[0].entity, { value: 'Brightwater Medical', source: 'Supplied deal: HubSpot deal D-42' })
+  assert.deepEqual(Object.fromEntries(draft.fields.map(field => [field.id, field.prefill])), {
+   sig: undefined, company: { value: 'Brightwater Medical', source: 'Supplied deal: HubSpot deal D-42' },
+   title: { value: 'Medical Director', source: 'Supplied email: Thread M-17' }, amount: { value: '4050.00', source: 'Supplied deal: HubSpot deal D-42' },
+   reference: undefined,
+  })
+  assert.ok(!JSON.stringify(draft).includes('Unrelated private excerpt'))
+  assert.ok(!JSON.stringify(h.logs()).includes('Medical Director'))
+  assert.equal(await h.mail(recipient, 'Please sign:'), undefined)
+  const fields = draft.fields.map(field => field.id === 'title' ? { ...field, prefill: { ...field.prefill, value: 'Clinical Director' } } : field)
+  await h.command('envelope.update', { id, title: draft.title, filename: draft.filename, pdfBase64: definition.pdfBase64, signers: draft.signers, fields }, sender)
+  const saved = await envelope(h, id, sender)
+  assert.deepEqual(saved.fields.find(field => field.id === 'title').prefill, { value: 'Clinical Director', source: 'Sender edit' })
+  assert.equal(saved.events[0].detail.fields.find(field => field.id === 'title').prefill.value, 'Medical Director')
+  await h.command('envelope.approve', { id, eligible: false }, sender, 400)
+  assert.equal(await h.mail(recipient, 'Please sign:'), undefined)
+  await h.command('envelope.approve', { id, eligible: true }, sender)
+  assert.ok(await h.mail(recipient, 'Please sign:'))
+  assert.equal((await envelope(h, id, sender)).status, 'awaiting_signature')
+  assert.equal(h.attempted().filter(message => message.to.includes(recipient)).length, 1)
+
+  const updated = (await h.command('template.update', { ...definition, id: approved.id })).result
+  await h.command('template.draft_from_context', input, sender, 409)
+  await h.command('template.approve_stage', mapping, h.owner, 409)
+  await h.command('template.approve_stage', { ...mapping, version: updated.version })
+  const current = (await h.post('/api/inkwell/templates', undefined, sender)).value.templates.find(template => template.id === approved.id)
+  assert.deepEqual(current.stages, [stage])
+  await h.command('template.approve_stage', { stage, revoke: true })
+  await h.command('template.draft_from_context', input, sender, 409)
+  assert.equal((await h.post('/api/inkwell/envelopes', undefined, sender)).value.total, 1)
+ } finally { await h.close() }
+})
+
 test('Missing information: approved specific questions merge title and W-9 with authenticated sources; material terms are flagged and private custody survives restore',async()=>{
  const h=await harness({bindings}),original=await pdf()
  try{

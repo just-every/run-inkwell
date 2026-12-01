@@ -22,6 +22,7 @@ import { InternalApprovalStatus } from './internal-approval'
 import { Check, Pill } from './marks'
 import { Icon } from './icons'
 import { currentSigners, pill, routingOrder, preparedByAgent, titleParts } from './envelope-view'
+import { DealDraftReview } from './deal-draft'
 
 // DELIV-001: what each kind of message is, as the Messages list names it.
 // MANAGE-005: the timeline's step names.
@@ -131,6 +132,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {deciding && <div className="iw-decision">
       <div className="iw-alert"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>{preparedByAgent(envelope) ? 'Prepared by the Inkwell agent.' : 'Prepared and saved.'}</strong><p>Nothing is sent until a person approves it.</p></div></div>
       <h3>Human approval</h3>
+      <DealDraftReview envelope={envelope} />
       <RoutingPreview signers={envelope.signers} fields={envelope.fields} copies={envelope.copies} />
       <p>Review the document and recipients before sending invitations. Signatures are collected in routing order; recipients who share a number sign at the same time.</p>
     </div>}
