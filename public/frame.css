@@ -170,3 +170,10 @@ html.rer-themed main form p { margin: 0; }
   html.rer-themed main dl { grid-template-columns: 100px minmax(0, 1fr); font-size: 14px; }
   html.rer-themed main dt, html.rer-themed main dd { padding: 12px 0; }
 }
+
+html.rer-themed main .mail-checks { padding-inline-start: 22px; }
+html.rer-themed main .mail-checks > li { margin-block: 16px; }
+html.rer-themed main .mail-checks p { margin-block: 4px; }
+html.rer-themed main .mail-checks code { overflow-wrap: anywhere; }
+html.rer-themed main .mail-readiness-form { display: grid; gap: 16px; }
+html.rer-themed main .mail-readiness-form textarea { display: block; width: 100%; margin-top: 4px; }

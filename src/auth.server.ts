@@ -104,7 +104,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   if (page) return fontDocumentResponse(page)
  }
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
- if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+ if (url.pathname === '/setup' || url.pathname === '/setup/mail' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (setup) return setup
  }
@@ -116,7 +116,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const native = runtimeBindings(original), path = new URL(request.url).pathname
  let scoped = native
- if (path.startsWith('/auth/') || path.startsWith('/.well-known/rer-') || ['/signin','/setup','/app'].includes(path) || path.startsWith('/app/')) {
+ if (path.startsWith('/auth/') || path.startsWith('/.well-known/rer-') || ['/signin','/setup','/setup/mail','/app'].includes(path) || path.startsWith('/app/')) {
   const session = await operatorAuth(native).getSession(request)
   const established = session || await native.DB.prepare('SELECT 1 AS present FROM oa_operators LIMIT 1').first()
   if (established) scoped = { ...native, DB: withAuditDatabase(native.DB, session?.operator.id ?? {kind:'system',id:'authentication'}) }

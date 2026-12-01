@@ -53,5 +53,6 @@ export function AccountSettings({ actor }: { actor: Actor }) {
   return <section className="iw-panel iw-stack"><h2>Your account</h2>
     <dl className="iw-account"><dt>Name</dt><dd>{actor.name || '—'}</dd><dt>Email</dt><dd>{actor.email}</dd><dt>Role</dt><dd>{roleLabel[actor.role] ?? actor.role}</dd></dl>
     <a className="iw-button iw-fit" href="/auth/settings/identity">Sign-in settings</a>
+    {actor.role === 'owner' && <a className="iw-button iw-fit" href="/setup/mail">Mail readiness</a>}
   </section>
 }

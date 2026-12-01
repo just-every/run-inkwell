@@ -6,6 +6,7 @@ import { sealLink } from './links'
 import { memberLinkWrites } from './signing-groups'
 import { commitEnvelope } from './storage'
 import { dispatchMail, invitationWrite } from './mail'
+import { invitationReady } from './mail-readiness'
 import { allOf, hasSendAuthority, holdSend, confirmedSendGuard } from './send-authority'
 import { requestScheduledApproval } from './scheduled-approval'
 import { evaluateSendPolicy } from './send-policies'
@@ -50,13 +51,15 @@ async function send(env: Env, before: Envelope, at: number) {
   if (decision.code === 'send_policy_approval' && await hasSendAuthority(env, base))
     return requestScheduledApproval(env, before, authority, allOf([base, decision.versionFence]), guard, decision)
   if (!await hasSendAuthority(env, guard)) return holdSend(env, before, authority, guard, [], [], undefined, decision.allowed ? {} : { reason: decision.reason, code: decision.code, sendPolicy: decision.record })
+  const inApp = (before.events.findLast(e => e.action === 'envelope.approved')?.detail.signsInApp as number[] | undefined) ?? []
+  const first = currentSigners(before).filter(i => !inApp.includes(i) && !before.signers[i].inPerson)
+  // Leave an already scheduled first send pending for the next pass if DNS no longer matches.
+  if (first.length && !await invitationReady(env)) return
   let quota
   try{quota=await policySendQuota(env,before)}catch(error){if(!(error instanceof ApiRateLimit))throw error;return holdSend(env,before,authority,{sql:'0=1',values:[]},[],[],undefined,{code:'rate_limited',reason:'The account or sending credential reached its send limit. A current editor must review and confirm again.'})}
   const after = structuredClone(before), schedule = after.scheduled!
   if (policy) snapshotFreeFormPolicy(after, policy)
   delete after.scheduled
-  const inApp = (after.events.findLast(e => e.action === 'envelope.approved')?.detail.signsInApp as number[] | undefined) ?? []
-  const first = currentSigners(after).filter(i => !inApp.includes(i) && !after.signers[i].inPerson)
   await appendEvent(after, 'envelope.sent_scheduled', 'inkwell', { ...(after.freeForm ? { freeForm: true, freeFormSetting: after.freeFormSetting } : {}), sendPolicy: decision.record, scheduledFor: schedule.at, local: schedule.local, timeZone: schedule.timeZone, passAt: new Date(at).toISOString(), invited: first })
   const writes: D1PreparedStatement[] = [envelopeUsageWrite(env), ...quota.writes]
   for (const i of first) { if (after.signers[i].group) { writes.push(...await memberLinkWrites(env, after, i, false, true)); continue }; const token = secret(); writes.push(env.DB.prepare('UPDATE iw_signers SET token_hash=?,link_sealed=? WHERE envelope_id=? AND signer=?').bind(await sha256(token), await sealLink(env, after.id, i, token), after.id, i), invitationWrite(env, after, i, token)) }

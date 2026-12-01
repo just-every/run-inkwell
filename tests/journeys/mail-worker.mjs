@@ -41,6 +41,9 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     const owner = (await call('/auth/bootstrap', { body: { token: setupToken, displayName: 'Harbour Owner' }, status: 303 })).cookie
     const setup = await fetch(`${origin}/setup`, { method: 'POST', redirect: 'manual', headers: { origin, cookie: owner, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ displayName: 'Harbour Owner', confirm: 'yes' }) })
     assert.ok([200, 303].includes(setup.status), `setup: ${setup.status}`)
+    const override = await fetch(`${origin}/setup/mail`, { method: 'POST', redirect: 'manual', headers: { origin, cookie: owner, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ action: 'override', confirm: 'yes', reason: 'Test provider fixture' }) })
+    assert.equal(override.status, 303, 'the fixture records an owner mail override')
+    assert.equal(override.headers.get('location'), '/setup/mail')
     const command = async (name, input) => (await call('/api/inkwell/commands', { body: { command: name, input, commandId: crypto.randomUUID() }, cookie: owner })).value.result
     const mail = (email, subject) => [...captured].reverse().find(m => m.to.includes(email) && m.subject.startsWith(subject))
     // A Resend webhook for one captured message, signed as Resend (Svix) signs it, at the provider's event time.

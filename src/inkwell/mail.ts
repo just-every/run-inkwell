@@ -4,6 +4,7 @@ import { dispatchFiling } from './filing'
 import { recipientPdf, recipientCertificate } from './document-visibility'
 import { followupRecipients } from './followup-recipients'
 import { mailSuppressed } from './manual-invitations'
+import { requireInvitationReadiness } from './mail-readiness'
 import { operatorMail } from '../mail.server.mjs'
 import { id, now, insist, party, type Env, type Envelope } from './model'
 import { readBlob } from './blobs'
@@ -35,10 +36,13 @@ export async function dispatchMail(env: Env, envelopeId: string) {
  await dispatchNotices(env)
  if(mailSuppressed(env)){await env.DB.prepare("UPDATE iw_mail SET state='cancelled',body='' WHERE envelope_id=? AND state='pending'").bind(envelopeId).run();return}
  await env.DB.prepare("UPDATE iw_mail SET state='cancelled',body='' WHERE envelope_id=? AND state='pending' AND kind IN ('invitation','code') AND EXISTS(SELECT 1 FROM iw_envelopes WHERE id=iw_mail.envelope_id AND json_extract(data,'$.signers[' || iw_mail.signer || '].inPerson')=1)").bind(envelopeId).run()
- const jobs=(await env.DB.prepare("SELECT id FROM iw_mail WHERE envelope_id=? AND state='pending'").bind(envelopeId).all<{id:string}>()).results
+ const jobs=(await env.DB.prepare("SELECT id,kind FROM iw_mail WHERE envelope_id=? AND state='pending'").bind(envelopeId).all<{id:string;kind:string}>()).results
  if(!jobs.length)return
  const sender=operatorMail(env);insist(sender&&env.MAIL_FROM,'Email delivery is not configured. Ask the owner to configure mail.',503)
+ let invitationChecked=false
  for(const job of jobs){
+  // Later signing turns and corrections can also create an installation's first invitation.
+  if(job.kind==='invitation'&&!invitationChecked){await requireInvitationReadiness(env);invitationChecked=true}
   const claimed=await env.DB.prepare(`UPDATE iw_mail SET state='sending' WHERE id=? AND state='pending'
    AND (followup_version IS NULL OR EXISTS(SELECT 1 FROM iw_followup_grants g JOIN oa_operators o ON o.id=g.member_id
     JOIN iw_envelopes e ON e.id=g.envelope_id WHERE g.envelope_id=iw_mail.envelope_id AND g.version=iw_mail.followup_version AND g.state='active'
