@@ -5601,7 +5601,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "a90fe65ca339dfb7049e224c59d64124bf1242c0507e7a359a4697fe83f8a8ec",
+      "sha256": "3155e16b4b90281bd33d31b2b625fc158a7850efd1aaeb04ebff426d9a750beb",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
