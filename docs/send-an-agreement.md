@@ -124,8 +124,10 @@ marks the signature as wet ink with the scan's SHA-256 fingerprint.
 
 Tick **Remind the recipients whose turn it is by email** while preparing to chase signers
 automatically. Set **First reminder after (business days)** and **Then every (business
-days)**, each from 1 to 30. Business days are Monday to Friday, Eastern time, and a
-reminder goes out from 9 am on the day it is due. Only recipients whose turn it is are
+days)**, each from 1 to 30. Business days are Monday to Friday in the workspace time
+zone. Owners and admins can choose the zone under **Settings → Envelope defaults**.
+The default is Eastern time. A reminder goes out on the first hourly pass at or after
+9 am local time on the day it is due. Only recipients whose turn it is are
 reminded, from the day they were invited; reminders stop once they sign, and for everyone
 when the envelope is declined, voided or expires. A recipient whose paper scan is waiting
 for your review is not reminded. Each reminder is in the audit trail. When mail is not set

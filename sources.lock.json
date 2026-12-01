@@ -273,7 +273,7 @@
       "executable": false
     },
     "docs/overview.md": {
-      "sha256": "0dd92b3bb8f5e5a5281d7b4b4e9ec334c6d8e3ae8dadecc54828dd2ce952da05",
+      "sha256": "a68aeb727e7e61617f6b25de629879d27710da503f82652ef5690789e83be5d6",
       "executable": false
     },
     "docs/part11/README.md": {
@@ -305,7 +305,7 @@
       "executable": false
     },
     "docs/send-an-agreement.md": {
-      "sha256": "3fc0a4b10b924f1c5fc889164c5f1e5d0cfb37983dd24185d507de3692f5890e",
+      "sha256": "abb8ae1c17220131a84530038a973abc7839486c1d0850a5a7717920dc472b25",
       "executable": false
     },
     "docs/send-policies.md": {
@@ -321,7 +321,7 @@
       "executable": false
     },
     "docs/verify-and-download.md": {
-      "sha256": "c5c37b617a6ad5e8a3a81865e8368d07e4d8e74c665e7ed4172e2b0ff3fd28a8",
+      "sha256": "74f99d5b535312b3bc77348d3a9ca33f6356b8d5744cfa2e993d6b8123d44e61",
       "executable": false
     },
     "edition.json": {
