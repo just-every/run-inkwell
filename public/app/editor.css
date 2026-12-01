@@ -36,6 +36,16 @@
 .iw-signer .iw-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 22px 32px; }
 .iw-signing-language { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .iw-header-note { color: var(--body); font-size: 15px; }
+.iw-signer-branded .iw-header { border-bottom: 4px solid var(--iw-signing-secondary); }
+.iw-signing-brand { min-width: 0; }
+.iw-signing-brand img { flex: none; object-fit: contain; }
+.iw-signing-brand span { font-size: clamp(18px, 4vw, 32px); white-space: normal; overflow-wrap: anywhere; }
+.iw-signer-branded .iw-primary {
+  background: var(--iw-signing-primary);
+  border-color: var(--iw-signing-primary);
+  color: var(--iw-signing-primary-text);
+}
+.iw-signer-branded .iw-primary:hover { background: var(--iw-signing-primary); border-color: currentColor; }
 .iw-signer .iw-main { max-width: 1240px; margin: 0 auto; padding: 18px 32px 48px; }
 .iw-page-heading { margin-bottom: 26px; }
 .iw-eyebrow { color: var(--soft) !important; font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }

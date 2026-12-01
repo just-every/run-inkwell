@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { validDocumentRecord } from './document-record.mjs';
 import { validCommentRecords } from './comment-record.mjs';
 import { validSupplementRecord } from './supplement-record.mjs';
+import { validSigningBrand } from './brand-record.mjs';
 import { stampEvidence } from './stamp-evidence.mjs';
 import { canonicalJson, sha256 } from '@runeditrun/rer/modules/portability';
 
@@ -39,8 +40,15 @@ export default {
        for(const row of batch){if(row.part!==part++)return false;digest.update(base64Chunks?Buffer.from(row.data,'base64'):new Uint8Array(row.data));}}
       return part>0&&digest.digest('hex')===expected;
     }
+    const brands = new Set();
+    for await(const row of rows('iw_signing_brands')) {
+      const brand = JSON.parse(row.data);
+      if(!validSigningBrand(brand)||brand.id!==row.id)return false;
+      brands.add(row.id);
+    }
     for await(const row of rows('iw_envelopes')) {
       const e=JSON.parse(row.data);
+      if(e.brand!==undefined&&!validSigningBrand(e.brand))return false;
       if(!validPaymentRecord(e,canonicalJson)||!validEnvelopeMetadata(e)||e.id!==row.id||e.version!==row.version||!await validRecipientRecord(e,canonicalJson,sha256)||!validSmsRecord(e)||!validDefaultRecord(e,canonicalJson)||!validTemplateRecord(e,canonicalJson)||!validPart11Record(e,canonicalJson)||!validDocumentRecord(e,canonicalJson)||!validSupplementRecord(e,canonicalJson)||!await verifyFreeFormRecord(e))return false;
       const threads=[];for await(const r of rows('iw_comment_threads','envelope_id=?',[e.id]))threads.push(r);
       if(!await validCommentRecords(e,threads,canonicalJson,sha256))return false;
@@ -65,6 +73,7 @@ export default {
     }
     for await(const row of rows('iw_templates')){
       const t=JSON.parse(row.data);
+      if(t.brandId!==undefined&&!brands.has(t.brandId))return false;
       if(!await fingerprint('iw_template_blobs','template_id=?',[row.id],t.originalSha256))return false;
       for(const s of t.supplements??[])if(!await fingerprint('iw_template_supplement_blobs','template_id=? AND supplement_id=?',[row.id,s.id],s.sha256))return false;
       for(const [i,d] of (t.documents??[]).entries())if(!await fingerprint('iw_template_document_blobs','template_id=? AND document=?',[row.id,i],d.sha256))return false;

@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 74 done, 41 partial, 15 missing; 130 total.
+Inventory: 75 done, 41 partial, 14 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Inventory: 74 done, 41 partial, 15 missing; 130 total.
 | `SIGNX-003` | done | `tests/journeys/accessible-signing.mjs`, `tests/journeys/a11y.mjs`, `tests/journeys/field-placement.mjs`, `src/ui/signer-app.tsx`, `src/ui/signing-guide.tsx` | [Contract status](../CONTRACT.md#status) |
 | `SIGNX-004` | done | `tests/api.test.mjs`, `src/inkwell/signing.ts`, `src/inkwell/pdf.ts`, `src/ui/signer-app.tsx` | [Contract status](../CONTRACT.md#status) |
 | `SIGNX-005` | done | `tests/api.test.mjs`, `src/inkwell/disclosure.ts`, `src/inkwell/signing.ts`, `src/inkwell/pdf.ts`, `src/ui/signer-app.tsx` | [Contract status](../CONTRACT.md#status) |
-| `SIGNX-006` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `SIGNX-006` | done | `tests/journeys/signing-brands.mjs`, `tests/signing-brands.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `SIGNX-007` | done | `tests/signing-language.test.mjs`, `tests/journeys/accessible-signing.mjs`, `src/ui/prepare-envelope.tsx`, `src/ui/signer-app.tsx`, `src/inkwell/mail.ts`, `src/inkwell/signing-auth.ts`, `src/inkwell/disclosure.ts`, `src/inkwell/certificate.ts` | [Contract status](../CONTRACT.md#status) |
 | `SIGNX-008` | done | `tests/api.test.mjs`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
 | `SIGNX-009` | done | `tests/supplements.test.mjs` | [Contract status](../CONTRACT.md#status) |

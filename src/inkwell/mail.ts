@@ -9,6 +9,8 @@ import { operatorMail } from '../mail.server.mjs'
 import { id, now, insist, party, type Env, type Envelope } from './model'
 import { readBlob } from './blobs'
 import { dispatchNotices } from './notices'
+import { brandedFrom, type SigningBrand } from './brands'
+import { ink } from '../base/theme-frame'
 import type { SigningLanguage } from './signing-language'
 const invitationActions = {
   signer: ['Please sign', 'Firme', 'review and sign', 'revise y firme'],
@@ -74,7 +76,19 @@ export function invitationWrite(env: Env, envelope: Envelope, signer: number, to
     `${name},\n\n${message}${spanish ? 'Por favor,' : 'Please'} ${action} ${envelope.title}${group ?? ''}.\n${new URL('/sign/' + token, env.AUTH_ORIGIN).href}\n\n${instructions}`, member)
 }
 const escape = (value: string) => value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
-export function htmlBody(body: string, label: string) { return body.split('\n').map(line => /^https?:\/\/[^\s]+$/.test(line) ? `<p><a href="${escape(line)}">${label}</a></p>` : `<p>${escape(line) || '&nbsp;'}</p>`).join('') }
+export function htmlBody(body: string, label: string, brand?: SigningBrand) {
+  const linkStyle = brand ? ` style="display:inline-block;padding:12px 20px;background-color:${escape(brand.primaryColor)};color:${ink(brand.primaryColor)};border-radius:8px;"` : ''
+  const content = body.split('\n').map(line => /^https?:\/\/[^\s]+$/.test(line)
+    ? `<p><a href="${escape(line)}"${linkStyle}>${label}</a></p>`
+    : `<p>${escape(line) || '&nbsp;'}</p>`).join('')
+  if (!brand) return content
+  const footer = escape(brand.footer).replace(/\r\n?|\n/g, '<br>')
+  const secondary = escape(brand.secondaryColor)
+  return `<div style="border-top:6px solid ${secondary};padding:16px;font-family:Arial,sans-serif;">
+    <p><img src="${escape(brand.logoUrl)}" alt="" width="48" height="48" style="object-fit:contain;vertical-align:middle;"> <strong>${escape(brand.name)}</strong></p>
+    ${content}<p style="border-top:1px solid ${secondary};padding-top:12px;">${footer}</p>
+  </div>`
+}
 /** Durable jobs are claimed once. Uncertain provider responses never trigger blind retries. DELIV-001: each message keeps
  * the provider that took it and the id it returned, so that provider's signed delivery events find it (delivery.ts). */
 /** ROUTE-004's approval notices are about a draft, so notices also go while an envelope is prepared. */
@@ -104,8 +118,9 @@ export async function dispatchMail(env: Env, envelopeId: string) {
    const attachments=claimed.attach?await completedFiles(env,envelopeId,claimed.signer):undefined
    const {getEnvelope}=await import('./storage'),{replyTo}=await import('./followup-store')
    const envelope=await getEnvelope(env.DB,envelopeId)
+   const brand=claimed.kind==='invitation'?envelope.brand:undefined
    const recipient=followupRecipients(envelope).find(p=>(p.place===claimed.signer||p.row===claimed.signer)&&p.email.toLowerCase()===claimed.recipient.toLowerCase())
-   const reply=recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined
+   const trackedReply=recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined
    const place = envelope.signers[claimed.signer]
    const language = claimed.kind === 'copy'
      ? (place ? recipientLanguage(place) : envelope.copies?.[claimed.signer - envelope.signers.length]?.language)
@@ -113,7 +128,9 @@ export async function dispatchMail(env: Env, envelopeId: string) {
    const label = claimed.kind === 'copy'
      ? (language === 'es' ? 'Abra su copia final' : 'Open your completed copy')
      : (language === 'es' ? 'Revise la solicitud' : 'Review and sign')
-   const result=await sender.send({deliveryId:claimed.id,from:env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text:claimed.body,html:htmlBody(claimed.body,label),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
+   const reply=trackedReply??brand?.replyTo
+   const text=brand?`${brand.name}\n\n${claimed.body}\n\n${brand.footer}`:claimed.body
+   const result=await sender.send({deliveryId:claimed.id,from:brand?brandedFrom(env.MAIL_FROM,brand):env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text,html:htmlBody(claimed.body,label,brand),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
    state=['accepted','development'].includes(result.status)?'sent':result.status;messageId=result.providerMessageId
   }catch{state='uncertain'}
   await env.DB.prepare("UPDATE iw_mail SET state=?,provider=?,provider_message_id=?,sent_at=CASE WHEN ?='sent' THEN ? END,body=CASE WHEN ?='sent' THEN '' ELSE body END WHERE id=?").bind(state,env.MAIL_PROVIDER??null,messageId,state,now(),state,claimed.id).run()
