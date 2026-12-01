@@ -33,10 +33,10 @@ both native identities and the actual named company approvers.
 ## Read agreement records
 
 `resources/templates/list` advertises `inkwell://agreements/{id}` to clients
-with `agreements:read`. Preparation with that scope returns a `resource_link`
-that can be followed with `resources/read`. The content is the same agreement
-detail served to the sponsoring member in the workspace, including the current
-status, recipient timeline and the sharing information the member may see.
+with `agreements:read`. Preparation returns a `resource_link` to the draft.
+Following it with `resources/read` requires `agreements:read`. The content is the
+same agreement detail served to the sponsoring member in the workspace,
+including the status, recipient timeline and sharing information they may see.
 Live ownership and sharing determine which records are visible. Hidden and
 missing records both return `resource_unavailable`.
 
@@ -44,8 +44,11 @@ Reads carry the sensitive class and go through company policy. The returned
 JSON content carries `_meta["com.runeditrun/untrusted"]`. A signed Business
 access token can set `resource_byte_budget` to a nonnegative integer for the
 maximum UTF-8 bytes per resource read. Above that limit MCP returns
-`budget_exhausted` without content. The agreement record includes artifact
-fingerprints. Document downloads remain available through the native workspace.
+`budget_exhausted` without content. A read resumed after human approval
+requires the original consent and obeys both the original and current token
+limits. The server keeps the approval receipt and reads the agreement again
+when the client resumes. The agreement record includes artifact fingerprints.
+Document downloads remain available through the native workspace.
 
 ## Inspect and verify agreements
 

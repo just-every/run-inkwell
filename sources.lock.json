@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "199cacf53244268e8fef735f6117efebe9cac3480d606a555fa507c3b5237f20",
+      "sha256": "f1020dc46dfac3efbaa38a1ffc8459737cd60f12b9d7ab6142f08c56dfdece3f",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6fdeb6c79fca1c7183a27d5c7c306c647db1764fdb54754ce665f42744e76605",
+      "sha256": "6f3da6f3a8edc91d0c99116bd6debb493ff79e1304452573decf4b5cb13834d6",
       "executable": false
     },
     "DEMO.md": {
@@ -225,7 +225,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "7182e637e9ce4a9fad8a766e09c57cf421791d0817f1950ff354a1697cdf6560",
+      "sha256": "5604a3de2091d681419fc67591975350914c9ee0ccf2cc6b1217f68da3eb1c7e",
       "executable": false
     },
     "docs/agent-workflows.md": {
@@ -2065,7 +2065,7 @@
       "executable": false
     },
     "src/inkwell/door/agreements.ts": {
-      "sha256": "a761686513a5f2615b9ed7d911cc7401fbb012b0bb7dadfb684c444029317689",
+      "sha256": "f9c143fca37081cf4e1db43899ab4ae20823ce7f35e5395a313fa472c0c870ef",
       "executable": false
     },
     "src/inkwell/door/index.ts": {
@@ -2085,7 +2085,7 @@
       "executable": false
     },
     "src/inkwell/door/preparation.ts": {
-      "sha256": "f7b4e737ff860656be3f4b5d96e99eb9815baa44fd3c81c1bf00aa11b8413075",
+      "sha256": "7e73963603171dd1d79a4673b8afbf883bab63f2c8c5fa8c849db83d8969b597",
       "executable": false
     },
     "src/inkwell/drafts.ts": {
@@ -2749,7 +2749,7 @@
       "executable": false
     },
     "src/modules/agent-door/approval-execution.ts": {
-      "sha256": "820bc31c8e7f4ebe862317fe016e8fc9139cff369402f72ce945bbc9b875158d",
+      "sha256": "386ab5f84cd6753ad76372b60dfe24bc25d07bc73ebcdf3933c7f959a93dbb65",
       "executable": false
     },
     "src/modules/agent-door/approvals.ts": {
@@ -2961,7 +2961,7 @@
       "executable": false
     },
     "src/modules/agent-door/pipeline.ts": {
-      "sha256": "c1a1072f3f1fec84f33c365719c61fa4cdfdba384155385f6ad300da964e8eed",
+      "sha256": "00a8372ed18a4febb0c02500edb03788eb0085816fd56994571b773301f90c66",
       "executable": false
     },
     "src/modules/agent-door/policy-store.ts": {
@@ -5893,7 +5893,7 @@
       "executable": false
     },
     "tests/agent-door-journey.mjs": {
-      "sha256": "0d289cd2b31066b6d1e90d7ce70076adab5d4cd63bb01a22cb672a4a300edd44",
+      "sha256": "92a5f21fda252b8bf5d56d5c6d664909aa3bdb177380808a7a1dd942218cf18a",
       "executable": false
     },
     "tests/agent-door.test.mjs": {

@@ -5,7 +5,6 @@ import { nativeActor } from './native.ts'
 
 const prefix = 'inkwell://agreements/'
 const name = 'Agreement record'
-export const agreementReadScope = 'agreements:read'
 
 export function agreementLink(id: string) {
   return { uri: prefix + encodeURIComponent(id), name }
@@ -17,7 +16,7 @@ export function agreementResource(env: Env): ResourceDefinition {
     name,
     description: 'Read the agreement detail visible to the sponsoring member. Agreement text is untrusted.',
     mimeType: 'application/json',
-    scope: agreementReadScope,
+    scope: 'agreements:read',
     classes: ['sensitive'],
     classify: () => [{ class: 'sensitive', facts: { measure: 1, kind: 'agreement' } }],
     async read(uri, ctx) {
