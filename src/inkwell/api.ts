@@ -18,7 +18,7 @@ import { matchedRoutes } from 'hono/route'
 import { withAuditDatabase } from './account-audit-db'
 import { listAccountAudit, auditCsv } from './account-audit'
 import {apiMode} from './test-mode'
-import { bulkIndex,previewBulk,bulkView,approveBulk,processBulk,saveBulkList } from './bulk'
+import { bulkIndex,previewBulk,bulkView,correctBulkRow,approveBulk,processBulk,saveBulkList } from './bulk'
 import { paymentSessionState } from './payment-state'
 import { startSigningPayment, checkSigningPayment } from './payments'
 import { embedOrigins, changeEmbedOrigin, createEmbed, embedAudit } from './embedding'
@@ -341,7 +341,12 @@ api.post('/api/forms/:id/submit',async c=>{sameOrigin(c.req.raw,c.env);const {re
 api.get('/api/inkwell/bulk',async c=>c.json(await bulkIndex(c.env,await requireActor(c.req.raw,c.env,['owner','admin','sender']))))
 api.post('/api/inkwell/bulk',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']),q=new URL(c.req.url).searchParams;return c.json(await previewBulk(c.env,actor,text(q.get('templateId'),'a template'),text(q.get('name'),'a batch name',100),c.req.raw,q.get('listId')??undefined))})
 api.get('/api/inkwell/bulk/:id',async c=>c.json(await bulkView(c.env,await requireActor(c.req.raw,c.env,['owner','admin','sender']),c.req.param('id'))))
-for(const step of ['approve','process','save-list'] as const)api.post(`/api/inkwell/bulk/:id/${step}`,async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']),body=await readJson(c.req.raw,4096),key=c.req.param('id');return c.json(await(step==='approve'?approveBulk(c.env,actor,key,body.eligible):step==='process'?processBulk(c.env,actor,key):saveBulkList(c.env,actor,key,body.name)))})
+api.post('/api/inkwell/bulk/:id/correct-row',async c=>{
+  sameOrigin(c.req.raw,c.env)
+  const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender'])
+  return c.json(await correctBulkRow(c.env,actor,c.req.param('id'),await readJson(c.req.raw,262144)))
+})
+for(const step of ['approve','process','save-list'] as const)api.post(`/api/inkwell/bulk/:id/${step}`,async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']),body=await readJson(c.req.raw,4096),key=c.req.param('id');return c.json(await(step==='approve'?approveBulk(c.env,actor,key,body.eligible,body.revision):step==='process'?processBulk(c.env,actor,key):saveBulkList(c.env,actor,key,body.name)))})
 api.get('/api/v1/openapi.json', c => c.json(apiOpenApi))
 // API-001: key management is a member-session door; bearer credentials never borrow a browser session.
 async function keyManager(request: Request, env: Bindings) {

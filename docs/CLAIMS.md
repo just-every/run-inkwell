@@ -67,7 +67,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `DELIV-006` | done | `src/inkwell/corrections.ts`, `src/ui/prepare-envelope.tsx`, `src/ui/envelope-detail.tsx`, `tests/delivery.test.mjs`, `tests/journeys/correct-envelope.mjs` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-007` | done | `tests/api.test.mjs`, `src/inkwell/completed-copies.ts`, `src/inkwell/mail.ts`, `src/ui/completed-copy.tsx` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-008` | done | `tests/delivery.test.mjs`, `tests/journeys/accessible-signing.mjs`, `src/inkwell/notices.ts`, `src/inkwell/seal.ts`, `src/ui/activity.tsx`, `migrations/core/0030_notices.sql` | [Contract status](../CONTRACT.md#status) |
-| `BULK-001` | partial | `tests/bulk.test.mjs`, `tests/journeys/bulk-capacity.mjs` | [Contract status](../CONTRACT.md#status) |
+| `BULK-001` | partial | `tests/bulk.test.mjs`, `tests/journeys/bulk-preview.mjs`, `tests/bulk.test.mjs`, `tests/journeys/bulk-capacity.mjs` | [Contract status](../CONTRACT.md#status) |
 | `FORM-001` | done | `tests/web-forms.test.mjs`, `tests/journeys/forms.mjs` | [Contract status](../CONTRACT.md#status) |
 | `MANAGE-001` | done | `tests/api.test.mjs`, `src/inkwell/search.ts`, `src/ui/operator-app.tsx`, `src/ui/envelope-list.tsx` | [Contract status](../CONTRACT.md#status) |
 | `MANAGE-002` | partial | `tests/api.test.mjs`, `tests/journeys/envelope-detail.mjs`, `tests/hubspot-envelope.test.mjs` | [Contract status](../CONTRACT.md#status) |
