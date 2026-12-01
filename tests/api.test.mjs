@@ -390,7 +390,12 @@ test('RECORD-002: a Pacific certificate keeps its issuance zone and bytes after 
  try {
   await source.command('account.envelope_defaults', { expectedVersion: 0, expiryDays: 120, reminders: null, timeZone })
   const email = 'certificate@clients.example'
-  const { id } = (await source.command('envelope.prepare', { ...preparation(), signers: [{ name: 'Nia Ford', email }], fields: [fields[0]] })).result
+  const { pdfBase64, ...draft } = preparation()
+  const documents = [
+   { filename: 'consulting.pdf', pdfBase64, mode: 'sign' },
+   { filename: 'internal-notes.pdf', pdfBase64, mode: 'view', visibleTo: { signers: [], copies: [] } },
+  ]
+  const { id } = (await source.command('envelope.prepare', { ...draft, documents, signers: [{ name: 'Nia Ford', email }], fields: [{ ...fields[0], document: 0 }] })).result
   await source.command('envelope.approve', { id, eligible: true })
   const invitation = await source.mail(email, 'Please sign:')
   const path = '/api' + new URL(invitation.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname
@@ -401,10 +406,15 @@ test('RECORD-002: a Pacific certificate keeps its issuance zone and bytes after 
   await source.post(path + '/sign', { values: { [fields[0].id]: 'Nia Ford' }, consent: true, commandId: crypto.randomUUID() }, cookie)
   const certificatePath = `/api/inkwell/envelopes/${id}/artifacts/certificate`
   const certificate = await source.post(certificatePath, undefined)
-  const text = (await pdfText(certificate.bytes)).replace(/\s+/g, ' ')
-  assert.ok(text.includes(`Signed at: ${at} UTC (2026-03-09 09:00:00 PDT)`), text)
-  await source.command('account.envelope_defaults', { expectedVersion: 1, expiryDays: 120, reminders: null, timeZone: 'America/New_York' })
+  const readText = async bytes => (await pdfText(bytes)).replace(/\s+/g, ' ')
+  const signedAt = `Signed at: ${at} UTC (2026-03-09 09:00:00 PDT)`
+  assert.ok((await readText(certificate.bytes)).includes(signedAt))
   const archive = (await source.post('/api/inkwell/archive', undefined)).value
+  await source.command('account.envelope_defaults', { expectedVersion: 1, expiryDays: 120, reminders: null, timeZone: 'America/New_York' })
+  const scoped = await source.post(path + '/artifacts/certificate', undefined, cookie)
+  const scopedText = await readText(scoped.bytes)
+  assert.ok(scopedText.includes(signedAt), 'the signer’s restricted certificate keeps the issuance zone')
+  assert.ok(!scopedText.includes('internal-notes.pdf'), 'the restricted certificate hides the other document')
   const restored = await harness({ now: Date.parse(at) })
   try {
    await restored.post('/api/inkwell/archive/restore', { archive })
