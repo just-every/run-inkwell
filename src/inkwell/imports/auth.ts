@@ -17,8 +17,8 @@ export function retentionPredicate(session:Session):D1Sql { return sessionPredic
 function sessionPredicate(session:Session, allowAdmin:boolean):D1Sql {
  return {sql:`EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND o.role IN (${allowAdmin ? "'owner','admin'" : "'owner'"}) AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>?)`,params:[session.id,session.operator.id,Date.now()]}
 }
-export function importContext(env:Bindings, session:Session, operationKey?:string, reversingJob?:string):D1ImportContext {
- return {destination:'inkwell',namespace:NAMESPACE,mappingVersion:MAPPING,operationKey,batchSize:1,maxBatches:10,storage:{database:env.DB,targets:archiveTargets},authorization:{principalId:'role:owner',predicate:(action)=>{const owner=ownerPredicate(session);if(!reversingJob || !['undo','rollback'].includes(action))return owner;const hold=unheldJob(reversingJob);return {sql:`(${owner.sql}) AND (${hold.sql})`,params:[...owner.params??[],...hold.params??[]]}}}}
+export function importContext(env:Bindings, session:Session, operationKey?:string, reversingJob?:string, namespace=NAMESPACE):D1ImportContext {
+ return {destination:'inkwell',namespace,mappingVersion:MAPPING,operationKey,batchSize:1,maxBatches:10,storage:{database:env.DB,targets:archiveTargets},authorization:{principalId:'role:owner',predicate:(action)=>{const owner=ownerPredicate(session);if(!reversingJob || !['undo','rollback'].includes(action))return owner;const hold=unheldJob(reversingJob);return {sql:`(${owner.sql}) AND (${hold.sql})`,params:[...owner.params??[],...hold.params??[]]}}}}
 }
 export function importSameOrigin(request:Request,env:Bindings) {
  if (request.headers.get('Origin')!==new URL(runtimeBindings(env).AUTH_ORIGIN).origin) throw new ImportError('Use this installation to change the archive.',403)

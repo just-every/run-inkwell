@@ -3,13 +3,17 @@ import type { ImportPlan } from '../../modules/import-kit/src/d1/index'
 import { atomic } from '../storage'
 import { ownerPredicate } from './auth'
 import type { Session } from '../../modules/operator-auth/index.mjs'
+import { ACROBAT_CSV_NAMESPACE, readAcrobatCsv } from './acrobat-csv'
 
 export type ImportedEnd = { id: string; at: string }
 export type ArchiveClock = { job_id: string; records: string; imported_at: string | null; due: string | null; warned_at: string | null; purge_at: string | null }
 export async function registerArchiveClock(env: Env, session: Session, job: string, plan: ImportPlan) {
- const records = plan.entries.flatMap(e => e.effects.filter(f => f.targetKind === 'archive').map(f => ({ id: f.targetId, at: String((f.value as Record<string, unknown>).completedAt) })))
+ const importedAt = new Date().toISOString()
+ const records = plan.entries.flatMap(e => e.effects.filter(f => f.targetKind === 'archive').map(f => ({
+  id: f.targetId, at: plan.namespace === ACROBAT_CSV_NAMESPACE ? importedAt : String((f.value as Record<string, unknown>).completedAt),
+ })))
  const predicate = ownerPredicate(session)
- await atomic(env.DB, [{ sql: predicate.sql, values: predicate.params ?? [] }], [env.DB.prepare('INSERT OR IGNORE INTO iw_import_retention(job_id,records,imported_at) VALUES(?,?,?)').bind(job, JSON.stringify(records), new Date().toISOString())])
+ await atomic(env.DB, [{ sql: predicate.sql, values: predicate.params ?? [] }], [env.DB.prepare('INSERT OR IGNORE INTO iw_import_retention(job_id,records,imported_at) VALUES(?,?,?)').bind(job, JSON.stringify(records), importedAt)])
 }
 export async function archiveClocks(env: Env) {
  return (await env.DB.prepare('SELECT job_id,records,imported_at,due,warned_at,purge_at FROM iw_import_retention WHERE purged_at IS NULL ORDER BY job_id').all<ArchiveClock>()).results
@@ -37,16 +41,17 @@ export function groupRecords(group: ArchiveClock[]) {
 }
 
 /** Recover a crash between durable job creation and clock registration before resume can write effects. */
-export async function recoverArchiveClock(env:Env, session:Session, job:string) {
+export async function recoverArchiveClock(env:Env, session:Session, job:string, namespace:string) {
  if (await env.DB.prepare('SELECT 1 FROM iw_import_retention WHERE job_id=?').bind(job).first()) return
  const {readD1ImportOriginals,planD1Import}=await import('../../modules/import-kit/src/d1/index')
  const {importContext}=await import('./auth')
  const {readArchive}=await import('./source')
- const context=importContext(env,session)
+ const context=importContext(env,session,undefined,undefined,namespace)
  const originals=await readD1ImportOriginals(job,context)
  const source=originals.find(o=>o.kind==='artifact' && o.original.status==='retained')
  if (!source || source.original.status!=='retained') throw new Error('Import retention clock could not be recovered from source custody.')
  const {Buffer}=await import('node:buffer')
- const archive=await readArchive(Buffer.from(source.original.base64,'base64').toString('utf8'))
+ const text=Buffer.from(source.original.base64,'base64').toString('utf8')
+ const archive=namespace===ACROBAT_CSV_NAMESPACE?readAcrobatCsv(text):await readArchive(text)
  await registerArchiveClock(env,session,job,await planD1Import(archive.source,archive.mapping,context))
 }
