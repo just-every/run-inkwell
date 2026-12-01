@@ -103,6 +103,7 @@ test('Docusign report imports private terminal history with reviewed ownership a
   await h.command('account.retention', { years: 1 })
   await h.scheduled(due - 30 * day - 1)
   assert.ok(!(await read(declined)).events.some(e => e.action === 'envelope.retention_warned'))
+  assert.match((await h.mail(input.fallbackAdmin, 'Advisory services October statement')).text, /Advisory services\r\nOctober statement/)
   await h.scheduled(due - 30 * day)
   const warning = (await read(declined)).events.find(e => e.action === 'envelope.retention_warned')
   assert.equal(warning.detail.endedAt, '2026-10-07T15:42:00.000Z')
@@ -110,6 +111,13 @@ test('Docusign report imports private terminal history with reviewed ownership a
   await h.scheduled(due)
   assert.equal((await h.send(envelopesPath + '/' + declined.id, undefined, h.owner)).status, 404)
   assert.equal((await h.post(previewPath, input)).value.counts.agreements, 0, 're-import cannot recreate purged history')
+  const missingTime = (await read(blankSubject)).source
+  const fallbackDue = new Date(missingTime.importedAt)
+  fallbackDue.setUTCFullYear(fallbackDue.getUTCFullYear() + 1)
+  await h.scheduled(fallbackDue.getTime() - 30 * day)
+  const fallbackWarning = (await read(blankSubject)).events.find(e => e.action === 'envelope.retention_warned')
+  assert.equal(fallbackWarning.detail.endedAt, missingTime.importedAt)
+  assert.equal(fallbackWarning.detail.basis, 'terminal time not in the source')
   const laterJournal = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
   const destination = await harness()
   try {

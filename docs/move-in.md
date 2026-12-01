@@ -21,8 +21,7 @@
    date for retention.
 
 The importer reads envelope and recipient metadata from the CSV. Keep the signed
-PDFs and certificates you download from Docusign with your other records. The
-CSV import does not transfer templates, account settings, or in-flight envelopes.
+PDFs and certificates you download from Docusign with your other records.
 To try the importer, use
 `tests/fixtures/docusign/envelope-recipient-report.csv` with sender account
 ID **842617593**.

@@ -269,7 +269,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "19f8a970eac3afc43c24c3b0d7112192e67f1bc4ce21a66bce27c269034ceaba",
+      "sha256": "a039dc189a8bb9320b67461579494dfa517b8b8fe30aa5d7965a16ae8f2ce984",
       "executable": false
     },
     "docs/overview.md": {
@@ -2501,7 +2501,7 @@
       "executable": false
     },
     "src/inkwell/retention.ts": {
-      "sha256": "eca1fa8e16a22cd7c28343db61a1f779c41be757687401303c057031019e91a4",
+      "sha256": "85038f5216f16514e66e79d1c87800649274a337ddd8b65011b5a1cf1310ed25",
       "executable": false
     },
     "src/inkwell/routing.ts": {
@@ -5929,7 +5929,7 @@
       "executable": false
     },
     "tests/docusign-import.test.mjs": {
-      "sha256": "c17263ae843f21be250dde0c16af3456aca20d972065ac1ff85ef66fa983c929",
+      "sha256": "d71e5482ee5b2255e3ab86cf9f95f948977fbac2fb4f29073dfe38e5fca1a297",
       "executable": false
     },
     "tests/embedding-cases.mjs": {
@@ -6145,7 +6145,7 @@
       "executable": false
     },
     "tests/journeys/remote-import.mjs": {
-      "sha256": "92577308d84f85065116a723ac5c89d3449297fd03c95187f240126a1c4f3d8a",
+      "sha256": "e944ff5bd6578ae991a56b83c64b4943a0436f9dc2d3343752a913ecc5d7a596",
       "executable": false
     },
     "tests/journeys/routing.mjs": {
