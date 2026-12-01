@@ -26,9 +26,9 @@ owner; complete the setup page, then open the workspace. Do not share this URL.
 The default development mail configuration sends no external email. Stop with
 `rer dev --stop`.
 
-For ordinary email-link sign-in, use `rer dev --login` and open its private
-`RER_OPEN` URL in your local browser. It exchanges the browser key and opens
-the outbox. Follow the newest sign-in message and confirm the link.
+To rehearse as a team member, open the private `RER_OPEN` URL in a separate
+local browser profile, then visit `/signin` and choose the member.
+Default development mail is suppressed, including sign-in email.
 For a local installation with your own owner, run `rer install`,
 `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev` from a fresh
 checkout. Use the same saved owner on setup reruns. See [local operation](RUN-LOCALLY.md)

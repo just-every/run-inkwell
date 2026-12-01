@@ -345,7 +345,7 @@
       "executable": false
     },
     "examples/northwind-freight/README.md": {
-      "sha256": "dc0727a21d042e5b7f03b2118228ab5ac6188a81f3172e67e093fc73e80195b6",
+      "sha256": "d9e772d2a13986e5b59f9106800252b08a43e4b230cd98cd9a84399e8dc7e214",
       "executable": false
     },
     "examples/test-mode-flow.mjs": {
@@ -749,7 +749,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "6f5df11f199a5c0c124515a2333f2b68724e0b653587cfeb6f4d008aedb051e2",
+      "sha256": "86c977d520e6c1ceba6ec5df464f2265e303776f2105aa31e70b673deb123fb9",
       "executable": false
     },
     "package.json": {
@@ -913,7 +913,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "009b72a92dfc82156269c34184cad0b072ff90cc68405396fc9ceb0008953ebf",
+      "sha256": "97100867d737801ba3b4f779a57135ad95652a68dc4327f6b355141f0013304f",
       "executable": false
     },
     "RELEASE.json": {
@@ -929,7 +929,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2d7de7c60e705efd76a4c7d742d1f9dd78e418c30eda2c0d39e7f0d28037c935",
+      "sha256": "e11a2176b14fc39a334216c5e7aeff5bf93fedcfd7d12276509ca2b00859596d",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {

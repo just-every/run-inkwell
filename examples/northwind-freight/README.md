@@ -37,12 +37,14 @@ sign. The following template supplies the customer-facing email wording.
    **Northwind Freight rate confirmation for signature**. Paste this text into
    **Message to everyone**.
 
-   > Please sign the attached rate confirmation before pickup. If the load
+   > Please open the signing link and sign the rate confirmation before pickup. If the load
    > details differ from your dispatch instructions, contact your Northwind
    > Freight dispatcher before signing.
 
-3. Save the template. Use it with `carrier@northwind-freight.example` and load
-   number `OH-260417`. Confirm the draft inherits the reminder interval.
+3. Save the template and choose **Use**. Enter **Jamie Parker** and
+   `carrier@northwind-freight.example` for the carrier representative, then
+   enter load number `OH-260417` and choose **Prepare to send**. Confirm the
+   draft inherits the reminder interval.
    Search for the load number in **Envelopes** and open the matching row to
    see **Load number** in its details. Use **Export matching envelopes** to
    download the filtered rows. The value is in the `custom_fields` column.
