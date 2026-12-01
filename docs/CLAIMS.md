@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `INTEG-004` | done | `tests/google.test.mjs`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-005` | partial | `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-006` | done | `tests/delivery.test.mjs`, `tests/journeys/filing.mjs` | [Contract status](../CONTRACT.md#status) |
-| `INTEG-007` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `INTEG-007` | partial | `tests/journeys/chest.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-008` | partial | `src/inkwell/envelopes.ts`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-009` | missing |  | [Contract status](../CONTRACT.md#status) |
 | `INTEG-010` | partial | `tests/payments-flow.mjs`, `tests/journeys/payments.mjs`, `tests/payment-sandbox.mjs` | [Contract status](../CONTRACT.md#status) |

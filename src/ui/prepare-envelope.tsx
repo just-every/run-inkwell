@@ -6,7 +6,7 @@ import { CustomEnvelopeFields } from './envelope-metadata'
 import { RecipientAuthority } from './recipient-authority'
 import { RecipientRoleControls } from './recipient-role-controls'
 import { OrderedDocuments, uploadDocument, type DocumentFile } from './ordered-documents'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { command, fileBase64, request, type Envelope, type EnvelopeDefaults, type Field, type Signer } from './types'
 import type { Template } from './templates'
 import type { TemplateFolder } from './template-sharing'
@@ -71,6 +71,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
   const [afterDays, setAfterDays] = useState(2)
   const [everyDays, setEveryDays] = useState(2)
   const [file, setFile] = useState<File>()
+  const localFile = useRef<HTMLInputElement>(null)
   const [pdf, setPdf] = useState<Uint8Array>()
   const [signers, setSigners] = useState<Recipient[]>([{ name: '', email: '', accessCode: '', order: 1 }, { name: '', email: '', accessCode: '', order: 2 }])
   const [copies, setCopies] = useState<Copy[]>([])
@@ -195,6 +196,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     const { filename, pdfBase64 } = await request<{ filename: string; pdfBase64: string }>('/api/inkwell/chest/sources', { id })
     const bytes = Uint8Array.from(atob(pdfBase64), character => character.charCodeAt(0))
     await loadPrimary(new File([bytes], filename, { type: 'application/pdf' }))
+    if (localFile.current) localFile.current.value = ''
     setGoogleStatus('')
   }
   function updateSigner(index: number, key: keyof Recipient, value: string | number) { setSigners(current => current.map((recipient, i) => i === index ? { ...recipient, [key]: value } : recipient)) }
@@ -212,7 +214,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
       {!source&&!template&&googleAdministrator&&<fieldset className="iw-stack"><legend>Google Workspace</legend><p>Import a Drive PDF, Google Doc or Gmail attachment. Importing sends no invitation. Replies require a separately configured authenticated connection and an explicit envelope follow-up grant.</p><label>Google source<select aria-label="Google source" value={googleKind} onChange={event=>{setGoogleKind(event.target.value);setGoogleAttachments([])}}><option value="drive">Drive or Google Docs</option><option value="message">Gmail message</option></select></label><label>Google source ID<input value={googleId} onChange={event=>{setGoogleId(event.target.value);setGoogleAttachments([])}} maxLength={200}/></label><button type="button" className="iw-fit" disabled={!googleId||action.busy} onClick={()=>void action.run(()=>importGoogle())}>Open Google source</button>{googleAttachments.map(attachment=><div className="iw-actions" key={attachment.id}><span>{attachment.filename}</span><button type="button" disabled={action.busy} onClick={()=>void action.run(()=>importGoogle(attachment.id))}>Use attachment</button><button type="button" disabled={action.busy} onClick={()=>void action.run(()=>importGoogle(attachment.id,true))}>Sign attachment myself</button></div>)}{googleStatus&&<p role="status" style={{overflowWrap:'anywhere'}}>{googleStatus}</p>}</fieldset>}
       {!source&&!asTemplate&&canConfigurePayments&&<MicrosoftSource onLoad={proposal=>{const bytes=Uint8Array.from(atob(proposal.pdfBase64),c=>c.charCodeAt(0));setMicrosoftUploadId(proposal.uploadId);setFile(new File([bytes],proposal.filename,{type:'application/pdf'}));setPdf(bytes);setDocuments([]);setFields(proposal.fields);setCarried(proposal.fields.length);setTitle(proposal.filename.replace(/\.pdf$/i,''));setMatches([]);if(proposal.participants.length)setSigners(proposal.participants.map((p,i)=>({...p,accessCode:'',order:i+1,linkOnly:defaultLinkOnly})))}}/>}
       {!source && !template && chestSource && <ChestSourcePicker busy={action.busy} run={action.run} onPick={importChest}/>}
-      <div className="iw-two"><label>{asTemplate ? 'Template name' : 'Envelope title'}<input required maxLength={200} disabled={Boolean(correcting)} value={title} onChange={event => setTitle(event.target.value)} /></label><label>Fixed PDF document<input type="file" required={!file} hidden={Boolean(correcting)} accept="application/pdf,.pdf" disabled={action.busy} onChange={event => {
+      <div className="iw-two"><label>{asTemplate ? 'Template name' : 'Envelope title'}<input required maxLength={200} disabled={Boolean(correcting)} value={title} onChange={event => setTitle(event.target.value)} /></label><label>Fixed PDF document<input ref={localFile} type="file" required={!file} hidden={Boolean(correcting)} accept="application/pdf,.pdf" disabled={action.busy} onChange={event => {
         const selected = event.target.files?.[0]
         setMicrosoftUploadId(undefined); setFile(undefined); setPdf(undefined); setDocuments([])
         setMatchingDocument(undefined); setFields([]); setMatches([]); setCarried(0)
@@ -258,7 +260,7 @@ function ChestSourcePicker({ busy, run, onPick }: {
   return <fieldset className="iw-stack" disabled={busy}>
     <legend>Chest</legend>
     {!page ? <button type="button" className="iw-fit" onClick={() => void run(() => show())}>Browse Chest PDFs</button> : <>
-      {page.files.length ? <label>Chest PDF<select value={selected} onChange={event => setSelected(event.target.value)}>
+      {page.files.length ? <label>Chest PDF<select aria-label="Chest PDF" value={selected} onChange={event => setSelected(event.target.value)}>
         <option value="">Choose a PDF</option>
         {page.files.map(file => <option key={file.id} value={file.id}>{file.name}</option>)}
       </select></label> : <p role="status">No PDFs on this page.</p>}
