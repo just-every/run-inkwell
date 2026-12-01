@@ -23,7 +23,10 @@ try {
     title,
     documents: [
       { filename: 'internal-renewal.pdf', pdfBase64: await pdf([[`The confidential renewal fee is ${privateAmount}.`]]), mode: 'view', visibleTo: { signers: [1], copies: [] } },
-      { filename: 'maintenance.pdf', pdfBase64: await pdf([['Maintenance agreement.', 'Payment terms are Net 30.'], ['4. Termination.', 'Either party may give 30 days of written notice.']]), mode: 'sign' },
+      { filename: 'maintenance.pdf', pdfBase64: await pdf([
+        ['Maintenance agreement.', 'Payment terms are Net 30.', 'Termination notice.', 'Support requests are due in 5 business days.'],
+        ['4. Termination.', 'Either party may give 30 days of written notice.'],
+      ]), mode: 'sign' },
     ],
     signers: [{ name: 'Mara Quinn', email: 'mara@harbour.example', order: 1 }, { name: 'Alex Rivera', email: 'alex@harbour.example', order: 1 }],
     fields: [signature, { ...signature, id: 'date-signed', label: 'Date signed', type: 'date_signed', y: .7 }, { ...signature, id: 'manager-signature', signer: 1, y: .8 }],
@@ -67,7 +70,7 @@ try {
   await expect(page.getByText('La fecha de firma se completa automáticamente cuando firmas.', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'Pregunta sobre el documento' }).fill('¿Cuál es el plazo de preaviso para rescindir el contrato?')
   await page.getByRole('button', { name: 'Preguntar en privado' }).click()
-  await expect(page.getByText('Página 2', { exact: true })).toBeVisible()
+  await expect(assistant.getByRole('link', { name: 'Página 2', exact: true })).toBeVisible()
   await page.getByLabel('Language / Idioma').selectOption('en')
 
   await ask(page, "What does 'net 30' mean?")
@@ -81,9 +84,16 @@ try {
   await expect(assistant.getByText('I can show you what the document says. I can’t give legal advice.', { exact: true })).toBeVisible()
   await expect(page.locator('.iw-sign-fields').getByRole('textbox', { name: 'Signature' })).toHaveValue('')
   await ask(page, termination)
-  await expect(assistant.getByText('Page 2', { exact: true })).toBeVisible()
+  const citation = assistant.getByRole('link', { name: 'Page 2', exact: true })
+  await expect(citation).toHaveAttribute('href', '#iw-document-page-2')
   await expect(assistant.locator('blockquote')).toContainText('Termination.')
   await expect(assistant.locator('blockquote')).toContainText('30 days of written notice')
+  await expect(assistant.locator('blockquote')).not.toContainText('5 business days')
+  await citation.focus()
+  await page.keyboard.press('Enter')
+  const citedPage = page.locator('#iw-document-page-2')
+  await expect(citedPage).toBeFocused()
+  await expect(citedPage.getByText('Page 2', { exact: true })).toBeInViewport()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'assistant fits the phone screen')
 
   const ownerContext = await app.browser.newContext({ viewport: { width: 1440, height: 900 } })

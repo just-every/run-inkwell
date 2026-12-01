@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ShareQuestion } from './comments'
-import type { PdfPassage, PdfTextReader } from './pdf-viewer'
+import { pdfPageAnchor, type PdfPassage, type PdfTextReader } from './pdf-viewer'
 import type { Field } from './types'
 import { answerFromPdf, requestedHelp } from './signer-assistant-answer'
 
@@ -112,7 +112,7 @@ export function SignerAssistant({ fields, activeField, reader, shareQuestion }: 
           <p role="status">{field.readOnly ? t.locked : explanations[field.type][language === 'es' ? 1 : 0]}</p>
         </div>}
         <form className="iw-stack" onSubmit={event => { event.preventDefault(); void ask() }}>
-          <label>{t.question}<textarea required maxLength={1000} rows={2} value={draft} disabled={searching || sharing} onChange={event => setDraft(event.target.value)} /></label>
+          <label>{t.question}<textarea required autoComplete="off" spellCheck={false} maxLength={1000} rows={2} value={draft} disabled={searching || sharing} onChange={event => setDraft(event.target.value)} /></label>
           <p className="iw-muted">{t.privacy}</p>
           <button type="submit" className="iw-fit" disabled={!draft.trim() || searching || sharing}>{t.ask}</button>
         </form>
@@ -122,7 +122,7 @@ export function SignerAssistant({ fields, activeField, reader, shareQuestion }: 
             <p><strong>{answer.question}</strong></p>
             {answer.kind === 'passage' ? <>
               {explainNet && <p>{t.net(netDays)}</p>}
-              <p>{t.source} · <strong>{t.page} {answer.passage.page + 1}</strong></p>
+              <p>{t.source} · <a href={`#${pdfPageAnchor(answer.passage.page)}`}>{t.page} {answer.passage.page + 1}</a></p>
               <blockquote>{answer.passage.text}</blockquote>
             </> : <p>{t[answer.kind]}</p>}
           </div>

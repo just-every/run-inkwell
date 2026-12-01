@@ -16,10 +16,11 @@ export function preloadPdf() {
 }
 // PREP-005: with `editing` the prepare screen's fields can be selected, moved, resized and removed on the page, and
 // `onPlace` adds page thumbnails that place a field where they are clicked.
-export type PdfPassage = { page: number; text: string }
+export type PdfPassage = { page: number; text: string; heading?: string }
 export type PdfTextReader = { source: string | Uint8Array; read: () => Promise<PdfPassage[]> }
+export const pdfPageAnchor = (page: number) => `iw-document-page-${page + 1}`
 type Props = { source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; onTextReader?: (reader: PdfTextReader | null) => void; toolbar?: ReactNode }
-function Page({ page, index, fields, values, activeField, onPlace, editing }: { page: PDFPageProxy; index: number } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
+function Page({ page, index, fields, values, activeField, onPlace, editing, anchor }: { page: PDFPageProxy; index: number; anchor?: string } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
@@ -45,7 +46,7 @@ function Page({ page, index, fields, values, activeField, onPlace, editing }: { 
   useEffect(() => { if (activeField && fields?.some(field => field.id === activeField && field.page === index)) container.current?.querySelector(`[data-field-id="${CSS.escape(activeField)}"]`)?.scrollIntoView({ block: 'center' }) }, [activeField])
   const aspect = page.getViewport({ scale: 1 })
   // The page itself is the "Place field" button; placed fields sit beside it, above the drawing, so each can take focus.
-  return <div className="iw-page-wrap"><p className="iw-caption">Page {index + 1}</p><div ref={container} className="iw-pdf-page" role={onPlace ? undefined : 'group'} data-rendered={rendered || undefined} style={{ aspectRatio: `${aspect.width} / ${aspect.height}` }} aria-label={onPlace ? undefined : `Document page ${index + 1}`}>
+  return <div className="iw-page-wrap" id={anchor} tabIndex={anchor ? -1 : undefined}><p className="iw-caption">Page {index + 1}</p><div ref={container} className="iw-pdf-page" role={onPlace ? undefined : 'group'} data-rendered={rendered || undefined} style={{ aspectRatio: `${aspect.width} / ${aspect.height}` }} aria-label={onPlace ? undefined : `Document page ${index + 1}`}>
     <canvas ref={canvas} />
     {onPlace && <div className="iw-page-hit iw-placeable" data-place-page={index} role="button" tabIndex={0} aria-label={`Place field on page ${index + 1}; press Enter to place at center`} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPlace(index, .38, .45) } }} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); onPlace(index, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height) }} />}
     {fields?.filter(field => field.page === index).map(field => editing ? <EditableField key={field.id} field={field} editing={editing} /> : <div key={field.id} data-field-id={field.id} className={`iw-field${field.id === activeField ? ' iw-field-active' : ''}`} style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.width * 100}%`, height: `${field.height * 100}%` }}><span>{values?.[field.id] ? field.type === 'checkbox' ? values[field.id] === 'true' ? '☑' : '☐' : field.type === 'number' ? `$${values[field.id]}` : displayFieldValue(field, values[field.id]) : `${field.signer + 1}: ${field.label}`} </span></div>)}
@@ -76,8 +77,10 @@ export function PdfViewer(props: Props) {
     })().catch(() => { if (!disposed) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
     return () => { disposed = true; onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
   }, [source, onTextReader])
-  return <div className="iw-pdf-viewer"><ErrorNotice error={error} />{!pages.length && !error && <p role="status">Loading PDF…</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page key={index} page={page} index={index} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
+  return <div className="iw-pdf-viewer"><ErrorNotice error={error} />{!pages.length && !error && <p role="status">Loading PDF…</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
+
+const shortHeading = /^(?:\d+(?:\.\d+)*[.)]?\s+)?\p{L}[\p{L}\p{M}-]*(?:\s+[\p{L}\p{M}-]+){0,2}[.:]?$/u
 
 async function readPdfPassages(document: PDFDocumentProxy): Promise<PdfPassage[]> {
   const passages: PdfPassage[] = []
@@ -89,10 +92,11 @@ async function readPdfPassages(document: PDFDocumentProxy): Promise<PdfPassage[]
     for (const { segment } of sentences.segment(text)) {
       // Keep quotes readable, including PDFs whose text has very little punctuation.
       const excerpts = segment.match(/\S+(?:\s+\S+){0,69}/g) ?? []
-      for (const excerpt of excerpts) passages.push({ page, text: excerpt })
-      if (heading && excerpts[0]) passages.push({ page, text: `${heading} ${excerpts[0]}` })
-      // A short section heading can supply the topic of the following sentence.
-      heading = segment.trim().split(' ').length <= 6 ? segment.trim() : ''
+      for (const [index, excerpt] of excerpts.entries()) {
+        passages.push({ page, text: excerpt, heading: index === 0 ? heading : undefined })
+      }
+      // A short section heading can supply context. A preceding sentence may describe a different obligation.
+      heading = shortHeading.test(segment.trim()) ? segment.trim() : ''
     }
   }
   return passages

@@ -31,14 +31,31 @@ export function requestedHelp(question: string) {
   return 'document'
 }
 
+const asksForTiming = /\b(?:how (?:long|many|much time)|when|period|deadline|plazo|cuando|cuantos?|cuantas?|vencimiento)\b/
+const hasDuration = /\b(?:\d+|one|two|three|five|seven|ten|fifteen|twenty|thirty|sixty|ninety|uno|dos|tres|cinco|siete|diez|quince|veinte|treinta|sesenta|noventa)(?:\s+|-)(?:(?:business|calendar|habiles|naturales)\s+)?(?:hours?|days?|weeks?|months?|years?|horas?|dias?|semanas?|mes(?:es)?|anos?)\b/
+
 /** Quote the closest passage containing every material term, or abstain. Document text is only evidence. */
 export function answerFromPdf(question: string, passages: PdfPassage[]) {
-  const query = terms(question)
-  if (!query.size) return undefined
+  const query = [...terms(question)]
+  if (!query.length) return undefined
+  const timing = asksForTiming.test(normalize(question))
   let match: PdfPassage | undefined
+  let matchHasDuration = false
   for (const passage of passages) {
+    let text = passage.text
     const words = terms(passage.text)
-    if ([...query].every(term => words.has(term)) && (!match || passage.text.length < match.text.length)) match = passage
+    if (!query.every(term => words.has(term))) {
+      // A heading can clarify a related sentence. The sentence itself must mention part of the question.
+      if (!passage.heading || !query.some(term => words.has(term))) continue
+      const headingWords = terms(passage.heading)
+      if (!query.every(term => words.has(term) || headingWords.has(term))) continue
+      text = `${passage.heading} ${text}`
+    }
+    const duration = timing && hasDuration.test(normalize(passage.text))
+    if (!match || (duration === matchHasDuration ? text.length < match.text.length : duration)) {
+      match = { page: passage.page, text }
+      matchHasDuration = duration
+    }
   }
   return match
 }
