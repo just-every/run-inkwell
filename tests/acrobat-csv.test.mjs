@@ -40,6 +40,7 @@ test('Adobe Agreements CSV imports reviewed metadata and recipients without send
   const mailBefore = h.sent()
   const job = await apply(h, csv, plan.fingerprint)
   assert.deepEqual([job.state, job.checkpoint, job.total], ['applying', 10, 11])
+  await h.db.prepare('DELETE FROM iw_import_retention WHERE job_id=?').bind(job.id).run()
   const resumed = (await h.post(prefix + 'resume', { id: job.id })).value.job
   assert.equal(resumed.state, 'completed')
   const records = await library(h)
@@ -72,7 +73,10 @@ test('Adobe Agreements CSV imports reviewed metadata and recipients without send
   assert.equal((await library(h)).length, 11)
   await h.post(prefix + 'undo', { id: overlap.id })
   assert.equal((await library(h)).length, 11, 'undoing the overlapping export leaves records introduced by the first job')
-  await h.post(prefix + 'hold', { id: mapped.id, reason: 'Keep the evidence' }, another, 404)
+  await h.post(prefix + 'hold', { id: mapped.id, reason: 'Keep the evidence' }, another)
+  await h.post(prefix + 'erase', { id: mapped.id, confirmation: 'ERASE' }, another, 403)
+  await h.post(prefix + 'lift-hold', { id: mapped.id }, another)
+  const afterHold = await library(h)
   const backup = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
   const other = await harness({ bindings: { OWNER_EMAIL: 'owner@other.example' } })
   try {
@@ -84,10 +88,20 @@ test('Adobe Agreements CSV imports reviewed metadata and recipients without send
    const mixed = csv.replace('CBJCHBAABAAHarbour', 'CBJCHBAABAAOther')
    await other.post(prefix + 'acrobat/preview', { csv: mixed }, other.owner, 400)
    await other.post('/api/inkwell/archive/restore', { archive: backup })
-   assert.deepEqual(await library(other), records)
+   assert.deepEqual(await library(other), afterHold)
   } finally {
    await other.close()
   }
+  const undo = (await h.post(prefix + 'undo', { id: job.id })).value.job
+  assert.equal(undo.state, 'undoing')
+  const [remaining] = await library(h)
+  await h.post(prefix + 'hold', { id: remaining.id, reason: 'Protect the remaining record' }, another)
+  await h.post(prefix + 'resume', { id: job.id }, h.owner, 409)
+  await h.post(prefix + 'acrobat/apply', { csv, fingerprint: plan.fingerprint }, h.owner, 409)
+  assert.deepEqual((await library(h)).map(r => r.id), [remaining.id])
+  await h.post(prefix + 'lift-hold', { id: remaining.id }, another)
+  assert.equal((await h.post(prefix + 'resume', { id: job.id })).value.job.state, 'undone')
+  assert.deepEqual(await library(h), [])
  } finally {
   await h.close()
  }
@@ -129,16 +143,48 @@ test('Adobe recipient-per-row export groups agreements and reports conflicting o
   await h.invite(adminEmail, 'admin')
   const next = csv.replaceAll('CBJCHBAA9', 'CBJCHBAA7')
   await apply(h, next, (await preview(h, next)).fingerprint)
+  h.advanceTo(importedAt + 60 * 60_000)
+  const reexport = '\uFEFF' + next
+  await apply(h, reexport, (await preview(h, reexport)).fingerprint)
+  const [imported] = await library(h)
+  assert.deepEqual(imported.retentionBasis, { at: '2026-08-15T09:00:00.000Z', label: 'terminal time not in the source' })
+  const snapshot = (await h.post('/api/inkwell/exports', { scope: 'selected', ids: ['import:' + imported.id] })).value.id
+  assert.equal((await h.send('/api/inkwell/exports/' + snapshot + '/download', undefined, h.owner)).status, 200)
   await h.command('account.retention', { years: 7 })
   const due = Date.parse('2033-08-15T09:00:00Z'), day = 86_400_000
   await h.scheduled(due - 31 * day)
   assert.equal((await library(h))[0].retention, null)
   await h.scheduled(due - 30 * day)
   const warning = await h.mail('owner@harbour.example', 'Will be purged: Contract')
-  assert.match(warning.text, /latest import time is 2026-08-15T09:00:00.000Z/)
+  assert.match(warning.text, /latest import time, 2026-08-15T09:00:00.000Z \(terminal time not in the source\)/)
   assert.equal(await h.mail(adminEmail, 'Will be purged: Contract'), undefined)
+  const adminWarning = await h.mail(adminEmail, 'Will be purged: Adobe Acrobat Sign Agreements CSV archive')
+  assert.match(adminWarning.text, /2033-08-15T09:00:00.000Z/)
+  assert.doesNotMatch(adminWarning.text, /Contract|alex@cove\.example/)
   await h.scheduled(due)
   assert.deepEqual(await library(h), [])
+  assert.equal((await h.send('/api/inkwell/exports/' + snapshot + '/download', undefined, h.owner)).status, 410)
+ } finally {
+  await h.close()
+ }
+})
+
+test('Preview reports extra Adobe columns and recipient fields outside the mapped history', async () => {
+ const h = await harness()
+ try {
+  const csv = [
+   'AGREEMENT ID,Agreement Name,Agreement Status,Created date,Last Event Date,Transaction date,Sender account,Sender email,Signer first name 1,Signer account 1,"Custom, field"',
+   'CBJCHBAA,Contract,Complete,2026-08-01T14:00:01+0000,2026-08-03T14:00:01+0000,2026-08-02T14:00:01+0000,CBJCHBAAHarbour,hr@harbour.example,Mina,CBJCHZ,Extra',
+  ].join('\r\n')
+  const plan = await preview(h, csv)
+  assert.equal(plan.counts.mapped, 1)
+  assert.deepEqual(plan.unmappedColumns, ['Signer account 1', 'Custom, field'])
+  assert.equal(plan.omittedTransactionDates, 1)
+  assert.deepEqual(plan.diagnostics.map(d => d.code), ['RECIPIENT_SKIPPED'])
+  await apply(h, csv, plan.fingerprint)
+  const [record] = await library(h)
+  assert.equal(record.agreement.lastEventAt, '2026-08-03T14:00:01.000Z')
+  assert.deepEqual(record.signers, [])
  } finally {
   await h.close()
  }

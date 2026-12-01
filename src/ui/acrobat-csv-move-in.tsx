@@ -6,6 +6,8 @@ type Preview = {
  fingerprint: string
  counts: { mapped: number }
  diagnostics: { code: string; message: string }[]
+ unmappedColumns: string[]
+ omittedTransactionDates: number
 }
 
 export function AcrobatCsvMoveIn({ refresh }: { refresh: () => Promise<void> }) {
@@ -36,6 +38,8 @@ export function AcrobatCsvMoveIn({ refresh }: { refresh: () => Promise<void> }) 
    <h3>{file.name}</h3>
    <p>Agreements eligible for import: {preview.counts.mapped}</p>
    <dl className="iw-hashes"><dt>CSV fingerprint</dt><dd>{preview.fingerprint}</dd></dl>
+   {preview.unmappedColumns.length > 0 && <p>Columns kept only in the original CSV: {preview.unmappedColumns.join(', ')}.</p>}
+   {preview.omittedTransactionDates > 0 && <p>Last Event Date takes precedence over Transaction date in {preview.omittedTransactionDates} rows. Both values are kept in the original CSV.</p>}
    {preview.diagnostics.length > 0 && <ul>{preview.diagnostics.map((entry, index) => <li key={index}>{entry.message}</li>)}</ul>}
    <label className="iw-check"><input type="checkbox" checked={approved} disabled={!preview.counts.mapped || action.busy} onChange={event => setApproved(event.target.checked)} />I reviewed this CSV and its fingerprint.</label>
    <button className="iw-primary iw-fit" disabled={!approved || action.busy} onClick={() => void action.run(async () => {
@@ -54,12 +58,18 @@ export type AcrobatAgreement = {
  recipients: { email: string; name: string }[]
 }
 
-export function AcrobatAgreementHistory({ agreement }: { agreement: AcrobatAgreement }) {
+export function AcrobatAgreementHistory({ agreement, retentionBasis, recordId }: {
+ agreement: AcrobatAgreement
+ retentionBasis?: { at: string; label: string } | null
+ recordId: string
+}) {
  return <details>
   <summary>Adobe agreement details</summary>
   <dl><dt>Sender email</dt><dd>{agreement.senderEmail}</dd>
    <dt>Created</dt><dd>{dateTime(agreement.createdAt)}</dd>
-   {agreement.lastEventAt && <><dt>Last event</dt><dd>{dateTime(agreement.lastEventAt)}</dd></>}
+   {agreement.lastEventAt && <><dt>Reported event date</dt><dd>{dateTime(agreement.lastEventAt)}</dd></>}
+   {retentionBasis && <><dt>Retention basis</dt><dd>{dateTime(retentionBasis.at)} ({retentionBasis.label})</dd></>}
+   <dt>Inkwell record ID</dt><dd className="iw-mono">{recordId}</dd>
   </dl>
   <h4>Recipients</h4>
   {agreement.recipients.length ? <ul>{agreement.recipients.map((recipient, index) => <li key={index}>{recipient.name ? `${recipient.name} · ` : ''}{recipient.email}</li>)}</ul> : <p>No recipients in the CSV.</p>}

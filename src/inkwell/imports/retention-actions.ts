@@ -10,8 +10,8 @@ import { unheldArchive } from './retention-holds'
 import { archiveClocks, archiveGroups } from './retention-groups'
 export async function importRecordAction(env: Env, session: Session, action: string, input: Record<string, unknown>) {
  const record = text(input.id, 'an imported record ID')
- const row = await env.DB.prepare("SELECT json_extract(value,'$.provider') AS provider FROM iw_imported_archives WHERE id=?").bind(record).first<{provider:string}>()
- insist(row && (row.provider!=='acrobat-sign-csv' || session.operator.role==='owner'), 'Imported archive not found.', 404)
+ const row = await env.DB.prepare('SELECT id FROM iw_imported_archives WHERE id=?').bind(record).first()
+ insist(row, 'Imported archive not found.', 404)
  const authority = action==='erase'?ownerPredicate(session):retentionPredicate(session), unheld = unheldArchive(record)
  if (action === 'erase') {
   insist(input.confirmation === 'ERASE', 'Type ERASE to confirm permanent deletion.')

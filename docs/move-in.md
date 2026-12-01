@@ -34,8 +34,8 @@ source has no terminal time, the durable import time is labeled as the retention
 
 In Acrobat Sign, open **Reports → New Export → Agreements**. Set the date range
 and select **Agreement Id**, **Agreement Name**, **Agreement Status**, **Created
-date**, **Sender account** and **Sender email**. Add **Last Event Date** (shown
-as **Transaction date** in some downloads) and **Signer email**, **Signer first
+date**, **Sender account** and **Sender email**. Add **Last Event Date** or
+**Transaction date** for the report date, and **Signer email**, **Signer first
 name** and **Signer last name** for recipient details. Download the ready CSV
 and upload it directly. Inkwell reads the English headers and Adobe's
 offset-bearing timestamps. Keep one sender account per CSV and use date filters
@@ -43,13 +43,17 @@ to stay within 100 agreements, 1,000 rows and 750,000 bytes per file.
 [Adobe export instructions](https://helpx.adobe.com/sign/web/users/reporting-and-exporting-data/create-data-export.html)
 
 As the Inkwell owner, open **Move in → Adobe Acrobat Sign Agreements CSV**.
-Preview the file, review any skipped rows, approve the fingerprint and choose
+Preview the file, review skipped rows and columns kept only in the original
+CSV, approve the fingerprint and choose
 **Import reviewed Agreements CSV**. Use **Resume job** in the import journal if
 needed, then open **Imported library** to view the agreement status, sender
 address, dates and recipients. Re-uploading the same export won't create
 duplicate agreements. The library is private to the owner. The CSV carries
 report history only. Download signed PDFs and audit reports separately from
-Adobe. The archive's retention clock starts at import time.
+Adobe. The report date describes an event or transaction, so the library labels
+the first import time as the retention basis when the source terminal time is
+unavailable. Admins receive a retention warning without agreement details and
+can apply a legal hold using the imported record ID.
 
 ## DocuSeal archives
 

@@ -5,7 +5,7 @@ import { confirmOwner, importContext, importSameOrigin, importSession, ImportErr
 import { archiveArtifact, archiveLibrary } from './library'
 import { MAX_ARCHIVE_BYTES, NAMESPACE, readArchive } from './source'
 import { ACROBAT_CSV_NAMESPACE, readAcrobatCsv } from './acrobat-csv'
-import { registerArchiveClock, recoverArchiveClock } from './retention-groups'
+import { recoverArchiveClock } from './retention-groups'
 import { importRecordAction } from './retention-actions'
 export { eraseImportedArchive } from './library'
 export { importContext, importSession } from './auth'
@@ -45,24 +45,28 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
    const p=await body(request)
    if (['hold','lift-hold','erase'].includes(route)) return response(await importRecordAction(env,session,route,p))
    if(['preview','apply','acrobat/preview','acrobat/apply'].includes(route)) {
-    const acrobat=route.startsWith('acrobat/')
-    const {source,mapping,digest}=acrobat?readAcrobatCsv(p.csv):await readArchive(p.archive)
-    const context=importContext(env,session,`${acrobat?'acrobat-csv':'docuseal'}:${digest}`,undefined,acrobat?ACROBAT_CSV_NAMESPACE:NAMESPACE)
+    const acrobat=route.startsWith('acrobat/') ? readAcrobatCsv(p.csv) : undefined
+    const {source,mapping,digest}=acrobat ?? await readArchive(p.archive)
+    const namespace=acrobat?ACROBAT_CSV_NAMESPACE:NAMESPACE
+    const context=importContext(env,session,`${acrobat?'acrobat-csv':'docuseal'}:${digest}`,undefined,namespace)
     const plan=await planD1Import(source,mapping,context)
-    if(route.endsWith('preview'))return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics})
+    if(route.endsWith('preview'))return response({
+     fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,
+     ...(acrobat && {unmappedColumns:acrobat.unmappedColumns,omittedTransactionDates:acrobat.omittedTransactionDates}),
+    })
     if(typeof p.fingerprint!=='string'||p.fingerprint!==plan.fingerprint)throw new ImportError('Apply exactly the dry run you reviewed; its fingerprint changed.',409)
     if(acrobat && !plan.counts.mapped)throw new ImportError('There are no eligible agreements to import.')
     const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:p.fingerprint})
-    await registerArchiveClock(env,session,job.id,plan)
+    await recoverArchiveClock(env,session,job.id,namespace,plan)
     // Operation replay resumes the retained job, including an interrupted undo.
-    return response({job:await resumeD1Import(job.id,context)})
+    return response({job:await resumeD1Import(job.id,importContext(env,session,context.operationKey,job.id,namespace))})
    }
    if(route==='undo'||route==='resume') {
     if(typeof p.id!=='string'||p.id.length>128)throw new ImportError('Supply the import job id.')
     const job=await env.DB.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='inkwell' AND namespace IN (?,?)").bind(p.id,NAMESPACE,ACROBAT_CSV_NAMESPACE).first<{namespace:string}>()
     if(!job)throw new ImportError('Import job not found.',404)
     await recoverArchiveClock(env,session,p.id,job.namespace)
-    const context=importContext(env,session,undefined,route==='undo'?p.id:undefined,job.namespace)
+    const context=importContext(env,session,undefined,p.id,job.namespace)
     if(route==='resume')return response({job:await resumeD1Import(p.id,context)})
     const current=await readD1ImportJob(p.id,context)
     return response({job:['queued','applying','failed','rolling_back','rolled_back'].includes(current.state)?await rollbackD1Import(p.id,context):await undoD1Import(p.id,context)})

@@ -7,23 +7,31 @@ import type { Session } from '../../modules/operator-auth/index.mjs'
 import { retireD1ImportCustody, sha256, type D1Sql, type ImportAction } from '../../modules/import-kit/src/d1/index'
 import { confirmOwner, importContext, ImportError } from './auth'
 import { NAMESPACE, type ArchiveValue } from './source'
-import { ACROBAT_CSV_NAMESPACE, type AcrobatArchiveValue } from './acrobat-csv'
+import { ACROBAT_CSV_NAMESPACE, ACROBAT_CSV_PROVIDER, type AcrobatArchiveValue } from './acrobat-csv'
 import { unheldArchive } from './retention-holds'
-import { archiveClocks, archiveGroups } from './retention-groups'
+import { archiveClocks, archiveGroups, groupRecords } from './retention-groups'
+import { missingTerminalTime } from '../retention-imported-envelope'
 
 export async function archiveLibrary(env:Bindings,session:Session) {
  const {results}=await env.DB.prepare('SELECT id,value FROM iw_imported_archives ORDER BY id').all<{id:string;value:string}>()
  const holds=(await env.DB.prepare('SELECT record_id,reason,actor,placed_at FROM iw_import_holds').all<{record_id:string;reason:string;actor:string;placed_at:string}>()).results
  const groups=archiveGroups(await archiveClocks(env))
+ const groupsByRecord=new Map(groups.flatMap(group=>groupRecords(group).map(ending=>[ending.id,{group,ending}] as const)))
+ const mailByJob=new Map<string,ReturnType<typeof archiveRetentionMessages>>()
  const history=(await env.DB.prepare('SELECT record_id,action,reason,actor,at FROM iw_import_hold_events ORDER BY at,id').all<{record_id:string;action:string;reason:string;actor:string;at:string}>()).results
  const records=await Promise.all(results.map(async r=>{
-  const group=groups.find(g=>g.some(c=>(JSON.parse(c.records) as {id:string}[]).some(v=>v.id===r.id)))
+  const {group,ending}=groupsByRecord.get(r.id)??{}
   const clock=group?.find(g=>g.purge_at)
   const value=JSON.parse(r.value) as ArchiveValue | AcrobatArchiveValue
-  const messages=(await Promise.all((group??[]).map(g=>archiveRetentionMessages(env,g.job_id)))).flat()
+  const messages=(await Promise.all((group??[]).map(g=>{
+   if(!mailByJob.has(g.job_id))mailByJob.set(g.job_id,archiveRetentionMessages(env,g.job_id))
+   return mailByJob.get(g.job_id)!
+  }))).flat()
   const record={id:r.id,messages:[...new Map(messages.map(m=>[m.id,m])).values()],legalHold:holds.find(h=>h.record_id===r.id),holdHistory:history.filter(e=>e.record_id===r.id),retention:clock?{due:clock.due,warnedAt:clock.warned_at,purgeAt:clock.purge_at}:null,title:value.title,provider:value.provider}
-  if (value.provider==='acrobat-sign-csv') {
-   return {...record,sourceId:value.metadata.agreementId,agreement:value.metadata,signers:value.metadata.recipients,artifacts:[]}
+  if (value.provider===ACROBAT_CSV_PROVIDER) {
+   return {...record,sourceId:value.metadata.agreementId,agreement:value.metadata,
+    retentionBasis:ending?{at:ending.at,label:ending.basis??missingTerminalTime}:null,
+    signers:value.metadata.recipients,artifacts:[]}
   }
   return {...record,sourceId:value.sourceId,completedAt:value.completedAt,signers:value.metadata.submitters.map((s:any)=>({name:s.name,email:s.email,role:s.role,completedAt:s.completed_at})),artifacts:value.files.map((f,i)=>({role:f.role,name:f.name,sha256:f.sha256,size:f.size,url:`/api/inkwell/import/records/${r.id}/artifacts/${f.role}?index=${i}`}))}
  }))
@@ -47,7 +55,7 @@ export async function archiveArtifact(env:Bindings,session:Session,id:string,rol
 export async function eraseImportedArchive(env:Bindings,session:Session,id:string,checkpoint:D1Sql[]) {
  const row=await env.DB.prepare("SELECT json_extract(value,'$.provider') AS provider FROM iw_imported_archives WHERE id=?").bind(id).first<{provider:string}>()
  if(!row)throw new ImportError('Imported archive not found.',404)
- const namespace=row.provider==='acrobat-sign-csv'?ACROBAT_CSV_NAMESPACE:NAMESPACE
+ const namespace=row.provider===ACROBAT_CSV_PROVIDER?ACROBAT_CSV_NAMESPACE:NAMESPACE
  const owner=importContext(env,session,undefined,undefined,namespace), unheld=unheldArchive(id)
  const context={...owner,originalErasurePolicy:'withdraw-affected-artifacts' as const,authorization:{...owner.authorization,predicate:(action:ImportAction,destination:string)=>{const p=owner.authorization.predicate(action,destination);return {sql:`(${p.sql}) AND (${unheld.sql})`,params:[...p.params??[],...unheld.params??[]]}}}}
  const group=archiveGroups(await archiveClocks(env)).find(g=>g.some(c=>(JSON.parse(c.records) as {id:string}[]).some(r=>r.id===id)))??[]

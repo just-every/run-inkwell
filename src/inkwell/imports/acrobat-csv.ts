@@ -4,22 +4,18 @@ import { CsvIntake } from '../../modules/import-kit/src/door/intake/csv'
 import { DoorError } from '../../modules/import-kit/src/door/protocol'
 
 export const ACROBAT_CSV_NAMESPACE = 'acrobat-sign-agreements-csv'
+export const ACROBAT_CSV_PROVIDER = 'acrobat-sign-csv'
 const artifact = 'acrobat-sign-agreements.csv'
 const maxBytes = 750_000
 const maxRows = 1000
 const maxAgreements = 100
+const maxRecordBytes = 48_000
 
 const required = ['agreement id', 'agreement name', 'agreement status', 'created date', 'sender account', 'sender email']
 const recipientColumns = ['signer email', 'signer first name', 'signer last name']
-const fields = [...required, 'last event date', 'transaction date', ...recipientColumns]
-const headers = [
- ...fields, ...Array.from({ length: 100 }, (_, i) => recipientColumns.map(field => field + ' ' + (i + 1))).flat(),
-].flatMap(field => [
- field,
- field[0].toUpperCase() + field.slice(1),
- field.replace(/\b[a-z]/g, letter => letter.toUpperCase()),
- field.replace(/\b[a-z]/g, letter => letter.toUpperCase()).replace(/\bId\b/g, 'ID'),
-])
+const mappedColumns = new Set([...required, 'last event date', 'transaction date', ...recipientColumns,
+ ...Array.from({ length: 100 }, (_, i) => recipientColumns.map(field => field + ' ' + (i + 1))).flat()])
+const columnKey = (name: string) => name.trim().toLowerCase()
 
 type Recipient = { email: string; name: string }
 type Agreement = {
@@ -27,7 +23,7 @@ type Agreement = {
  senderEmail: string; recipients: Recipient[]
 }
 export type AcrobatArchiveValue = {
- provider: 'acrobat-sign-csv'; account: string; sourceId: string; title: string
+ provider: typeof ACROBAT_CSV_PROVIDER; account: string; sourceId: string; title: string
  metadata: Agreement; files: []
 }
 const identity = /^[A-Za-z0-9_-]{1,200}$/
@@ -50,10 +46,30 @@ const csvReasons: Record<string, string> = {
  width_mismatch: 'a different number of cells from the header',
 }
 
-function* rows(csv: string) {
- const parser = new CsvIntake(headers, { maxBytes, maxRecords: maxRows, maxRecordBytes: 48_000 })
+/** Discover the actual column names for preview before projecting the data rows. */
+function readHeader(csv: string) {
+ const prefix = csv.slice(0, maxRecordBytes + 1)
+ const field = /"((?:[^"]|"")*)"|([^",\r\n]*)/y
+ const columns: string[] = []
+ for (let start = 0; start <= maxRecordBytes;) {
+  field.lastIndex = start
+  const cell = field.exec(prefix)!
+  const end = field.lastIndex
+  const separator = prefix[end]
+  if (separator !== ',' && separator !== '\r' && separator !== '\n' && separator !== undefined) {
+   throw new Error('CSV row 1: invalid quoting.')
+  }
+  columns.push(cell[1] === undefined ? cell[2] : cell[1].replaceAll('""', '"'))
+  if (separator !== ',') return columns
+  start = end + 1
+ }
+ throw new Error('CSV row 1: export exceeds the row-size limit.')
+}
+
+function* rows(csv: string, columns: string[]) {
+ const parser = new CsvIntake(columns, { maxBytes, maxRecords: maxRows, maxRecordBytes })
  try {
-  for (const character of csv.replace(/^\uFEFF/, '')) {
+  for (const character of csv) {
    const row = parser.row
    const result = parser.push(character)
    if (result !== undefined) yield { row, cells: JSON.parse(result) as Record<string, string> }
@@ -69,11 +85,12 @@ function* rows(csv: string) {
 
 function readRecipients(cells: Map<string, string>, warn: (code: string, message: string) => void) {
  const recipients: Recipient[] = []
- for (const field of cells.keys()) {
-  const match = /^signer email( \d+)?$/.exec(field)
-  if (!match) continue
-  const suffix = match[1] ?? ''
-  const email = cells.get(field)!
+ const slots = new Set([...cells.keys()].flatMap(field => {
+  const match = /^signer (?:email|first name|last name)( \d+)?$/.exec(field)
+  return match ? [match[1] ?? ''] : []
+ }))
+ for (const suffix of slots) {
+  const email = cells.get('signer email' + suffix) ?? ''
   const name = [cells.get('signer first name' + suffix), cells.get('signer last name' + suffix)].filter(Boolean).join(' ')
   if (!email && !name) continue
   if (!validEmail(email) || name.length > 500) {
@@ -85,12 +102,23 @@ function readRecipients(cells: Map<string, string>, warn: (code: string, message
  return recipients
 }
 
-export function readAcrobatCsv(input: unknown): { source: SourceBundle; mapping: ImportMapping; digest: string } {
+export function readAcrobatCsv(input: unknown) {
  if (typeof input !== 'string' || !input.trim() || Buffer.byteLength(input) > maxBytes) {
   throw new Error(`Supply an Adobe Acrobat Sign Agreements CSV of at most ${maxBytes} UTF-8 bytes.`)
  }
  const bytes = Buffer.from(input)
  const digest = sha256(bytes)
+ const csv = input.replace(/^\uFEFF/, '')
+ const columns = readHeader(csv)
+ const keys = columns.map(columnKey)
+ if (new Set(keys).size !== keys.length) throw new Error('The export repeats a column name.')
+ const missing = required.filter(field => !keys.includes(field))
+ if (missing.length) throw new Error('This Agreements CSV is missing columns: ' + missing.join(', ') + '.')
+ const unmappedColumns = columns.filter(column => !mappedColumns.has(columnKey(column)))
+ const projected = columns.filter(column => mappedColumns.has(columnKey(column)))
+ // The older parser preferred Last Event Date when both columns had values.
+ // Report that projection without changing fingerprints for existing jobs.
+ let omittedTransactionDates = 0
  const source: SourceBundle = {
   records: [], diagnostics: [],
   artifacts: [{ name: artifact, sha256: digest, size: bytes.length, original: { status: 'available', base64: bytes.toString('base64') } }],
@@ -98,13 +126,9 @@ export function readAcrobatCsv(input: unknown): { source: SourceBundle; mapping:
  let account = ''
  let rowCount = 0
  const groups = new Map<string, { agreement: Agreement; row: number; conflicted: boolean; recipients: Map<string, Recipient> }>()
- for (const { row, cells: fields } of rows(input)) {
-  const cells = new Map(Object.entries(fields).map(([field, value]) => [field.toLowerCase(), value.trim()]))
-  if (Object.keys(fields).length !== cells.size) throw new Error('The export repeats a column name.')
-  if (++rowCount === 1) {
-   const missing = required.filter(field => !cells.has(field))
-   if (missing.length) throw new Error('This Agreements CSV is missing columns: ' + missing.join(', ') + '.')
-  }
+ for (const { row, cells: fields } of rows(csv, projected)) {
+  rowCount++
+  const cells = new Map(Object.entries(fields).map(([field, value]) => [columnKey(field), value.trim()]))
   if ([...cells.values()].every(value => !value)) continue
   const senderAccount = cells.get('sender account')!
   // Adobe IDs define source custody. A file cannot mix customer accounts.
@@ -118,6 +142,7 @@ export function readAcrobatCsv(input: unknown): { source: SourceBundle; mapping:
   })
   const title = cells.get('agreement name')!, status = cells.get('agreement status')!, senderEmail = cells.get('sender email')!
   const createdAt = isoDate(cells.get('created date')!)
+  if (cells.get('last event date') && cells.get('transaction date')) omittedTransactionDates++
   const event = cells.get('last event date') || cells.get('transaction date') || ''
   const lastEventAt = isoDate(event)
   const invalid = [
@@ -167,11 +192,11 @@ export function readAcrobatCsv(input: unknown): { source: SourceBundle; mapping:
   map(record) {
    const metadata = record.payload as Agreement
    const value = {
-    provider: 'acrobat-sign-csv', account, sourceId: 'acrobat:' + record.sourceId,
+    provider: ACROBAT_CSV_PROVIDER, account, sourceId: 'acrobat:' + record.sourceId,
     title: metadata.title, metadata, files: [],
    } satisfies AcrobatArchiveValue
    return { effects: [{ targetKind: 'archive', targetId: sha256(value.sourceId), value }] }
   },
  }
- return { source, mapping, digest }
+ return { source, mapping, digest, unmappedColumns, omittedTransactionDates }
 }

@@ -10,6 +10,8 @@ import { retainedArchiveRecords, retainedArchiveTitles, unerasedArchives } from 
 import { archiveErasureCheckpoint } from './retention-custody'
 import { dispatchArchiveRetentionMail } from './retention-mail'
 import { ACROBAT_CSV_NAMESPACE } from './acrobat-csv'
+import { invalidateExitQueries } from '../exit-export'
+import { missingTerminalTime } from '../retention-imported-envelope'
 
 const day = 86_400_000
 const q = (sql:string,...params:unknown[]):D1Sql => ({sql,params})
@@ -34,18 +36,22 @@ export async function applyArchiveRetention(env:Env, rule:RetentionRule, at:numb
   if (!records.length) continue
   const ids = records.map(r=>r.id), basis = new Date(Math.max(...records.map(r=>Date.parse(r.at)))).toISOString(), due = dueFor(basis,rule.years)
   if (await env.DB.prepare('SELECT 1 FROM iw_import_holds WHERE record_id IN (SELECT value FROM json_each(?)) LIMIT 1').bind(JSON.stringify(ids)).first()) continue
-  const job = await env.DB.prepare('SELECT namespace FROM ik_jobs WHERE id=?').bind(group[0].job_id).first<{namespace:string}>()
-  const acrobat = job?.namespace === ACROBAT_CSV_NAMESPACE
+  const acrobat = group[0].namespace === ACROBAT_CSV_NAMESPACE
   const standing = group.every(g=>g.due===due && g.warned_at && g.purge_at)
   if (!standing) {
    if (at < Date.parse(due)-30*day) continue
    const warned = new Date(at).toISOString(), purge = new Date(Math.max(Date.parse(due),at+30*day)).toISOString()
-   const admins = (await env.DB.prepare("SELECT id,email,display_name AS name FROM oa_operators WHERE status='active' AND (role='owner' OR (?=0 AND role='admin'))").bind(Number(acrobat)).all<{id:string;email:string;name:string}>()).results
+   const admins = (await env.DB.prepare("SELECT id,email,display_name AS name,role FROM oa_operators WHERE status='active' AND role IN ('owner','admin')").all<{id:string;email:string;name:string;role:string}>()).results
    const title = await retainedArchiveTitles(env,group,ids)
    const writes:D1Sql[] = group.map(g=>q('UPDATE iw_import_retention SET due=?,warned_at=?,purge_at=? WHERE job_id=?',due,warned,purge,g.job_id))
    for (const admin of admins) {
-    writes.push(q('INSERT INTO iw_notices(id,operator_id,envelope_id,event,at,title,recipient) VALUES(?,?,?,?,?,?,?)',id(),admin.id,`import:${group[0].job_id}`,'retention',warned,title,''))
-    if (!mailSuppressed(env)) writes.push(q('INSERT INTO iw_import_retention_mail(id,group_id,recipient,subject,body) VALUES(?,?,?,?,?)',id(),group[0].job_id,admin.email,`Will be purged: ${title}`,`${admin.name},\n\n${title} will be permanently erased on ${purge} under the account's ${rule.years}-year retention rule. Its latest ${acrobat?'import time':'source terminal instant'} is ${basis}.\nTo keep it, place a legal hold on an imported record in this archive before then.\n${new URL('/app',env.AUTH_ORIGIN).href}`))
+    const privateCsv = acrobat && admin.role !== 'owner'
+    const label = privateCsv ? 'Adobe Acrobat Sign Agreements CSV archive' : title
+    const timing = privateCsv ? 'The owner can review the source history in Move in.' : acrobat
+     ? `Retention uses the latest import time, ${basis} (${missingTerminalTime}).`
+     : `Its latest source terminal instant is ${basis}.`
+    writes.push(q('INSERT INTO iw_notices(id,operator_id,envelope_id,event,at,title,recipient) VALUES(?,?,?,?,?,?,?)',id(),admin.id,`import:${group[0].job_id}`,'retention',warned,label,''))
+    if (!mailSuppressed(env)) writes.push(q('INSERT INTO iw_import_retention_mail(id,group_id,recipient,subject,body) VALUES(?,?,?,?,?)',id(),group[0].job_id,admin.email,`Will be purged: ${label}`,`${admin.name},\n\n${label} will be permanently erased on ${purge} under the account's ${rule.years}-year retention rule. ${timing}\nTo keep it, place a legal hold on an imported record in this archive before then.\n${new URL('/app',env.AUTH_ORIGIN).href}`))
    }
    await atomic(env.DB,guards([ruleGuard(rule),inventoryGuard(clocks),noHolds(ids),unerasedArchives(ids)]),prepared(env,writes))
   } else {
@@ -56,7 +62,7 @@ export async function applyArchiveRetention(env:Env, rule:RetentionRule, at:numb
    const authority = [ruleGuard(rule),inventoryGuard(clocks),noHolds(ids),unerasedArchives(ids,atText),q(`NOT EXISTS(SELECT 1 FROM json_each(?) e JOIN iw_import_retention r ON r.job_id=e.value WHERE r.due<>? OR julianday(?)<julianday(r.purge_at) OR julianday(r.purge_at)<julianday(r.due) OR julianday(r.purge_at)<julianday(r.warned_at)+30)`,JSON.stringify(group.map(g=>g.job_id)),due,atText)]
    const predicate:D1Sql = {sql:authority.map(p=>`(${p.sql})`).join(' AND '),params:authority.flatMap(p=>p.params??[])}
    for (const record of records) {
-    const native = [q('DELETE FROM iw_imported_archives WHERE id=?',record.id),q('INSERT OR IGNORE INTO iw_retention_purges(envelope_id,ended,years,ended_at,warned_at,purged_at) VALUES(?,?,?,?,?,?)',record.id,acrobat?'imported':'completed',rule.years,record.at,group.map(g=>g.warned_at!).sort().at(-1),atText),q('DELETE FROM iw_import_hold_events WHERE record_id=?',record.id)]
+    const native = [...await invalidateExitQueries(env.DB,'import:'+record.id),q('DELETE FROM iw_imported_archives WHERE id=?',record.id),q('INSERT OR IGNORE INTO iw_retention_purges(envelope_id,ended,years,ended_at,warned_at,purged_at) VALUES(?,?,?,?,?,?)',record.id,acrobat?'imported':'completed',rule.years,record.at,group.map(g=>g.warned_at!).sort().at(-1),atText),q('DELETE FROM iw_import_hold_events WHERE record_id=?',record.id)]
     await retireD1ImportCustody({target:{kind:'archive',id:record.id}},native,{destination:'inkwell',namespace:acrobat?ACROBAT_CSV_NAMESPACE:NAMESPACE,mappingVersion:MAPPING,storage:{database:env.DB,targets:archiveTargets},originalErasurePolicy:'withdraw-affected-artifacts',authorization:{principalId:'system:retention',predicate:action=>action==='erase'?predicate:q('0')}},await archiveErasureCheckpoint(env,record.id))
    }
    const finish = group.flatMap(g=>[q("UPDATE iw_import_retention SET purged_at=?,records='[]' WHERE job_id=?",atText,g.job_id),...archiveMailErasure([g.job_id]),q('DELETE FROM iw_notice_posts WHERE notice_id IN (SELECT id FROM iw_notices WHERE envelope_id=?)',`import:${g.job_id}`),q('DELETE FROM iw_notices WHERE envelope_id=?',`import:${g.job_id}`)])
