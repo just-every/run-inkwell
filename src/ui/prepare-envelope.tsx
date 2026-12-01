@@ -5,7 +5,7 @@ import { embedFetch } from './embed-client'
 import { CustomEnvelopeFields } from './envelope-metadata'
 import { RecipientAuthority } from './recipient-authority'
 import { RecipientRoleControls } from './recipient-role-controls'
-import { OrderedDocuments, uploadDocument, type DocumentFile } from './ordered-documents'
+import { convertWord, documentFileTypes, OrderedDocuments, uploadDocument, type DocumentFile } from './ordered-documents'
 import { useEffect, useState, type FormEvent } from 'react'
 import { command, fileBase64, request, type Envelope, type EnvelopeDefaults, type Field, type Signer } from './types'
 import type { Template } from './templates'
@@ -78,6 +78,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
   const [carried, setCarried] = useState(0)
   const [signer, setSigner] = useState(0)
   const [matches, setMatches] = useState<Match[]>([])
+  const [convertingWord, setConvertingWord] = useState(false)
   const action = useAction()
   const groups = useSigningGroups()
   const source = draft ?? correcting
@@ -92,7 +93,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
       const bytes = new Uint8Array(await response.arrayBuffer())
       setFile(new File([bytes], template.filename, { type: 'application/pdf' })); setPdf(bytes); setTitle(template.title)
       setSigners(template.roles.map(role => ({ payment: role.payment, paymentConsent: Boolean(role.payment), name: role.role, recipientRole:role.action, witnesses:role.witnesses, delegates:role.delegates,unresolvedIdentity:role.unresolvedIdentity, email: '', accessCode: '', order: role.order, needsCode: Boolean(role.accessCode), providerAuth: role.providerAuth, sms: Boolean(role.sms), linkOnly: Boolean(role.linkOnly), includeWhen: role.includeWhen, message: role.message ?? '' })))
-      if(template.documents) setDocuments(await Promise.all(template.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/templates/${template.id}/documents/${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a template document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo}})))
+      if(template.documents) setDocuments(await Promise.all(template.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/templates/${template.id}/documents/${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a template document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo,existing:i}})))
       setFields(template.fields); setAllowPaper(Boolean(template.allowPaper)); setAllowReassign(Boolean(template.allowReassign)); setSubject(template.subject ?? ''); setMessage(template.message ?? ''); setExpiryDays(template.expiryDays)
       setRemind(Boolean(template.reminders)); if (template.reminders) { setRemind(true); setAfterDays(template.reminders.afterDays); setEveryDays(template.reminders.everyDays) }
     })
@@ -107,7 +108,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
       setFile(new File([bytes], draft.filename ?? 'document.pdf', { type: 'application/pdf' })); setPdf(bytes); setTitle(draft.title)
       setSigners(draft.signers.map((signer, index) => ({ payment: signer.payment, paymentConsent: Boolean(signer.payment), delegates:signer.delegates,unresolvedIdentity:signer.unresolvedIdentity,witnessFor: signer.witnessFor, recipientRole: signer.role, witnesses: signer.witnesses, completedAt: signer.completedAt, name: signer.name, email: signer.group ? '' : signer.email, ...(signer.group ? { group: signer.group.id, groupLabel: groupSummary(signer.group) } : {}), accessCode: '', order: signer.order ?? index + 1, keep: Boolean(signer.accessCode), providerAuth: signer.providerAuth, sms: Boolean(signer.sms), phone: signer.phone ?? '', linkOnly: Boolean(signer.linkOnly), inPerson: Boolean(signer.inPerson), message: signer.message ?? '', includeWhen: signer.includeWhen, ...(correcting ? { values: signer.values, routeResult: signer.routeResult, signedAt: signer.signedAt, activatedAt: signer.activatedAt, removedAt: signer.removedAt } : {}), routingLocked: Boolean(correcting && (signer.activatedAt || signer.signedAt || signer.completedAt || signer.removedAt || signer.routeResult?.state === 'skipped' || currentSigners(draft).includes(index))), ...(correcting ? { existing: true, ...(signer.removedAt ? { removed: true } : {}), ...(signer.routeResult?.state === 'skipped' ? { locked: 'Skipped' } : signer.completedAt ? { locked: 'Completed' } : signer.signedAt ? { locked: 'Signed' } : signer.paper?.status === 'pending' ? { locked: 'Signed on paper' } : {}) } : {}) })))
       if (correcting) setSigner(Math.max(0, draft.signers.findIndex(signer => !signer.signedAt && !signer.removedAt && signer.routeResult?.state !== 'skipped' && signer.paper?.status !== 'pending')))
-      if(draft.documents) setDocuments(await Promise.all(draft.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/envelopes/${draft.id}/artifacts/document-${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a draft document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo}})))
+      if(draft.documents) setDocuments(await Promise.all(draft.documents.map(async(d,i)=>{const response=await embedFetch(`/api/inkwell/envelopes/${draft.id}/artifacts/document-${i}`,{credentials:'same-origin'});if(!response.ok)throw new Error('Could not load a draft document.');return{key:crypto.randomUUID(),file:new File([await response.blob()],d.filename,{type:'application/pdf'}),mode:d.mode,pages:d.pages,visibleTo:d.visibleTo,existing:i}})))
       setFreeForm(Boolean(draft.freeForm)); setFields(draft.fields); setCopies((draft.copies ?? []).map(({ name, email, includeWhen }) => ({ name, email, ...(includeWhen ? { includeWhen } : {}) }))); setAllowPaper(Boolean(draft.allowPaper)); setAllowReassign(Boolean(draft.allowReassign)); setSubject(draft.subject ?? ''); setMessage(draft.message ?? '')
       setExpiryDays(Math.min(365, Math.max(1, Math.round((Date.parse(draft.expiresAt) - Date.now()) / 86_400_000))))
       if (draft.reminders) { setRemind(true); setAfterDays(draft.reminders.afterDays); setEveryDays(draft.reminders.everyDays) }
@@ -117,7 +118,6 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     event.preventDefault()
     await action.run(async () => {
       if (!file || !pdf) throw new Error('Choose a PDF before saving.')
-      const documentInput=documents.length?{documents:await Promise.all(documents.map(async d=>({uploadId:await uploadDocument(d.file),mode:d.mode,...(d.visibleTo?{visibleTo:d.visibleTo}:{})})))}:{}
       for (const [index, recipient] of signers.entries()) {
         if (recipient.removed) continue
         const own = fields.filter(field => field.signer === index)
@@ -131,6 +131,10 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
         await command('envelope.correct', correction)
         return onSaved(correcting.id)
       }
+      const documentInput=documents.length?{documents:await Promise.all(documents.map(async d=>({
+        ...(d.existing===undefined?{uploadId:d.uploadId??await uploadDocument(d.file)}:{existing:d.existing}),
+        mode:d.mode,...(d.visibleTo?{visibleTo:d.visibleTo}:{})
+      })))}:{}
       if (asTemplate) {
         const saved = await command<{ id: string }>(template ? 'template.update' : 'template.save', { ...(template ? { id: template.id } : {}), ...documentInput, customFields, title, filename: file.name, ...(documents.length?{}:{pdfBase64:await fileBase64(file)}), roles: signers.map(({ payment, paymentConsent, name, recipientRole, witnesses, delegates, unresolvedIdentity, order, needsCode, providerAuth, sms, linkOnly, includeWhen, message: note }) => ({ payment: payment ?? null, paymentConsent: Boolean(paymentConsent), role: name, ...(delegates?{delegates}:{}),...(unresolvedIdentity?{unresolvedIdentity:true}:{}), ...(recipientRole?{action:recipientRole}:{}), ...(witnesses?{witnesses}:{}), order, ...(includeWhen ? { includeWhen } : {}), ...(needsCode ? { accessCode: true } : {}), ...(providerAuth ? {providerAuth}:{}), ...(sms ? {sms:true}:{}), linkOnly: Boolean(linkOnly), ...(note?.trim() ? { message: note } : {}) })), fields, ...(subject.trim() ? { subject } : {}), ...(message.trim() ? { message } : {}), expiryDays, ...(allowPaper ? { allowPaperSigning: true } : {}), allowReassignment: allowReassign, reminders: remind ? { afterDays, everyDays } : null, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean), folderId: folderId || null, approval: ruleInput(approval) })
         return onSaved(saved.id)
@@ -158,19 +162,58 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     setFields(current=>[...(index<0?[]:current.filter(f=>f.page<start||f.page>=end)),...matchedFields.map(field=>({...field,id:index<0?field.id:`d${index}-${field.id}`,page:field.page+start,document:undefined,documentPage:undefined}))]);setSigner(0);setMatches([])
   }
   async function changeDocuments(next:DocumentFile[]) {
-    if(next.length>20||next.reduce((n,d)=>n+d.file.size,0)>100*1024*1024)throw new Error('Use at most 20 PDFs and 100 MiB in total.')
-    const {PDFDocument}=await import('pdf-lib'),combined=await PDFDocument.create()
+    if(next.length>20||next.reduce((n,d)=>n+d.file.size,0)>100*1024*1024)throw new Error('Use at most 20 documents and 100 MiB in total.')
+    const {PDFDocument}=await import('pdf-lib')
     const old=documents.length?documents:file?[{key:'primary',file,mode:'sign' as const,pages:(await PDFDocument.load(pdf!)).getPageCount()}]:[]
     const oldStarts=old.map((_,i)=>old.slice(0,i).reduce((n,d)=>n+d.pages,0)),starts=next.map((_,i)=>next.slice(0,i).reduce((n,d)=>n+d.pages,0))
-    for(const d of next){const source=await PDFDocument.load(await d.file.arrayBuffer());for(const page of await combined.copyPages(source,source.getPageIndices()))combined.addPage(page)}
-    const bytes=new Uint8Array(await combined.save());setDocuments(next);setPdf(bytes);setFile(new File([bytes],'combined.pdf',{type:'application/pdf'}))
+    let preview=next[0].file
+    if(next.length>1) {
+      const combined=await PDFDocument.create()
+      for(const d of next){const source=await PDFDocument.load(await d.file.arrayBuffer());for(const page of await combined.copyPages(source,source.getPageIndices()))combined.addPage(page)}
+      preview=new File([(await combined.save()).slice().buffer],'combined.pdf',{type:'application/pdf'})
+    }
+    setDocuments(next);setPdf(new Uint8Array(await preview.arrayBuffer()));setFile(preview)
     setFields(current=>current.flatMap(f=>{const before=old.findIndex((d,i)=>f.page>=oldStarts[i]&&f.page<oldStarts[i]+d.pages),after=next.findIndex(d=>d.key===old[before]?.key);return after<0||next[after].mode==='view'?[]:[{...f,page:starts[after]+f.page-oldStarts[before],document:undefined,documentPage:undefined,...(next[after].mode==='optional'?{required:false}:{})}]}))
   }
-  async function addDocument(selected:File) {
+  async function inspectUpload(selected:File) {
     if(selected.size>25_000_000)throw new Error('A document must be no larger than 25 MB.')
-    const {PDFDocument}=await import('pdf-lib'),source=await PDFDocument.load(await selected.arrayBuffer()),key=crypto.randomUUID(),primary=documents.length?documents:[{key:'primary',file:file!,mode:'sign' as const,pages:(await PDFDocument.load(pdf!)).getPageCount()}]
-    await changeDocuments([...primary,{key,file:selected,mode:'sign',pages:source.getPageCount()}]);setMatchingDocument(key)
-    if(!freeForm)setMatches(await findMatches(selected.size>2*1024*1024?{uploadId:await uploadDocument(selected)}:{pdfBase64:await fileBase64(selected)}))
+    if(/\.docx$/i.test(selected.name)) {
+      setConvertingWord(true)
+      try {
+        const result=await convertWord(selected)
+        return {...result,input:{uploadId:result.uploadId},word:true}
+      } finally {setConvertingWord(false)}
+    }
+    const uploadId=selected.size>2*1024*1024?await uploadDocument(selected):undefined
+    return {file:selected,uploadId,input:uploadId?{uploadId}:{pdfBase64:await fileBase64(selected)},word:false}
+  }
+  function placeCarriedFields(found:Field[], pageStart=0, key?:string) {
+    const needed=Math.min(recipientLimit,Math.max(0,...found.map(field=>field.signer+1)))
+    if(!freeForm&&found.length) {
+      setFields(current=>[...current,...found.map(field=>key?{...field,id:`${key}-${field.id}`,page:pageStart+field.page}:field)])
+      setSigners(current=>current.length>=needed?current:[...current,...Array.from({length:needed-current.length},(_,k)=>({name:'',email:'',accessCode:'',order:current.length+k+1}))])
+    }
+    setCarried(freeForm?0:found.length)
+  }
+  async function loadDocument(selected:File) {
+    const upload=await inspectUpload(selected)
+    const found=(await request<{fields:Field[]}>('/api/inkwell/documents/fields',upload.input)).fields
+    const bytes=new Uint8Array(await upload.file.arrayBuffer()),{PDFDocument}=await import('pdf-lib')
+    const pages=(await PDFDocument.load(bytes)).getPageCount()
+    setFile(upload.file);setPdf(bytes)
+    setDocuments([{key:'primary',file:upload.file,uploadId:upload.uploadId,mode:'sign',pages}])
+    if(!title)setTitle(upload.file.name.replace(/\.pdf$/i,''))
+    placeCarriedFields(found)
+    if(!asTemplate&&!freeForm)setMatches(await findMatches(upload.input))
+  }
+  async function addDocument(selected:File) {
+    const upload=await inspectUpload(selected)
+    const {PDFDocument}=await import('pdf-lib'),added=await PDFDocument.load(await upload.file.arrayBuffer()),key=crypto.randomUUID()
+    const primary=documents.length?documents:[{key:'primary',file:file!,mode:'sign' as const,pages:(await PDFDocument.load(pdf!)).getPageCount()}]
+    const found=upload.word&&!freeForm?(await request<{fields:Field[]}>('/api/inkwell/documents/fields',upload.input)).fields:[]
+    await changeDocuments([...primary,{key,file:upload.file,uploadId:upload.uploadId,mode:'sign',pages:added.getPageCount()}]);setMatchingDocument(key)
+    placeCarriedFields(found,primary.reduce((pages,d)=>pages+d.pages,0),key)
+    if(!asTemplate&&!freeForm)setMatches(await findMatches(upload.input))
   }
   function updateSigner(index: number, key: keyof Recipient, value: string | number) { setSigners(current => current.map((recipient, i) => i === index ? { ...recipient, [key]: value } : recipient)) }
   async function importGoogle(attachmentId?:string,self=false) {
@@ -182,11 +225,22 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
    else if(value.participants?.length)setSigners(value.participants.map((person,i)=>({...person,order:i+1,accessCode:''})))
    setGoogleStatus(`Imported ${value.filename}. PDF fingerprint: ${value.sha256}. Review recipients and place fields before saving.`)
   }
-  return <section className="iw-panel iw-prepare"><div className="iw-section-head"><div><h1>{template ? 'Edit template' : asTemplate ? 'New template' : correcting ? 'Correct envelope' : draft ? 'Edit draft' : 'Prepare an envelope'}</h1><p>{asTemplate ? 'Upload the PDF, name each role in routing order, then place fields. Sending from it asks only for each role’s person.' : correcting ? 'Signatures already given stay. A corrected or removed recipient’s old link stops working; whoever’s turn it is gets a new invitation.' : 'Upload the final PDF, set the routing order, then place fields.'}</p></div><button type="button" onClick={onCancel} disabled={action.busy}>Cancel</button></div>
+  return <section className="iw-panel iw-prepare"><div className="iw-section-head"><div><h1>{template ? 'Edit template' : asTemplate ? 'New template' : correcting ? 'Correct envelope' : draft ? 'Edit draft' : 'Prepare an envelope'}</h1><p>{asTemplate ? 'Upload a PDF or Word document, name each role in routing order, then place fields. Sending from it asks only for each role’s person.' : correcting ? 'Signatures already given stay. A corrected or removed recipient’s old link stops working; whoever’s turn it is gets a new invitation.' : 'Upload a PDF or Word document, set the routing order, then place fields.'}</p></div><button type="button" onClick={onCancel} disabled={action.busy}>Cancel</button></div>
     <form onSubmit={submit} className="iw-stack">
       {!source&&!template&&googleAdministrator&&<fieldset className="iw-stack"><legend>Google Workspace</legend><p>Import a Drive PDF, Google Doc or Gmail attachment. Importing sends no invitation. Replies require a separately configured authenticated connection and an explicit envelope follow-up grant.</p><label>Google source<select aria-label="Google source" value={googleKind} onChange={event=>{setGoogleKind(event.target.value);setGoogleAttachments([])}}><option value="drive">Drive or Google Docs</option><option value="message">Gmail message</option></select></label><label>Google source ID<input value={googleId} onChange={event=>{setGoogleId(event.target.value);setGoogleAttachments([])}} maxLength={200}/></label><button type="button" className="iw-fit" disabled={!googleId||action.busy} onClick={()=>void action.run(()=>importGoogle())}>Open Google source</button>{googleAttachments.map(attachment=><div className="iw-actions" key={attachment.id}><span>{attachment.filename}</span><button type="button" disabled={action.busy} onClick={()=>void action.run(()=>importGoogle(attachment.id))}>Use attachment</button><button type="button" disabled={action.busy} onClick={()=>void action.run(()=>importGoogle(attachment.id,true))}>Sign attachment myself</button></div>)}{googleStatus&&<p role="status" style={{overflowWrap:'anywhere'}}>{googleStatus}</p>}</fieldset>}
       {!source&&!asTemplate&&canConfigurePayments&&<MicrosoftSource onLoad={proposal=>{const bytes=Uint8Array.from(atob(proposal.pdfBase64),c=>c.charCodeAt(0));setMicrosoftUploadId(proposal.uploadId);setFile(new File([bytes],proposal.filename,{type:'application/pdf'}));setPdf(bytes);setDocuments([]);setFields(proposal.fields);setCarried(proposal.fields.length);setTitle(proposal.filename.replace(/\.pdf$/i,''));setMatches([]);if(proposal.participants.length)setSigners(proposal.participants.map((p,i)=>({...p,accessCode:'',order:i+1,linkOnly:defaultLinkOnly})))}}/>}
-      <div className="iw-two"><label>{asTemplate ? 'Template name' : 'Envelope title'}<input required maxLength={200} disabled={Boolean(correcting)} value={title} onChange={event => setTitle(event.target.value)} /></label><label>Fixed PDF document<input type="file" required={!file} hidden={Boolean(correcting)} accept="application/pdf,.pdf" disabled={action.busy} onChange={event => { const selected = event.target.files?.[0]; setMicrosoftUploadId(undefined); setFile(undefined); setPdf(undefined); setDocuments([]);setMatchingDocument(undefined); setFields([]); setMatches([]); setCarried(0); if (selected) void action.run(async () => { if(selected.size>25_000_000)throw new Error('A document must be no larger than 25 MB.'); const bytes = new Uint8Array(await selected.arrayBuffer()), uploadInput=selected.size>2*1024*1024?{uploadId:await uploadDocument(selected)}:{pdfBase64:await fileBase64(selected)}; const found = (await request<{ fields: Field[] }>('/api/inkwell/documents/fields', uploadInput)).fields; setFile(selected); setPdf(bytes);{const {PDFDocument}=await import('pdf-lib');setDocuments([{key:'primary',file:selected,mode:'sign',pages:(await PDFDocument.load(bytes)).getPageCount()}])} if (!title) setTitle(selected.name.replace(/\.pdf$/i, '')); if (found.length) { const needed = Math.min(recipientLimit, Math.max(...found.map(field => field.signer)) + 1); if (!freeForm) setFields(found); setSigners(current => current.length >= needed ? current : [...current, ...Array.from({ length: needed - current.length }, (_, k) => ({ name: '', email: '', accessCode: '', order: current.length + k + 1 }))]) } setCarried(freeForm ? 0 : found.length); if (!asTemplate && !freeForm) setMatches(await findMatches(uploadInput)) }) }} /></label></div>
+      <div className="iw-two">
+        <label>{asTemplate ? 'Template name' : 'Envelope title'}<input required maxLength={200} disabled={Boolean(correcting)} value={title} onChange={event => setTitle(event.target.value)} /></label>
+        {!correcting && <label>PDF or Word document<input type="file" required={!file} accept={documentFileTypes} disabled={action.busy} onChange={event => {
+          const selected=event.target.files?.[0]
+          event.target.value=''
+          if(!selected)return
+          setMicrosoftUploadId(undefined);setFile(undefined);setPdf(undefined);setDocuments([]);setMatchingDocument(undefined)
+          setFields([]);setMatches([]);setCarried(0)
+          void action.run(()=>loadDocument(selected))
+        }} /></label>}
+      </div>
+      {convertingWord&&<p role="status">Converting Word to PDF…</p>}
       {file&&pdf&&!correcting&&!microsoftUploadId&&<OrderedDocuments signers={signers} copies={copies} documents={documents} busy={action.busy} onChange={next=>{if(next.length===documents.length&&next.every((d,i)=>d.key===documents[i].key&&d.mode===documents[i].mode)){setDocuments(next);return}void action.run(()=>changeDocuments(next))}} onAdd={selected=>void action.run(()=>addDocument(selected))}/>}
       {microsoftUploadId&&file&&<p role="status">Loaded Microsoft document: {file.name}</p>}
       {carried > 0 && <p className="iw-muted" role="status">Placed {carried} {carried === 1 ? 'field' : 'fields'} from the document’s own text tags and form fields. Check each one below; you can move, change or remove any of them.</p>}

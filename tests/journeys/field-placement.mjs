@@ -33,7 +33,7 @@ async function open(context, title) {
   const page = await context.newPage(); await page.goto(`${origin}/app`)
   await page.getByRole('button', { name: 'New envelope' }).click()
   await page.getByLabel('Envelope title').fill(title)
-  await page.getByLabel('Fixed PDF document').setInputFiles({ name: 'supply.pdf', mimeType: 'application/pdf', buffer: pdfBuffer })
+  await page.getByLabel('PDF or Word document').setInputFiles({ name: 'supply.pdf', mimeType: 'application/pdf', buffer: pdfBuffer })
   for (const [index, name] of ['Mara Quinn', 'Theo Park'].entries()) { await page.getByLabel(`Recipient ${index + 1} name`).fill(name); await page.getByLabel(`Recipient ${index + 1} email`).fill(`${name.split(' ')[0].toLowerCase()}@harbour.example`) }
   await page.getByRole('button', { name: /^Place field on page 3/ }).waitFor()
   return page
@@ -129,8 +129,8 @@ try {
   const app = await context.newPage(); await app.goto(`${origin}/app`)
   await tabTo(app, app.getByRole('button', { name: 'New envelope' })); await app.keyboard.press('Enter')
   await tabTo(app, app.getByLabel('Envelope title')); await app.keyboard.type('Keyboard supply agreement')
-  await tabTo(app, app.getByLabel('Fixed PDF document'))
-  const [chooser] = await Promise.all([app.waitForEvent('filechooser'), app.getByLabel('Fixed PDF document').press('Space')])
+  await tabTo(app, app.getByLabel('PDF or Word document'))
+  const [chooser] = await Promise.all([app.waitForEvent('filechooser'), app.getByLabel('PDF or Word document').press('Space')])
   await chooser.setFiles({ name: 'supply.pdf', mimeType: 'application/pdf', buffer: pdfBuffer })
   for (const [index, name] of ['Mara Quinn', 'Theo Park'].entries()) { await tabTo(app, app.getByLabel(`Recipient ${index + 1} name`)); await app.keyboard.type(name); await tabTo(app, app.getByLabel(`Recipient ${index + 1} email`)); await app.keyboard.type(`${name.split(' ')[0].toLowerCase()}@harbour.example`) }
   await tabTo(app, app.getByRole('button', { name: /^Place field on page 1/ })); await app.keyboard.press('Enter')

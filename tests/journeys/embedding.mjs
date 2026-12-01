@@ -107,7 +107,7 @@ try{
   // Preparation uses an empty browser context: no ambient native member cookie is available to the frame.
   launchUrl=await launch('prepare');await page.reload()
   await frame.getByRole('heading',{name:'Prepare an envelope',exact:true}).waitFor().catch(async error=>{console.error(await frame.locator('body').innerText());throw error})
-  await frame.getByLabel('Fixed PDF document',{exact:true}).setInputFiles({name:'consulting.pdf',mimeType:'application/pdf',buffer:bytes})
+  await frame.getByLabel('PDF or Word document',{exact:true}).setInputFiles({name:'consulting.pdf',mimeType:'application/pdf',buffer:bytes})
   await frame.locator('.iw-pdf-page').first().scrollIntoViewIfNeeded()
   await frame.locator('.iw-pdf-page[data-rendered]').first().waitFor()
   await frame.getByLabel('Envelope title',{exact:true}).fill(`Harbour Studio embedded send ${width}`)

@@ -52,6 +52,7 @@
         "kind": "local",
         "paths": [
           "src/inkwell",
+          "integrations/word-converter",
           "src/demo.ts",
           "src/demo",
           "src/ui",

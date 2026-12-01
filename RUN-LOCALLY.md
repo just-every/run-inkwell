@@ -303,6 +303,14 @@ In Settings, Automatic filing, choose a template, provider and folder, then expl
 
 Filing credentials, rules, consent history and dispatch receipts are installation state and are excluded from archives. The envelope audit retains the authorization reference. Restore never resumes provider uploads. Erasing an envelope removes its local filing jobs; it does not delete copies already transferred to a provider. RECORD-005, PORT-001, ERASE-001 and COMPLY-002 retain their existing custody, erasure and logging boundaries. Live provider provisioning and token lifecycle operation are separate from the network-edge fake acceptance of INTEG-006.
 
+## Word agreement uploads
+
+In Prepare, choose a DOCX to convert it before placing fields. Use the
+[Word converter setup](integrations/word-converter/README.md) to configure an
+isolated converter for this installation. For the DOCX browser journey, run
+`pnpm run build` followed by `node tests/journeys/word-upload.mjs` with Docker
+and Playwright Chromium available.
+
 ## Google Workspace
 
 Configure `GOOGLE_ACCESS_TOKEN` through the installation's private environment, with Drive file read and export authority and, when used, Gmail read authority and Drive upload authority for the chosen folder. Native owner and admin sessions can open a file ID or message ID in Prepare. Imports send nothing. Review the proposed people, place fields and use the ordinary explicit sending confirmation. The self-sign choice uses the signed-in member and the existing in-app signing door without invitation or completion mail to themselves. Google Docs exports are validated as PDFs; the envelope fingerprints those exact bytes. The current inline import limit is 2 MiB; larger sources remain a named extension.

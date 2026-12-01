@@ -39,7 +39,7 @@ import {completeDelegation} from './recipient-delegation'
 import { completeRecipient } from './recipient-actions'
 import { verifySignerIdentity, enrollPassword, authenticateSigner, endSignerIdentity } from './compliance/identity'
 import { complianceRecords, saveComplianceRecord, signingMeanings } from './compliance/records'
-import { uploadPdf, uploadedBytes } from './documents'
+import { uploadPdf, uploadedBytes, uploadWord } from './documents'
 import { templateOriginal } from './template-documents'
 import { loadTemplate } from './templates'
 import { download } from './blobs'
@@ -229,6 +229,7 @@ api.get('/api/inkwell/templates',async c=>{const actor=await requireActor(c.req.
 // PREP-007: the fields an upload carries itself (text tags, anchors and PDF form fields), placed on the prepare screen
 // for the sender to keep or change; nothing is stored.
 api.post('/api/inkwell/documents/uploads',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await uploadPdf(c.env,actor,c.req.raw))})
+api.post('/api/inkwell/documents/word',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return uploadWord(c.env,actor,c.req.raw)})
 api.put('/api/inkwell/documents/uploads/:id/parts/:part',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await uploadPdf(c.env,actor,c.req.raw,c.req.param('id'),c.req.param('part')))})
 api.post('/api/inkwell/documents/fields',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);const input=object(await readJson(c.req.raw)),{document,pageSizes}=await parsePdf(input.uploadId?(await uploadedBytes(c.env,actor,input.uploadId)).bytes:fromBase64(input.pdfBase64));return c.json({fields:await documentFields(document,pageSizes,readAnchors(input.anchors))})})
 api.post('/api/inkwell/templates/compose-preview',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await previewComposition(c.env,actor,await readJson(c.req.raw,16384)))})
