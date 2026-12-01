@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, runVariants } from './harness.mjs'
 
 // MANAGE-003: the signed-in owner whose turn it is opens their own signing page from the app and signs with their session.
-for (const mailProvider of ['resend', null]) {
- test(`the owner signs their own turn from the app (${mailProvider ? 'mail set up' : 'mail not set up'})`, async () => {
+test('The owner signs their own turn from the app with and without mail configured', async () => {
+ await runVariants(['resend', null], async mailProvider => {
   const h = await harness({ mailProvider })
   try {
    const pdf = await PDFDocument.create(); pdf.addPage([595,842])
@@ -32,4 +32,4 @@ for (const mailProvider of ['resend', null]) {
    assert.ok(audit.includes('signer.signed'))
   } finally { await h.close() }
  })
-}
+})

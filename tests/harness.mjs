@@ -19,10 +19,22 @@ const edges = {
 // DELIV-008: the chat edges, faked by host: each accepted post is captured as {channel, path, body}. Nook's stands in for
 // a Nook installation's Slack-compatible incoming webhook (NOOK-063), which answers like Slack's.
 const hooks = { 'hooks.slack.com': 'slack', 'harbour.webhook.office.com': 'teams', 'nook.harbour.example': 'nook' }
+
+export async function runVariants(variants, exercise) {
+ const failures = []
+ for (const variant of variants) {
+  try { await exercise(variant) }
+  catch (cause) { failures.push(new Error(`Variant ${JSON.stringify(variant)} failed`, { cause })) }
+ }
+ if (failures.length) throw new AggregateError(failures, 'One or more variants failed')
+}
+
+// Compile once per test process. Each harness still starts its own Worker and D1 store.
+let workerBundle
 export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration } = {}) {
+ const bundle = await (workerBundle ??= build({entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'}))
  const { port, origin, release } = await reserveWorkerPort()
  const directory = await mkdtemp(join(tmpdir(),'inkwell-test-'))
- const bundle = await build({entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'})
  const bootstrapToken = randomBytes(32).toString('hex')
  const inbound = new Map(), inboundAttachments = new Map()
  const capturedMail = [], attempts = [], posts = [], logs = []

@@ -1,6 +1,6 @@
 // CI groups balance browser work within the existing job deadline; ordinary verification runs every journey.
 import { spawnSync } from 'node:child_process'
-const groups = [[
+export const journeyGroups = [[
  "tests/journeys/signing-mobile.mjs",
  "tests/journeys/correct-envelope.mjs",
  "tests/journeys/in-person.mjs",
@@ -24,12 +24,14 @@ const groups = [[
  "tests/journeys/field-placement.mjs",
  "tests/journeys/filing.mjs"
 ]]
-const selector = process.env.INKWELL_JOURNEY_SHARD
-if (selector && !/^[1234]\/4$/.test(selector)) throw new Error('INKWELL_JOURNEY_SHARD must be a shard from 1 to 4 with a total of 4')
-const selected = selector ? groups[Number(selector[0]) - 1] : groups.flat()
-console.log(`Browser journeys ${selector ?? 'all'}: ${selected.join(', ')}`)
-for (const file of selected) {
- const result = spawnSync(process.execPath, [file], { stdio: 'inherit', env: process.env })
- if (result.error) throw result.error
- if (result.status !== 0) process.exit(result.status ?? 1)
+if (import.meta.main) {
+ const selector = process.env.INKWELL_JOURNEY_SHARD
+ if (selector && !/^[1234]\/4$/.test(selector)) throw new Error('INKWELL_JOURNEY_SHARD must be a shard from 1 to 4 with a total of 4')
+ const selected = selector ? journeyGroups[Number(selector[0]) - 1] : journeyGroups.flat()
+ console.log(`Browser journeys ${selector ?? 'all'}: ${selected.join(', ')}`)
+ for (const file of selected) {
+  const result = spawnSync(process.execPath, [file], { stdio: 'inherit', env: process.env })
+  if (result.error) throw result.error
+  if (result.status !== 0) process.exit(result.status ?? 1)
+ }
 }

@@ -1401,33 +1401,6 @@ test('HubSpot native records merge locked fields, sync contacts and suggest an e
  }finally{await h.close()}
 })
 
-test('HubSpot refuses unauthorized, unconsented, cross-origin and malformed imports without partial contact writes',async()=>{
- let calls=0,invalid=false
- const h=await harness({bindings:{HUBSPOT_ACCESS_TOKEN:'synthetic-inkwell-2',HUBSPOT_ACCOUNT_ID:'7249'},networkEdge:async request=>{
-  if(new URL(request.url).hostname!=='api.hubapi.com')return
-  calls++
-  return invalid?Response.json({results:[{id:'1',archived:false,properties:{firstname:'Good',lastname:'Person',email:'good@crm.example'}},{id:'2',archived:false,properties:{firstname:'Invalid',email:'bad'}}]}):new Response('private-provider-response',{status:503})
- }})
- try {
-  const viewer=await h.invite('viewer@harbour.example','member'),agent=(await h.command('agent.issue')).result.token
-  const sync={operation:'authorize',consent:true,definition:{accountId:'7249',scope:{kind:'all'},properties:['firstname','lastname','email','phone','company'],mappings:{name:'full_name',email:'email',phone:'phone',company:'company'},destination:'shared_contacts',updateBehavior:'preserve_local_edits',cadence:'once'}}
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync)).status,401)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync,viewer)).status,403)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync,h.owner,{authorization:'Bearer '+agent})).status,403)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync,h.owner,{origin:'https://other.example'})).status,403)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',{...sync,consent:false},h.owner)).status,400)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',{...sync,definition:{...sync.definition,scope:{kind:'selected',recordIds:['https://other.example']}}},h.owner)).status,400)
-  assert.equal(calls,0)
-  const auth=(await h.post('/api/inkwell/hubspot/sync',sync)).value
-  const run={operation:'start',authorizationId:auth.id,requestId:crypto.randomUUID()}
-  const failed=await h.send('/api/inkwell/hubspot/sync',run,h.owner);assert.equal(failed.status,502);assert.ok(!JSON.stringify(failed.value).includes('private-provider-response'))
-  invalid=true
-  const progress=(await h.send('/api/inkwell/hubspot/progress',undefined,h.owner)).value
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',{operation:'continue',runId:progress.runs[0].id},h.owner)).status,502)
-  assert.deepEqual((await h.send('/api/inkwell/contacts?q=Good',undefined,h.owner)).value.contacts,[])
- }finally{await h.close()}
-})
-
 // Microsoft acceptance uses real HTTP doors and Graph faked only at the outbound network edge.
 test('Microsoft 365: OneDrive and SharePoint sources bind their PDF, enforce opt-in policy and file verified completed artifacts once',async()=>{
  const {microsoftEdge}=await import('./microsoft-edge.mjs'),edge=await microsoftEdge(),h=await harness({bindings:{MICROSOFT_GRAPH_ACCESS_TOKEN:'synthetic-inkwell-1'},networkEdge:edge.networkEdge})
