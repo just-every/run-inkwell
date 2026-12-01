@@ -51,7 +51,8 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
  const account = text(input.account, 'the Docusign sender account ID', 36).toLowerCase()
  insist(guid.test(account) || /^\d+$/.test(account), 'Provide a Docusign sender account ID.')
  const csv = input.csv
- insist(typeof csv === 'string' && new TextEncoder().encode(csv).length <= DOCUSIGN_REPORT_BYTES,
+ insist(typeof csv === 'string' && csv.trim(), 'Choose a Docusign Envelope Recipient Report CSV.')
+ insist(new TextEncoder().encode(csv).length <= DOCUSIGN_REPORT_BYTES,
   'Upload an Envelope Recipient Report CSV of at most 512 KB.', 413)
  const [header, ...rows] = csvRows(csv.replace(/^\uFEFF/, ''), true)
  insist(header, 'The CSV is empty.')
@@ -64,6 +65,9 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
   'Upload a report with 1–200 recipient rows. Use a narrower date range for a larger report.')
  const indexes = new Map(headers.map((name, index) => [name, index]))
  function cell(row: ReportRow, column: string) { return (row.cells[indexes.get(column)!] ?? '').trim() }
+ function optionalText(value: string, column: string, max: number) {
+  return value && text(value, 'a valid ' + column, max)
+ }
  const groups = new Map<string, ReportRow[]>()
  const unmapped: DocusignReportIssue[] = []
  for (const row of data) {
@@ -91,7 +95,7 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
   try {
    insist(common('Sender Account ID', value => value.toLowerCase()), 'Missing Sender Account ID for the envelope.')
    const status = common('Status', value => value.toLowerCase())
-   insist(terminalStatuses.includes(status), status ? 'Skipped source status ' + status + '. Only completed, declined and voided envelopes are imported.' : 'Missing envelope Status.')
+   insist(terminalStatuses.includes(status), status ? 'Skipped source status ' + status.slice(0, 80) + '. Only completed, declined and voided envelopes are imported.' : 'Missing envelope Status.')
    const ownerEmail = common('Sender Email', value => value.toLowerCase())
    insist(!ownerEmail || (ownerEmail.length <= 254 && email.test(ownerEmail)), 'Invalid Sender Email.')
    const title = text(common('Subject') || 'Docusign envelope ' + id, 'a valid Subject', 500)
@@ -104,8 +108,9 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
     insist(/^\d+$/.test(orderText) && Number.isSafeInteger(order) && order > 0, 'Invalid Routing Order in record ' + row.number + '.')
     insist(!address || (address.length <= 254 && email.test(address)), 'Invalid Recipient Email in record ' + row.number + '.')
     const recipient = {
-     id: recipientId, name: cell(row, 'Recipient Name'), email: address, order,
-     action: cell(row, 'Action'), type: cell(row, 'Recipient Type'),
+     id: recipientId, name: optionalText(cell(row, 'Recipient Name'), 'Recipient Name', 500), email: address, order,
+     action: optionalText(cell(row, 'Action'), 'Action', 100),
+     type: optionalText(cell(row, 'Recipient Type'), 'Recipient Type', 100),
      signedAt: reportDate(cell(row, 'Sign Date'), 'Sign Date in record ' + row.number),
      declinedAt: reportDate(cell(row, 'Declined Date'), 'Declined Date in record ' + row.number),
     }
@@ -123,8 +128,10 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
     status === 'declined' ? [...new Set(group.map(row => cell(row, 'Declined Reason')).filter(Boolean))].join(' · ') : ''
    const source: DocusignReportSource = {
     provider: 'docusign', format: 'envelope-recipient-report', account, id, status, ownerEmail,
-    senderName: common('Sender Name'), importedAt, sentAt: sentAt || undefined, terminalAt: terminalAt || undefined,
-    ...(!terminalAt ? { basis: 'terminal time not in the source' } : {}), reason,
+    senderName: optionalText(common('Sender Name'), 'Sender Name', 500),
+    importedAt, sentAt: sentAt || undefined, terminalAt: terminalAt || undefined,
+    ...(!terminalAt ? { basis: 'terminal time not in the source' } : {}),
+    reason: optionalText(reason, 'decline or void reason', 4000),
     recipients: [...recipients.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
    }
    records.push({ title, source })

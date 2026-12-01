@@ -77,7 +77,12 @@ A person reviews the resulting prepared envelope in the workspace and approves
 it. Revoke the token in the same tab when finished. Tokens and signer codes must
 never go in source control, shell history, logs or screenshots.
 
-## Move in from DocuSeal
+## Move in
+
+Import Docusign envelope history from an Envelope Recipient Report CSV using
+the [Move in guide](docs/move-in.md).
+
+### DocuSeal
 
 In **Move in**, select `tests/fixtures/docuseal/archive.json` for a synthetic,
 documented-shape example. **Run dry-run preview**, review the counts and

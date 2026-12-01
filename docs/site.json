@@ -19,7 +19,7 @@
     {
       "title": "Your records",
       "pages": [
-        { "slug": "move-in", "title": "Move in from DocuSeal", "file": "move-in.md", "summary": "Import signed PDFs and their provider evidence from a DocuSeal archive, and undo it if you change your mind." },
+        { "slug": "move-in", "title": "Move in", "file": "move-in.md", "summary": "Import Docusign envelope history, Dropbox Sign requests and templates, or DocuSeal signed PDFs and provider evidence." },
         { "slug": "backup-and-restore", "title": "Back up and restore", "file": "backup-and-restore.md", "summary": "Download a full archive, restore it into a fresh Inkwell, and keep erased envelopes erased." }
       ]
     },
