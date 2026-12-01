@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "563e4af38bde178ecfda523d7feecbf63a2181bbf755020de02eb6168abb6a06",
+      "sha256": "dd69e7e12c17543d5976283109305bebb389455e1c0c2a6c110791764baf02a2",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c52c5b5af2cdbe083dd88ef6de19d75f73a9619816b66d7481557a3893a0d4e9",
+      "sha256": "0956a24ab6c1adcf40e11fce490f4756970eb74c0747ec4cfca09c83843ded81",
       "executable": false
     },
     "DEMO.md": {
@@ -5737,7 +5737,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "f392990a0cdd7684d638943bc7bb19fdf0e047d11ec8afc6cb0bce5dc8053d4a",
+      "sha256": "a15ad0319344352d448312c7606d5a015d976505b5c38904dceb30435d134b4c",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5805,11 +5805,11 @@
       "executable": false
     },
     "src/ui/signer-assistant-answer.ts": {
-      "sha256": "09f0bbf83376eda11d0eb2ee0c0c915e88324f239545a985d9bc64332de08366",
+      "sha256": "7216e80e7a88b2b75ec3818a2792ef03ee354281694effa4de7854bd64f8772f",
       "executable": false
     },
     "src/ui/signer-assistant.tsx": {
-      "sha256": "cbbd67904a472b284abd8524999b3208608594f6b74803d6bca2caf31c130ca7",
+      "sha256": "f6c7eb69b930f156f0aad04c9a22a11661f819c94fb894068d02612b5c1ca0c3",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {
@@ -6153,7 +6153,7 @@
       "executable": false
     },
     "tests/journeys/signer-assistant.mjs": {
-      "sha256": "e9e2ce837d5d98f5c86732a06298171d277916da9784a0b49e3be710f7f0517f",
+      "sha256": "156e32f65133157ef2f9a86902da4237400f475106fa9b72768ba66552c365e9",
       "executable": false
     },
     "tests/journeys/signing-mobile.mjs": {

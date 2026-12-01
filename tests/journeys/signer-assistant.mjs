@@ -34,7 +34,7 @@ try {
   const [invitation, managerInvitation] = (await app.command('envelope.approve', { id, eligible: true })).invitations
   const context = await app.browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
-  const assistant = page.getByRole('region', { name: 'Signer assistant', exact: true })
+  const assistant = page.getByRole('region', { name: /^(Signer assistant|Asistente de firma)$/ })
   const writes = []
   const questionsOnNetwork = []
   page.on('request', request => {
