@@ -49,7 +49,7 @@ import { receiveFollowupReply } from './followup-inbound'
 import { apiOpenApi } from './api-openapi'
 import { apiCommandActor, apiKeyContext, authenticateApiKey, changeApiKey, listApiKeys, type ApiScope } from './api-keys'
 import { admitApiRequest, ApiRateLimit } from './api-limits'
-import { saveSendPolicyScope, sendPolicyScopes, encodedScope } from './send-policy-scopes'
+import { saveSendPolicyScope, sendPolicyScopes, encodedScope, principalScopes, senderPermissions } from './send-policy-scopes'
 import { envelopeDefaultHistory, envelopeDefaults, setEnvelopeDefaults } from './envelope-defaults'
 import { freeFormPolicy, freeFormHistory, setFreeFormPolicy } from './freeform-policy'
 import { sendPolicy, sendSources, sendPolicies, sendPolicyHistory, setSendPolicy } from './send-policies'
@@ -140,7 +140,7 @@ api.get('/api/inkwell/audit',async c=>{await requireActor(c.req.raw,c.env,['owne
 api.get('/api/inkwell/audit.csv',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return new Response(await auditCsv(c.env,new URL(c.req.url).searchParams),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="inkwell-account-audit.csv"'}})})
 api.get('/health',c=>c.json({status:'ok',product:'Inkwell',...deploymentHealth(c.env)}))
 // MANAGE-001: the workspace is who is signed in, their agent tokens and people; envelopes are read a page or one at a time.
-api.get('/api/inkwell',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json({actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role},agents:actor.role==='owner'?await listAgents(c.env):[],people:['owner','admin'].includes(actor.role)?await listPeople(c.env):[],...(['owner','admin'].includes(actor.role)?{settings:{envelopeDefaults:await envelopeDefaults(c.env),freeForm:await freeFormPolicy(c.env),freeFormHistory:await freeFormHistory(c.env),completedCopies:await completedCopyDelivery(c.env),retention:await retentionView(c.env),healthcare:await healthcareProfile(c.env),internalApproval:await approvalView(c.env),sendPolicies:await sendPolicies(c.env),sendPolicyHistory:await sendPolicyHistory(c.env)}}:{}),...(actor.role==='viewer'?{}:{signingGroups:await listGroups(c.env)})})})
+api.get('/api/inkwell',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json({actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role,senderPermissions:senderPermissions(actor.role,actor.role==='sender'?(await principalScopes(c.env,actor.id)).list:[])},agents:actor.role==='owner'?await listAgents(c.env):[],people:['owner','admin'].includes(actor.role)?await listPeople(c.env):[],...(['owner','admin'].includes(actor.role)?{settings:{envelopeDefaults:await envelopeDefaults(c.env),freeForm:await freeFormPolicy(c.env),freeFormHistory:await freeFormHistory(c.env),completedCopies:await completedCopyDelivery(c.env),retention:await retentionView(c.env),healthcare:await healthcareProfile(c.env),internalApproval:await approvalView(c.env),sendPolicies:await sendPolicies(c.env),sendPolicyHistory:await sendPolicyHistory(c.env)}}:{}),...(actor.role==='viewer'?{}:{signingGroups:await listGroups(c.env)})})})
 api.post('/api/inkwell/salesforce/prepare',async c=>{
  sameOrigin(c.req.raw,c.env)
  const actor=await requireActor(c.req.raw,c.env,['owner','admin']);salesforceNativeAdministrator(actor)
@@ -245,7 +245,7 @@ api.get('/api/inkwell/envelope-defaults',async c=>{const actor=await requireActo
 api.get('/api/inkwell/freeform-policy',async c=>{await requireActor(c.req.raw,c.env);return c.json({policy:await freeFormPolicy(c.env)})})
 // ADMIN-004: the per-source send policies, current versions and every saved version, for owners and admins.
 api.get('/api/inkwell/send-policy-scopes',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return c.json({scopes:await Promise.all((await sendPolicyScopes(c.env)).map(async scope=>({...scope,policies:await Promise.all(sendSources.map(source=>sendPolicy(c.env,source,encodedScope(scope))))})))})})
-api.post('/api/inkwell/send-policy-scopes',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin']),body=await readJson(c.req.raw,131072);return c.json(await saveSendPolicyScope(c.env,await apiKeyContext(c.req.raw,actor,body),body))})
+api.post('/api/inkwell/send-policy-scopes',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin']),body=await readJson(c.req.raw,131072);const context=await apiKeyContext(c.req.raw,actor,body);return c.json(await previousCommand(c.env.DB,actor.id,context.commandId,context.fingerprint)??await saveSendPolicyScope(c.env,context,body))})
 api.get('/api/inkwell/send-policies',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return c.json({policies:await sendPolicies(c.env),history:await sendPolicyHistory(c.env)})})
 api.get('/api/inkwell/freeform-policy/history',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return c.json({history:await freeFormHistory(c.env)})})
 api.get('/api/inkwell/notices/settings',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json(await noticeSettings(c.env,actor))})

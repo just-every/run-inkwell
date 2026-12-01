@@ -1,5 +1,5 @@
-import { id, insist, now, text, type Env } from './model'
-import { atomic, commandWrite, roleGuard, type Guard } from './storage'
+import { id, insist, now, Refusal, text, type Actor, type Env } from './model'
+import { atomic, commandWrite, memberRoleSql, roleGuard, type Guard } from './storage'
 import type { CommandContext } from './envelopes'
 
 /** ADMIN-004 / ADMIN-008: groups can assign a permission profile to all their current members. */
@@ -37,22 +37,26 @@ export async function saveSendPolicyScope(env: Env, context: CommandContext, inp
     const profileId = input.profileId === undefined ? before?.profileId : input.profileId
     insist(profileId == null || typeof profileId === 'string' && profileId.length <= 100, 'Choose an existing permission profile.')
     insist(input.permissions === undefined, 'Set sender permissions on a profile.')
-    after.profileId = profileId ?? null
-    if (after.profileId !== null) {
-      const profile: Guard = {sql:"EXISTS(SELECT 1 FROM iw_send_policy_scopes WHERE id=? AND kind='profile')",values:[after.profileId]}
+    if (profileId !== undefined) after.profileId = profileId
+    if (typeof profileId === 'string') {
+      const profile: Guard = {sql:"EXISTS(SELECT 1 FROM iw_send_policy_scopes WHERE id=? AND kind='profile')",values:[profileId]}
       insist(await env.DB.prepare(`SELECT 1 WHERE ${profile.sql}`).bind(...profile.values).first(), 'Choose an existing permission profile.')
       profileGuards.push(profile)
     }
   } else {
     insist(input.profileId === undefined, 'Assign a profile to a member group.')
-    const permissions = input.permissions ?? before?.permissions ?? {templatesOnly:false,bulkSend:false}
-    insist(typeof permissions === 'object' && permissions !== null && 'templatesOnly' in permissions && typeof permissions.templatesOnly === 'boolean' && 'bulkSend' in permissions && typeof permissions.bulkSend === 'boolean', 'Choose both sender permission settings.')
-    after.permissions = {templatesOnly:permissions.templatesOnly,bulkSend:permissions.bulkSend}
+    const permissions = input.permissions === undefined ? before?.permissions : input.permissions
+    if (permissions !== undefined) {
+      insist(typeof permissions === 'object' && permissions !== null && 'templatesOnly' in permissions && typeof permissions.templatesOnly === 'boolean' && 'bulkSend' in permissions && typeof permissions.bulkSend === 'boolean', 'Choose both sender permission settings.')
+      after.permissions = {templatesOnly:permissions.templatesOnly,bulkSend:permissions.bulkSend}
+    }
   }
   const result = {scope:after}
   await atomic(env.DB,[roleGuard(actor,['owner','admin']),fresh,...membershipGuards,...profileGuards,{sql:'COALESCE((SELECT version FROM iw_send_policy_scopes WHERE id=?),0)=?',values:[scopeId,before?.version??0]}],[
     env.DB.prepare('INSERT INTO iw_send_policy_scopes(id,kind,name,version,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,version=excluded.version,data=excluded.data').bind(scopeId,after.kind,after.name,after.version,JSON.stringify(after)),
     env.DB.prepare('INSERT INTO iw_send_policy_scope_versions(id,version,actor,at,before_value,after_value) VALUES(?,?,?,?,?,?)').bind(scopeId,after.version,actor.id,after.at,before?JSON.stringify(before):null,JSON.stringify(after)),
+    holdUnsentBulkRows(env),
+    suspendNarrowedKeys(env,after,before),
     commandWrite(env.DB,actor.id,context.commandId,context.fingerprint,result),
   ])
   return result
@@ -60,10 +64,39 @@ export async function saveSendPolicyScope(env: Env, context: CommandContext, inp
 
 const memberOf = (scope: string, principal: string) =>
   `EXISTS(SELECT 1 FROM json_each(${scope}.data,'$.members') WHERE value=${principal})`
-const appliesTo = (scope: string, principal: string) =>
+const appliesTo = (scope: string, principal: string, table = 'iw_send_policy_scopes') =>
   `(${memberOf(scope,principal)} OR (${scope}.kind='profile' AND EXISTS(
-    SELECT 1 FROM iw_send_policy_scopes g WHERE g.kind='group'
+    SELECT 1 FROM ${table} g WHERE g.kind='group'
     AND json_extract(g.data,'$.profileId')=${scope}.id AND ${memberOf('g',principal)})))`
+const profilePermission = (permission: keyof SenderPermissions, principal: string, table = 'iw_send_policy_scopes') =>
+  `EXISTS(SELECT 1 FROM ${table} s WHERE s.kind='profile'
+    AND json_type(s.data,'$.permissions.${permission}')='true' AND ${appliesTo('s',principal,table)})`
+
+function holdUnsentBulkRows(env: Env) {
+  // Record the hold in the same write as the revocation, even if permission returns before the next release.
+  return env.DB.prepare(`UPDATE iw_bulk_batches AS b SET state='held' WHERE state='approved'
+    AND EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=b.owner AND o.role='member' AND ${memberRoleSql('o.id')}='sender')
+    AND NOT ${profilePermission('bulkSend','b.owner')}
+    AND EXISTS(SELECT 1 FROM json_each(b.validation_json) v WHERE v.type='null' AND NOT EXISTS(
+      SELECT 1 FROM iw_bulk_rows r LEFT JOIN iw_envelopes e ON e.id=r.envelope_id
+      WHERE r.batch_id=b.id AND r.row_number=v.key AND (
+        e.id IS NULL OR (json_extract(e.data,'$.status')!='prepared' AND json_type(e.data,'$.scheduled') IS NULL)
+      )
+    ))`)
+}
+
+function suspendNarrowedKeys(env: Env, after: SendPolicyScope, before?: SendPolicyScope) {
+  return env.DB.prepare(`WITH previous_scopes AS (
+    SELECT id,kind,data FROM iw_send_policy_scopes WHERE id!=?
+    UNION ALL SELECT ?,?,? WHERE ? IS NOT NULL
+  )
+  UPDATE iw_api_keys AS k SET suspended_at=?,version=version+1
+  WHERE k.member_role='sender' AND k.suspended_at IS NULL AND k.revoked_at IS NULL
+    AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value IN ('envelopes:prepare','envelopes:send'))
+    AND ${profilePermission('templatesOnly','k.member_id')}
+    AND NOT ${profilePermission('templatesOnly','k.member_id','previous_scopes')}`)
+    .bind(after.id,after.id,before?.kind??null,before?JSON.stringify(before):null,before?.id??null,after.at)
+}
 
 /** Match the complete current membership set, including a scope assigned concurrently with a release. */
 export async function principalScopes(env: Env, principal: string) {
@@ -72,4 +105,29 @@ export async function principalScopes(env: Env, principal: string) {
   const list = rows.map(row => JSON.parse(row.data) as SendPolicyScope)
   const fence: Guard = {sql:`COALESCE((SELECT group_concat(id||':'||version,',') FROM (SELECT s.id,s.version ${current})),'')=?`,values:[principal,list.map(scope=>`${scope.id}:${scope.version}`).join(',')]}
   return {list,fence}
+}
+
+export function senderPermissions(role: string, scopes: SendPolicyScope[]): SenderPermissions {
+  if (role === 'owner' || role === 'admin') return {templatesOnly:false,bulkSend:true}
+  return {
+    templatesOnly: role === 'sender' && scopes.some(scope => scope.permissions?.templatesOnly),
+    bulkSend: role === 'sender' && scopes.some(scope => scope.permissions?.bulkSend),
+  }
+}
+
+export async function adHocPreparationGuard(env: Env, actor: Actor): Promise<Guard[]> {
+  if (actor.role !== 'sender') return []
+  const {list,fence} = await principalScopes(env,actor.id)
+  if (senderPermissions(actor.role,list).templatesOnly) throw templatesOnlyRefusal()
+  return [fence]
+}
+
+export const templatesOnlyRefusal = () =>
+  new Refusal('Your sender profile requires an existing template. Open Templates to prepare an envelope.',403,'templates_only')
+
+// The approving session may be gone when a scheduled send or internal approval releases.
+export async function sendingRole(env: Env, principal: string) {
+  const roleSql = `SELECT CASE WHEN o.role='member' THEN ${memberRoleSql('o.id')} ELSE o.role END AS role FROM oa_operators o WHERE o.id=? AND o.status='active'`
+  const role = await env.DB.prepare(roleSql).bind(principal).first<string>('role')
+  return {role:role ?? '',fence:{sql:`COALESCE((${roleSql}),'')=?`,values:[principal,role ?? '']} satisfies Guard}
 }

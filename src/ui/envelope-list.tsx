@@ -69,6 +69,6 @@ export function EnvelopeTable({ envelopes, actor, selected, onSelect }: { envelo
   </div>
 }
 
-export function EmptyEnvelopes({ actor, filtered, onPrepare }: { actor: Actor; filtered?: string; onPrepare: () => void }) {
-  return <div className="iw-empty"><Roundel size={72} />{filtered ? <h3>{filtered}</h3> : <><h3>Your first agreement starts here.</h3><p>Upload a PDF and choose who signs first. Saved envelopes wait for human approval.</p>{canEdit(actor) && <button className="iw-primary" onClick={onPrepare}>Prepare an envelope</button>}</>}</div>
+export function EmptyEnvelopes({ actor, filtered, onPrepare, onTemplates }: { actor: Actor; filtered?: string; onTemplates: () => void; onPrepare: () => void }) {
+  return <div className="iw-empty"><Roundel size={72} />{filtered ? <h3>{filtered}</h3> : <><h3>Your first agreement starts here.</h3>{actor.senderPermissions?.templatesOnly ? <><p>Your sender profile uses existing templates.</p><button className="iw-primary" onClick={onTemplates}>Browse templates</button></> : <><p>Upload a PDF and choose who signs first. Saved envelopes wait for human approval.</p>{canEdit(actor) && <button className="iw-primary" onClick={onPrepare}>Prepare an envelope</button>}</>}</>}</div>
 }

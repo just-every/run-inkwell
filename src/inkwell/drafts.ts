@@ -1,3 +1,4 @@
+import { adHocPreparationGuard } from './send-policy-scopes'
 import {watermark} from './test-mode'
 import { configurePayment } from './payment-authority'
 import { parsePaymentRequirement, samePaymentRequirement, type PaymentRequirement } from './payment-requirement'
@@ -133,8 +134,9 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
   insist(!before.imported && before.status === 'prepared', 'Only a draft that has not been approved can be edited.', 409)
   // ROUTE-004: a draft waiting for internal approval is locked; a rejected one keeps its rejection until it is sent again.
   insist(before.internalApproval?.state !== 'pending', 'This envelope is waiting for internal approval and cannot be edited.', 409)
+  const guards = await adHocPreparationGuard(env,context.actor)
   const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor)
-  const after: Envelope = { ...(before.microsoftSource ? {microsoftSource:structuredClone(before.microsoftSource)} : {}), folderId:before.folderId,id: before.id, version: before.version, status: 'prepared', createdAt: before.createdAt, createdBy: before.createdBy, ...(before.sendHold ? { sendHold: before.sendHold } : {}), ...(before.template ? { template: before.template } : {}), ...(before.templates ? { templates: structuredClone(before.templates) } : {}), ...(before.approvalRules ? { approvalRules: structuredClone(before.approvalRules) } : {}), ...(before.copiedFrom ? { copiedFrom: before.copiedFrom } : {}), ...(before.approvalRule ? { approvalRule: before.approvalRule } : {}), ...(before.internalApproval ? { internalApproval: before.internalApproval } : {}), events: structuredClone(before.events), ...(before.supplements ? { supplements: structuredClone(before.supplements) } : {}), ...draft }
+  const after: Envelope = { ...(before.microsoftSource ? {microsoftSource:structuredClone(before.microsoftSource)} : {}), folderId:before.folderId,id: before.id, version: before.version, status: 'prepared', createdAt: before.createdAt, createdBy: before.createdBy, ...(before.sendHold ? { sendHold: before.sendHold } : {}), ...(before.bulkBatch ? { bulkBatch: before.bulkBatch } : {}), ...(before.template ? { template: before.template } : {}), ...(before.templates ? { templates: structuredClone(before.templates) } : {}), ...(before.approvalRules ? { approvalRules: structuredClone(before.approvalRules) } : {}), ...(before.copiedFrom ? { copiedFrom: before.copiedFrom } : {}), ...(before.approvalRule ? { approvalRule: before.approvalRule } : {}), ...(before.internalApproval ? { internalApproval: before.internalApproval } : {}), events: structuredClone(before.events), ...(before.supplements ? { supplements: structuredClone(before.supplements) } : {}), ...draft }
   await appendEvent(after, 'envelope.updated', context.actor.id, draftDetail(draft))
   const result = { id: after.id }
   await commitEnvelope(env, before, after, context.actor, [
@@ -142,7 +144,7 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
     env.DB.prepare("DELETE FROM iw_blobs WHERE envelope_id=? AND kind GLOB 'document-[0-9]*'").bind(after.id), ...await documentWrites(env,after.id,originals),...consumedUploadWrites(env,input),
     env.DB.prepare(`DELETE FROM iw_access_codes WHERE envelope_id=?${accessCodes.some(code => code === 'keep') ? ` AND signer NOT IN (${accessCodes.flatMap((code, i) => code === 'keep' ? [i] : []).join(',')})` : ''}`).bind(after.id),
     ...await accessCodeWrites(env, after.id, accessCodes),
-    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)])
+    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)],guards)
   await readBlob(env.DB, after.id, 'original', after.originalSha256)
   return result
 }
