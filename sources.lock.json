@@ -2218,7 +2218,7 @@
       "executable": false
     },
     "src/inkwell/door/agreement-events.ts": {
-      "sha256": "1bf9ed862d20e27b3f2229d7b14ebacc201b741c2ef56f599d3c691573200f4b",
+      "sha256": "bbe9a521482f4a99b5cef268061241cbdecd4cd67fb488df531641a347fa8bd0",
       "executable": false
     },
     "src/inkwell/door/agreements.ts": {
@@ -2490,7 +2490,7 @@
       "executable": false
     },
     "src/inkwell/mail-readiness.ts": {
-      "sha256": "6b23a998f61bdb0f58f5f516126c623991fffbdbe716745f216ef11e17b6cf50",
+      "sha256": "0fd27ce9b2ff9771ffe52c4a45bd6781f98dc497f1680ce398f8862ef83a6489",
       "executable": false
     },
     "src/inkwell/mail.ts": {
@@ -2506,7 +2506,7 @@
       "executable": false
     },
     "src/inkwell/members.ts": {
-      "sha256": "76df157bcd10ad85a67bc6c4a2e911e1c652fc17eb0aabba205f0248599c2ac1",
+      "sha256": "cbadb93fc74be73589192ac91cd60bb0a59efc24b81d1c8cf69b286dbbe00791",
       "executable": false
     },
     "src/inkwell/microsoft-graph.ts": {
@@ -6434,7 +6434,7 @@
       "executable": false
     },
     "tests/journeys/member-transfer.mjs": {
-      "sha256": "ae1be9d82e140cc49ea906b6b39e52d5116ee476ac8060fb5276aae8910011b8",
+      "sha256": "c5ae417f203173bdfbd399921cc60d53311a8a29e4d2fd3c2351303cf02fa3aa",
       "executable": false
     },
     "tests/journeys/mobile-sending.mjs": {
@@ -6518,7 +6518,7 @@
       "executable": false
     },
     "tests/journeys/two-factor.mjs": {
-      "sha256": "8ad324a7b94ff12f6095ec8750482301907c4251af18149b95d745a722590119",
+      "sha256": "e22d9f188f04938342ee2f26e502f104bfb77437d708483b9e7fd00b7f53d625",
       "executable": false
     },
     "tests/journeys/word-upload.mjs": {

@@ -33,7 +33,11 @@ async function certificateText(bytes) {
 
 export async function twoFactorJourney() {
   // Chromium's RP ID is a domain, so use a named loopback origin.
-  const app = await startInkwellWithMail({ localhost: true })
+  const app = await startInkwellWithMail({ localhost: true, firstInvitationSent: false,
+    networkEdge: request => {
+      if (new URL(request.url).hostname === 'cloudflare-dns.com') return Response.json({ Status: 3 })
+    },
+  })
   try {
     const ownerContext = await app.browser.newContext()
     await ownerContext.addCookies([app.ownerCookie()])
@@ -109,6 +113,19 @@ export async function twoFactorJourney() {
     assert.deepEqual(policyAudit.entries[0].before, { required: false })
     assert.deepEqual(policyAudit.entries[0].after, { required: true })
     assert.equal(policyAudit.entries[0].actorId, (await json(owner, '/auth/session')).operatorId)
+
+    // Mail readiness makes its own write fence using the verified owner session.
+    await owner.goto(app.origin + '/setup/mail')
+    await owner.getByLabel('SPF records').fill('TXT send.harbour.example v=spf1 include:mail-provider.example -all')
+    await owner.getByLabel('DKIM records').fill('TXT provider._domainkey.harbour.example p=c3ludGhldGljLXB1YmxpYy1rZXk=')
+    await owner.getByLabel('DMARC records').fill('TXT _dmarc.harbour.example v=DMARC1; p=quarantine')
+    await owner.getByRole('button', { name: 'Save records and check DNS' }).click()
+    await expect(owner.getByText('TXT send.harbour.example v=spf1 include:mail-provider.example -all', { exact: true })).toBeVisible()
+    await owner.getByLabel('Reason', { exact: true }).fill('The provider has already verified the sending domain.')
+    await owner.getByRole('checkbox', { name: /Allow production invitations/ }).check()
+    await owner.getByRole('button', { name: 'Record override' }).click()
+    await expect(owner.getByText(/An owner override allows the first production invitation/)).toBeVisible()
+
     await app.call('/api/inkwell', { cookie: oldMember, status: 401 })
     await app.call(factor + '/policy', { body: { required: false }, cookie: oldMember, status: 403 })
     await totpPage.goto(app.origin + '/app?factor=required')

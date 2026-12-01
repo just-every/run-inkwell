@@ -1,5 +1,6 @@
 import { checkSendingDns, mailFromDomain, sendingDnsRecords, type SendingDnsCheck } from '../mail-doctor.server.mjs'
 import type { Session } from '../modules/operator-auth/index.mjs'
+import type { SecondFactor } from '../modules/operator-auth-two-factor/index.mjs'
 import { insist, now, Refusal, type Env } from './model'
 import { atomic, roleGuard } from './storage'
 
@@ -56,12 +57,12 @@ export async function requireInvitationReadiness(env: MailBindings) {
   if (!await invitationReady(env)) throw new Refusal(mailReadinessMessage, 409, 'mail_not_ready')
 }
 
-export async function saveMailReadiness(env: MailBindings, session: Session, form: FormData) {
+export async function saveMailReadiness(env: MailBindings, session: Session & { secondFactor?: SecondFactor }, form: FormData) {
   const sender = sendingDomain(env)
   insist(sender, 'Configure a production mail provider and From address first.', 409)
   const { id, email, displayName, role, version } = session.operator
   insist(role === 'owner', 'Only the owner can change mail readiness.', 403)
-  const owner = roleGuard({ id, name: displayName, email, role, version, sessionId: session.id }, ['owner'])
+  const owner = roleGuard({ id, name: displayName, email, role, version, sessionId: session.id, sessionSecondFactor: session.secondFactor }, ['owner'])
   if (form.get('action') === 'records') {
     let records: ReturnType<typeof sendingDnsRecords>
     try {

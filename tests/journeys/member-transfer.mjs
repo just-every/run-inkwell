@@ -83,6 +83,7 @@ try {
   assert.equal(await newOwner.locator(`option[value="${viewer.id}"]`).count(), 0)
   await sender.selectOption(departing.id)
   await newOwner.selectOption(successor.id)
+  const lastBeforeTransfer = await app.db.prepare('SELECT max(sequence) FROM agent_door_events').first('max(sequence)')
   const sent = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/inkwell/commands')
   await page.getByRole('button', { name: 'Transfer work', exact: true }).click()
   await page.getByText('Transferred 2 envelopes and 1 template to Sam Sender.', { exact: true }).waitFor()
@@ -90,6 +91,9 @@ try {
   const replay = (await app.call('/api/inkwell/commands', { body: (await sent).postDataJSON(), cookie: admin.cookie })).value.result
   assert.deepEqual(replay, { envelopes: 2, templates: 1 })
   await command(admin.cookie, 'member.transfer_work', transfer, 409)
+  const { results: changedRows } = await app.db.prepare('SELECT event FROM agent_door_events WHERE sequence>? ORDER BY sequence').bind(lastBeforeTransfer).all()
+  const changedAgreements = changedRows.map(row => JSON.parse(row.event))
+  assert.deepEqual(changedAgreements.map(event => event.uri), cases.map(item => `inkwell://agreement/${item.id}`).sort())
 
   const before = { ownerId: departing.id }, after = { ownerId: successor.id }
   for (const [index, item] of cases.entries()) {
@@ -102,6 +106,9 @@ try {
     assert.equal(changes.length, 1)
     assert.equal(changes[0].actor, admin.id)
     assert.deepEqual(changes[0].detail, { before, after })
+    const change = changedAgreements.find(event => event.uri === `inkwell://agreement/${item.id}`)
+    assert.deepEqual(change, { id: change.id, uri: change.uri, type: 'agreement.updated',
+      version: envelope.version, status: envelope.status, actor: { kind: 'person', person: { id: admin.id, name: admin.name } }, at: changes[0].at })
     assert.equal(envelope.events.find(event => event.action === 'envelope.prepared').actor, departing.id)
     assert.equal(app.mail(item.email, 'Please sign:').id, item.invitationId, 'the original invitation is still the latest one')
     const signing = index === 0 ? firstSession : await app.verify(item.email)

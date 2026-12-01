@@ -19,10 +19,9 @@ function eventActor(source: AuditEvent | undefined, actor: Actor | null): EventA
   return { kind: 'business' }
 }
 
-export function agreementEventWrite(db: D1Database, before: Envelope | null, after: Envelope, actor: Actor | null) {
-  const source = after.events[before?.events.length ?? 0]
+export function agreementChangeEvent(before: Pick<Envelope, 'status'> | null, after: Pick<Envelope, 'id' | 'version' | 'status'>, actor: Actor | null, source?: AuditEvent): AgentEvent {
   const changed = before && before.status !== after.status
-  const event: AgentEvent = {
+  return {
     id: id(),
     uri: agreementUri(after.id),
     type: !before ? 'agreement.created' : changed ? 'agreement.status_changed' : 'agreement.updated',
@@ -32,7 +31,10 @@ export function agreementEventWrite(db: D1Database, before: Envelope | null, aft
     status: after.status,
     ...(changed ? { previousStatus: before.status } : {}),
   }
-  return eventWrite(db, event)
+}
+
+export function agreementEventWrite(db: D1Database, before: Envelope | null, after: Envelope, actor: Actor | null) {
+  return eventWrite(db, agreementChangeEvent(before, after, actor, after.events[before?.events.length ?? 0]))
 }
 
 export function eraseAgreementEvents(db: D1Database, envelopeId: string) {

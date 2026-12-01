@@ -2,6 +2,7 @@ import { auditEvent, insist, now, text, type Env, type Envelope, type Actor } fr
 import { atomic, commandWrite, memberRoleSql, roleGuard, type Guard } from './storage'
 import type { CommandContext } from './envelopes'
 import { templateTransferWrites } from './templates'
+import { agreementChangeEvent } from './door/agreement-events'
 
 /** ACCESS-001 / ADMIN-001: Inkwell's roles over Base's accounts. Base's owner and admin keep their names; a Base member
  * is Inkwell's sender or viewer (viewer unless an owner or admin chose sender). Owners and admins act on and see every
@@ -65,8 +66,10 @@ export async function transferMemberWork(env: Env, context: CommandContext, inpu
   insist(await db.prepare(destination).bind(to).first(), 'Choose an active sender, admin or owner in this workspace.', 409)
 
   const { results: envelopes } = await db.prepare(`
-    SELECT e.id, e.version, COALESCE(json_extract(e.data,'$.events[#-1].hash'),'') AS head
-    FROM iw_envelopes e WHERE ${envelopeOwner}=?`).bind(from).all<{ id: string; version: number; head: string }>()
+    SELECT e.id, e.version, json_extract(e.data,'$.status') AS status,
+      COALESCE(json_extract(e.data,'$.events[#-1].hash'),'') AS head
+    FROM iw_envelopes e WHERE ${envelopeOwner}=? ORDER BY e.id`).bind(from)
+    .all<{ id: string; version: number; status: Envelope['status']; head: string }>()
   const at = now(), before = { ownerId: from }, after = { ownerId: to }
   const templates = await templateTransferWrites(env, from, to, actor.id, at)
   insist(envelopes.length || templates.count, 'This sender has no work to transfer.', 409)
@@ -81,10 +84,11 @@ export async function transferMemberWork(env: Env, context: CommandContext, inpu
   // Each record's hash uses its live chain head. Compare the snapshot in the same transaction
   // so a recipient signing concurrently cannot have their progress overwritten.
   for (let start = 0; start < envelopes.length; start += 200) {
-    const changes = JSON.stringify(await Promise.all(envelopes.slice(start, start + 200).map(async envelope => ({
-      id: envelope.id, version: envelope.version,
-      event: await auditEvent(envelope.head, 'envelope.ownership_transferred', actor.id, { before, after }, at),
-    }))))
+    const changes = JSON.stringify(await Promise.all(envelopes.slice(start, start + 200).map(async envelope => {
+      const event = await auditEvent(envelope.head, 'envelope.ownership_transferred', actor.id, { before, after }, at)
+      const agreement = agreementChangeEvent(envelope, { ...envelope, version: envelope.version + 1 }, actor, event)
+      return { id: envelope.id, version: envelope.version, event, agreement }
+    })))
     const match = "e.id=json_extract(change.value,'$.id')"
     guards.push({
       sql: `NOT EXISTS(SELECT 1 FROM json_each(?) change LEFT JOIN iw_envelopes e ON ${match}
@@ -98,6 +102,9 @@ export async function transferMemberWork(env: Env, context: CommandContext, inpu
       db.prepare(`UPDATE iw_envelopes AS e SET version=e.version+1,
         data=json_set(e.data,'$.createdBy',?,'$.version',e.version+1,'$.events[#]',json_extract(change.value,'$.event'))
         FROM json_each(?) change WHERE ${match}`).bind(to, changes),
+      db.prepare(`INSERT INTO agent_door_events(id,uri,event)
+        SELECT json_extract(value,'$.agreement.id'),json_extract(value,'$.agreement.uri'),json_extract(value,'$.agreement')
+        FROM json_each(?) ORDER BY CAST(key AS INTEGER)`).bind(changes),
     )
   }
   const result = { envelopes: envelopes.length, templates: templates.count }
