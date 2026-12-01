@@ -1,7 +1,8 @@
-import { AuthError, deny } from './errors.mjs';
-import { escapeHtml, securityHeaders } from './http.mjs';
-import { readInput, readParameters } from './input.mjs';
-import { pageResponse, settingsRefusalPage } from './page.mjs';
+import { AuthError, deny } from '../../modules/operator-auth/errors.mjs';
+import { escapeHtml, securityHeaders } from '../../modules/operator-auth/http.mjs';
+import { readInput, readParameters } from '../../modules/operator-auth/input.mjs';
+import { pageResponse, settingsRefusalPage } from '../../modules/operator-auth/page.mjs';
+import { scimAccounts } from './accounts.mjs';
 
 export const SCIM_SETTINGS = '/auth/settings/scim';
 const SCIM_BASE = '/scim/v2';
@@ -46,9 +47,10 @@ function listInput(url) {
 
 async function scimInput(request, schema) {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  const types = ['application/scim+json', 'application/json'];
-  if (!types.includes(type)) deny('unsupported_media_type', 415);
-  const input = await readInput(request, types);
+  if (!['application/scim+json', 'application/json'].includes(type)) deny('unsupported_media_type', 415);
+  const headers = new Headers(request.headers);
+  headers.set('Content-Type', 'application/json');
+  const input = await readInput(new Request(request, { headers }));
   if (!Array.isArray(input.schemas) || !input.schemas.includes(schema)) deny('invalid_input', 400);
   return input;
 }
@@ -94,13 +96,13 @@ const failures = {
   authority_changed: { detail: 'The user or provisioning credential changed. Retry with current values.' },
 };
 
-export async function scimUsersResponse(request, auth) {
+export async function scimUsersResponse(request, options) {
   const url = new URL(request.url), collection = url.origin + SCIM_USERS;
   const path = url.pathname.replace(/\/$/, '');
   const id = path === SCIM_USERS ? null : path.slice(SCIM_USERS.length + 1);
   const allow = id ? 'GET, PATCH' : 'GET, POST';
   try {
-    const scim = auth.scim;
+    const scim = scimAccounts(options);
     const digest = await scim.credential(request);
     if (id && !/^[0-9a-f-]{36}$/.test(id)) deny('scim_user_not_found', 404);
     if (request.method === 'GET') {
@@ -144,9 +146,10 @@ function settingsPage(request, branding, { enabled, token }) {
   });
 }
 
-export async function scimSettingsResponse(request, auth) {
-  const { scim, presentation } = auth;
+export async function scimSettingsResponse(request, { db, config, auth }) {
+  const { presentation, requireStepUp } = auth;
   try {
+    const scim = scimAccounts({ db, config, requireStepUp });
     const { enabled } = await scim.settings(request);
     if (['GET', 'HEAD'].includes(request.method)) return settingsPage(request, presentation, { enabled });
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...securityHeaders(), Allow: 'GET, HEAD, POST' } });

@@ -1,10 +1,14 @@
-import { constantEqual, opaqueToken, validToken } from '../crypto.mjs';
-import { deny } from '../errors.mjs';
-import { requireOrigin, requirePost } from '../http.mjs';
-import { normalizeEmail } from '../policy.mjs';
-import { displayName } from './admin.mjs';
-import { emailAllowed } from './roles.mjs';
-import { operatorStatusStatement } from './status.mjs';
+import { displayName } from '../../modules/operator-auth/accounts/admin.mjs';
+import { oaSessions } from '../../modules/operator-auth/accounts/oa.mjs';
+import { emailAllowed } from '../../modules/operator-auth/accounts/roles.mjs';
+import { writeOperatorStatus } from '../../modules/operator-auth/accounts/status.mjs';
+import { AuthStore } from '../../modules/operator-auth/accounts/store.mjs';
+import { configure } from '../../modules/operator-auth/config.mjs';
+import { constantEqual, opaqueToken, validToken } from '../../modules/operator-auth/crypto.mjs';
+import { deny } from '../../modules/operator-auth/errors.mjs';
+import { requireOrigin, requirePost } from '../../modules/operator-auth/http.mjs';
+import { normalizeEmail } from '../../modules/operator-auth/policy.mjs';
+import { bindPolicyActor } from '../../modules/operator-auth/scheduled/fence.mjs';
 
 const users = `FROM oa_scim_users u JOIN oa_operators o ON o.id=u.operator_id
   WHERE o.role='member' AND o.status IN ('active','inactive')`;
@@ -15,7 +19,9 @@ const currentOwner = `SELECT o.id FROM oa_operators o LEFT JOIN oa_bootstrap b O
 
 // One configured IdP per installation. Only SCIM-created accounts are managed
 // here, and current native roles and versions are checked on every mutation.
-export function scimAccounts({ config, store, clock, authenticate, requireFreshProof, hash }) {
+export function scimAccounts({ db, config: input, requireStepUp }) {
+  const config = configure(input), store = new AuthStore(db), clock = Date.now;
+  const { authenticate, hash } = oaSessions({ config, store, clock });
   async function owner(request) {
     if (request.headers.has('authorization')) deny('owner_required', 403);
     const actor = await authenticate(request);
@@ -51,7 +57,7 @@ export function scimAccounts({ config, store, clock, authenticate, requireFreshP
     async configure(request, enabled) {
       requirePost(request, config);
       const actor = await owner(request);
-      await requireFreshProof(actor);
+      await requireStepUp(request, 'credentials:mint');
       const token = enabled ? opaqueToken() : null;
       const digest = token ? await hash('scim', token) : null;
       const fence = store.actorFence(actor, clock());
@@ -99,14 +105,14 @@ export function scimAccounts({ config, store, clock, authenticate, requireFreshP
       const target = await find(digest, id);
       const status = active ? 'active' : 'inactive';
       if (target.status === status) return target;
-      const fence = {
+      const actor = { operator: target };
+      bindPolicyActor(actor, () => ({
         sql: `${credentialFence} AND role='member' AND EXISTS(SELECT 1 FROM oa_scim_users WHERE operator_id=?)`,
         args: [digest, id],
-      };
+      }));
       // The native status trigger advances the account version atomically.
       // Every prior session and outstanding sign-in proof then fails its fence.
-      const [sql, args] = operatorStatusStatement(target, status, fence);
-      if (!await store.first(sql, args)) deny('authority_changed', 409);
+      await writeOperatorStatus(store, actor, target, status, clock());
       return { ...target, status };
     },
   };
