@@ -42,29 +42,37 @@ export type PdfPassage = { page: number; text: string; heading?: string }
 export type PdfTextReader = { source: string | Uint8Array; read: () => Promise<PdfPassage[]> }
 export const pdfPageAnchor = (page: number) => `iw-document-page-${page + 1}`
 type Props = { language?: SigningLanguage; source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; onTextReader?: (reader: PdfTextReader | null) => void; toolbar?: ReactNode }
-function Page({ language, page, index, fields, values, activeField, onPlace, editing, anchor }: { page: PDFPageProxy; index: number; anchor?: string } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
+function Page({ language, page, index, fields, values, activeField, onPlace, editing, anchor, enabled, onFirstDraw }: { page: PDFPageProxy; index: number; anchor?: string; enabled: boolean; onFirstDraw?: (ready: boolean) => void } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
   const t = localized(language)
   const canvas = useRef<HTMLCanvasElement>(null)
   const container = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(600)
+  const [width, setWidth] = useState(0)
   const [visible, setVisible] = useState(false)
   const [error, setError] = useState('')
   const [rendered, setRendered] = useState(false)
+  const shouldDraw = enabled && (index === 0 || visible)
   useEffect(() => { if (!container.current) return; const observer = new ResizeObserver(entries => setWidth(Math.max(100, entries[0].contentRect.width))); observer.observe(container.current); return () => observer.disconnect() }, [])
   useEffect(() => { if (!container.current) return; const observer = new IntersectionObserver(entries => setVisible(entries[0].isIntersecting), { rootMargin: '600px' }); observer.observe(container.current); return () => observer.disconnect() }, [])
   useEffect(() => {
-    if (!canvas.current) return
-    if (!visible) { canvas.current.width = 1; canvas.current.height = 1; return }
+    if (!canvas.current || !width) return
+    if (!shouldDraw) { canvas.current.width = 1; canvas.current.height = 1; return }
     const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width })
     // SIGNX-001: drawn at the screen's pixel density (up to 3x) so text stays sharp on a phone.
     const ratio = Math.min(window.devicePixelRatio || 1, 3)
     const target = canvas.current; target.width = Math.ceil(viewport.width * ratio); target.height = Math.ceil(viewport.height * ratio)
     const task = page.render({ canvas: target, viewport, transform: [ratio, 0, 0, ratio, 0, 0] })
     // SIGNX-001: the first page drawn marks the signer's time to first page.
-    task.promise.then(() => { setRendered(true); if (!performance.getEntriesByName('iw-first-page').length) performance.mark('iw-first-page') }, () => {})
-    task.promise.catch((reason: Error) => { if (reason.name !== 'RenderingCancelledException') setError('Could not render this PDF page.') })
+    task.promise.then(() => {
+      setRendered(true)
+      if (!performance.getEntriesByName('iw-first-page').length) performance.mark('iw-first-page')
+      onFirstDraw?.(true)
+    }, (reason: Error) => {
+      if (reason.name === 'RenderingCancelledException') return
+      setError('Could not render this PDF page.')
+      onFirstDraw?.(true)
+    })
     return () => task.cancel()
-  }, [page, width, visible])
+  }, [page, width, shouldDraw, onFirstDraw])
   // SIGNX-001: the page holding the field the signer is on scrolls it into view, also when the page arrives after Next.
   useEffect(() => { if (activeField && fields?.some(field => field.id === activeField && field.page === index)) container.current?.querySelector(`[data-field-id="${CSS.escape(activeField)}"]`)?.scrollIntoView({ block: 'center' }) }, [activeField])
   const aspect = page.getViewport({ scale: 1 })
@@ -80,10 +88,11 @@ export function PdfViewer(props: Props) {
   const { source, onTextReader } = props
   const destroying = useRef<Promise<void>>(Promise.resolve())
   const [pages, setPages] = useState<PDFPageProxy[]>([])
+  const [firstDraw, setFirstDraw] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     let disposed = false; let loadingTask: PDFDocumentLoadingTask | undefined
-    setPages([]); setError('')
+    setPages([]); setError(''); setFirstDraw(false)
     void (async () => {
       // A source replacement must finish releasing the shared worker before reusing its port.
       await destroying.current
@@ -101,7 +110,8 @@ export function PdfViewer(props: Props) {
     })().catch(() => { if (!disposed) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
     return () => { disposed = true; onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
   }, [source, onTextReader])
-  return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
+  // Finish page one before other nearby pages can compete for the renderer.
+  return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} enabled={index === 0 || firstDraw} onFirstDraw={index === 0 ? setFirstDraw : undefined} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
 
 const sectionHeading = /^(?:\d+(?:\.\d+)*[.)]?\s+)?\p{Lu}[\p{L}\p{M}-]*(?:\s+[\p{L}\p{M}-]+){0,3}[.:]?$/u
