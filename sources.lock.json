@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "d089a639d9e6d52af0104d198e02df12ba8d15f026292cf6ce8cc4f64d3d0055",
+      "sha256": "38cfb459b24d1b941057d755936855174602c6be9f1782bf75b8f9c02af3b223",
       "executable": false
     },
     "docs/bulk-send.md": {
@@ -921,11 +921,11 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "8af2b1adb2179f49ea0c8f9911387c32af59a27fc6ff5218e023350ffc9bddc6",
+      "sha256": "4d9bc9783dbc469054f7c65d2b211730cffc90d5b5634b6d8f453face5b8f8e1",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "2a470bc19b3b3c34310bf0d34bf3450a74b1c54c9282ed88cf70113fa7ba8b71",
+      "sha256": "099a8d196eb6e9bb11f6410b47d5c8b7600098535f5c27162b8682e50905d4b9",
       "executable": false
     },
     "RUN-LOCALLY.md": {

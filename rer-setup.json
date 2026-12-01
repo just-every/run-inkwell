@@ -36,7 +36,7 @@
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "This address identifies the owner. For local development, use the private link printed by rer dev.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",
@@ -97,12 +97,12 @@
         },
         {
           "value": "development",
-          "label": "Local development outbox only"
+          "label": "Suppress email for local development"
         }
       ],
       "group": "mail",
       "localDefault": "development",
-      "help": "Choose a configured provider for hosting, or turn email off and use rer signin for owner access. The local outbox is available only during local development."
+      "help": "Choose a configured provider for hosting, or turn email off and use rer signin for owner access. Local development mail is suppressed."
     },
     {
       "name": "MAIL_FROM",

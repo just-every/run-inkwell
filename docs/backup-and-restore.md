@@ -78,7 +78,9 @@ the envelope was erased.
 An older backup cannot know about a later erasure. After erasing anything, download a new
 full archive and keep it: it carries the erasure journal. When you restore an older backup,
 attach that newer archive as **Later erasure archive** in the corresponding restore controls (or, from the command line, pass it
-with `--journal`) so the erased envelope is not restored:
+with `--journal`) so the erased envelope is not restored. For the CLI, place
+private, mode-0600 copies of both archives under the destination checkout's
+`exports/` directory.
 
 ```sh
 rer import --input exports/older.rer --journal exports/newer.rer --yes
