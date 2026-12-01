@@ -1,18 +1,31 @@
 // ACCESS-001: owners and admins choose whether each member is a sender (prepares, sends and voids their own envelopes,
 // and sees only those) or a viewer (reads every envelope). Owners and admins themselves are managed in Base.
 import { useState } from 'react'
-import { command, type DepartingSender, type Person } from './types'
+import { command, request, type DepartingSender, type Person } from './types'
 import { ErrorNotice, useAction } from './feedback'
 import { roleLabel } from './shell'
 
 export function PeopleRoles({ people, departingSenders, refresh }: { people: Person[]; departingSenders: DepartingSender[]; refresh: () => Promise<void> }) {
   const action = useAction()
+  const [deactivating, setDeactivating] = useState('')
   return <section className="iw-panel iw-stack"><h2>People</h2>
     <p className="iw-muted">Senders prepare, send and void their own envelopes and see only those. Viewers read every envelope and change none. Owners and admins act on every envelope.</p>
     <ErrorNotice error={action.error} />
     <dl className="iw-account">{people.map(person => <div key={person.id} style={{ display: 'contents' }}><dt>{person.name || person.email}<br /><small className="iw-muted">{person.email}</small></dt><dd>{['sender', 'viewer'].includes(person.role)
       ? <label><span className="iw-sr">Role for {person.email}</span><select value={person.role} disabled={action.busy} onChange={event => { const role = event.target.value; void action.run(async () => { await command('member.role', { operatorId: person.id, role }); await refresh() }) }}><option value="sender">Sender</option><option value="viewer">Viewer</option></select></label>
-      : roleLabel[person.role] ?? person.role}</dd></div>)}</dl>
+      : roleLabel[person.role] ?? person.role}
+      {person.role === 'sender' && <div className="iw-stack">{deactivating === person.id ? <>
+        <p>This ends {person.name || person.email}’s workspace access. Recipients can keep using their current signing links.</p>
+        <div className="iw-actions">
+          <button type="button" disabled={action.busy} onClick={() => void action.run(async () => {
+            await request('/auth/operator/status', { operatorId: person.id, status: 'inactive' })
+            setDeactivating('')
+            await refresh()
+          })}>Confirm deactivation</button>
+          <button type="button" disabled={action.busy} onClick={() => setDeactivating('')}>Cancel</button>
+        </div>
+      </> : <button type="button" className="iw-fit" aria-label={`Deactivate ${person.email}`} disabled={action.busy} onClick={() => setDeactivating(person.id)}>Deactivate</button>}</div>}
+    </dd></div>)}</dl>
     <TransferWork people={people} departingSenders={departingSenders} refresh={refresh} />
   </section>
 }

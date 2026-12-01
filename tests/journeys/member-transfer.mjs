@@ -19,18 +19,22 @@ try {
   const departing = await invite('Alex Sender', 'alex@harbour.example', 'member')
   const successor = await invite('Sam Sender', 'sam@harbour.example', 'member')
   const viewer = await invite('Val Viewer', 'val@harbour.example', 'member')
-  for (const { id } of [departing, successor]) await app.command('member.role', { operatorId: id, role: 'sender' })
+  const colleague = await invite('Cory Sender', 'cory@harbour.example', 'member')
+  for (const { id } of [departing, successor, colleague]) await app.command('member.role', { operatorId: id, role: 'sender' })
 
   const pdf = await PDFDocument.create()
   pdf.addPage([612, 792])
+  const folder = await command(departing.cookie, 'template.folder_create', { name: 'Harbour agreements' })
   const definition = {
     title: 'Harbour departure agreement',
     filename: 'agreement.pdf',
+    folderId: folder.id,
     pdfBase64: Buffer.from(await pdf.save()).toString('base64'),
     roles: [{ role: 'Client', order: 1 }],
     fields: [{ id: 'signature', label: 'Client signature', type: 'signature', signer: 0, page: 0, x: .1, y: .3, width: .4, height: .06 }],
   }
   const template = await command(departing.cookie, 'template.save', definition)
+  await command(departing.cookie, 'template.share', { id: template.id, email: colleague.email, access: 'use' })
   const listTemplates = async (cookie, filter = '') => (await app.call('/api/inkwell/templates' + filter, { cookie })).value.templates
   assert.equal((await listTemplates(successor.cookie)).length, 0)
   const detail = async (cookie, id, status = 200) => (await app.call('/api/inkwell/envelopes/' + id, { cookie, status })).value.envelope
@@ -50,20 +54,30 @@ try {
   const transfer = { from: departing.id, to: successor.id }
   await command('', 'member.transfer_work', transfer, 401)
   await command(admin.cookie, 'member.transfer_work', transfer, 409)
-  await app.call('/auth/operator/status', { body: { operatorId: departing.id, status: 'inactive' }, cookie: app.owner })
-  await command(successor.cookie, 'member.transfer_work', transfer, 403)
-  await command(admin.cookie, 'member.transfer_work', { ...transfer, to: viewer.id }, 409)
-  await command(admin.cookie, 'member.transfer_work', { ...transfer, to: departing.id }, 409)
-  await command(admin.cookie, 'member.transfer_work', { ...transfer, to: crypto.randomUUID() }, 409)
-  await detail(departing.cookie, cases[0].id, 401)
+  await app.call('/auth/operator/status', { body: { operatorId: departing.id, status: 'inactive' }, cookie: successor.cookie, status: 403 })
 
-  const context = await app.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const context = await app.browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: true })
   const [cookieName, cookieValue] = admin.cookie.split('=')
   await context.addCookies([{ name: cookieName, value: cookieValue, url: app.origin }])
   const page = await context.newPage()
   await page.goto(app.origin + '/app')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Deactivate ' + departing.email }).click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await detail(departing.cookie, cases[0].id)
+  await page.getByRole('button', { name: 'Deactivate ' + departing.email }).click()
+  await page.getByRole('button', { name: 'Confirm deactivation' }).click()
   await page.getByRole('heading', { name: 'Transfer a departing sender’s work' }).waitFor()
+
+  await command(successor.cookie, 'member.transfer_work', transfer, 403)
+  await command(viewer.cookie, 'member.transfer_work', transfer, 403)
+  assert.equal((await app.call('/api/inkwell', { cookie: colleague.cookie })).value.departingSenders, undefined)
+  await command(admin.cookie, 'member.transfer_work', { ...transfer, to: viewer.id }, 409)
+  await command(admin.cookie, 'member.transfer_work', { ...transfer, to: departing.id }, 409)
+  await command(admin.cookie, 'member.transfer_work', { ...transfer, to: crypto.randomUUID() }, 409)
+  await detail(departing.cookie, cases[0].id, 401)
+
+  await page.setViewportSize({ width: 390, height: 844 })
   const sender = page.getByLabel('Deactivated sender'), newOwner = page.getByLabel('New owner')
   assert.deepEqual(await sender.locator('option').allTextContents(), ['Choose a sender', 'Alex Sender (alex@harbour.example)'])
   assert.equal(await newOwner.locator(`option[value="${viewer.id}"]`).count(), 0)
@@ -106,10 +120,13 @@ try {
   assert.equal(app.sent().filter(message => message.to.includes(successor.email) && message.subject.startsWith('Completed:')).length, 2)
   assert.equal(app.mail(departing.email, 'Completed:'), undefined)
 
-  const owned = (await listTemplates(successor.cookie, '?folder=personal')).find(item => item.id === template.id)
+  const owned = (await listTemplates(successor.cookie, '?folder=' + folder.id)).find(item => item.id === template.id)
   assert.equal(owned?.createdBy, successor.id)
   assert.equal(owned?.access, 'manage')
   assert.equal(owned?.version, template.version)
+  assert.equal(owned?.folder.id, folder.id)
+  assert.deepEqual(owned?.shares.map(share => [share.operatorId, share.access]), [[colleague.id, 'use']])
+  assert.equal((await listTemplates(colleague.cookie))[0]?.access, 'use')
   const reused = await command(successor.cookie, 'template.use', { id: template.id, recipients: [{ name: 'Jules Doe', email: 'jules@clients.example' }] })
   const draft = await detail(successor.cookie, reused.id)
   assert.equal(draft.status, 'prepared')
@@ -117,6 +134,17 @@ try {
   assert.equal(draft.fields[0].id, 'signature')
   await command(successor.cookie, 'envelope.approve', { id: reused.id, eligible: true })
   assert.ok(app.mail('jules@clients.example', 'Please sign:'))
+
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(new Date())
+  const reportsPath = '/api/inkwell/reports/envelopes?' + new URLSearchParams({ from: today, to: today })
+  for (const cookie of [admin.cookie, successor.cookie]) {
+    const { value: { senders } } = await app.call(reportsPath, { cookie })
+    assert.deepEqual(senders.map(({ id, sent, completed }) => ({ id, sent, completed })), [
+      { id: departing.id, sent: 2, completed: 2 },
+      { id: successor.id, sent: 1, completed: 0 },
+    ])
+  }
+  assert.deepEqual((await app.call(reportsPath, { cookie: colleague.cookie })).value.senders, [])
 
   for (const [action, target, expectedAfter] of [
     ['template.ownership_transferred', 'template:' + template.id, after],
@@ -128,7 +156,27 @@ try {
     assert.deepEqual(entries[0].before, before)
     assert.deepEqual(entries[0].after, expectedAfter)
   }
-  console.log('ADMIN-002 People transfer preserved two original invitations, sent two completion notices and let the new owner reuse the template')
+
+  const { value: archive } = await app.call('/api/inkwell/archive', { cookie: app.owner })
+  const restored = await startInkwellWithMail()
+  try {
+    await restored.call('/api/inkwell/archive/restore', { body: { archive }, cookie: restored.owner })
+    for (const { id } of cases) {
+      const path = '/api/inkwell/envelopes/' + id
+      const { value: { envelope } } = await restored.call(path, { cookie: restored.owner })
+      assert.equal(envelope.createdBy, successor.id)
+      assert.deepEqual(envelope.events, (await detail(successor.cookie, id)).events)
+      assert.equal((await restored.call(path + '/verify', { cookie: restored.owner })).value.ok, true)
+    }
+    const { value: { templates } } = await restored.call('/api/inkwell/templates', { cookie: restored.owner })
+    const restoredTemplate = templates.find(item => item.id === template.id)
+    assert.equal(restoredTemplate?.createdBy, successor.id)
+    assert.equal(restoredTemplate?.version, owned.version)
+    assert.deepEqual(restoredTemplate?.fields, owned.fields)
+  } finally {
+    await restored.close()
+  }
+  console.log('ADMIN-002 People deactivation and transfer preserved two original invitations, completion notices, sender reports and reusable template custody')
 } catch (error) {
   await screenshots(app.browser, 'member-transfer')
   throw error

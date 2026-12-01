@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3f203192e715ee344474051649caa699550d472abb0adcbfcd09d4b510ffe7dc",
+      "sha256": "87e57bdb044d5de0fe39861eea9dc6987e40393db41f68379b15b192180e6960",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "30eee6610b1a184e174fb63ebc75c90676ef198ddbf621ce998c6ecd4980047f",
+      "sha256": "7db79bacee1ba01ca4d58b0a6d8f98301ff3bebe05bb4b892a7dc11650b04584",
       "executable": false
     },
     "DEMO.md": {
@@ -2485,7 +2485,7 @@
       "executable": false
     },
     "src/inkwell/reports.ts": {
-      "sha256": "90b7b72a47afdb31b67b64af5a07f2e5ab6847f5c8ad1f44a0463ad3f6d31135",
+      "sha256": "377b998df3d345f6d790d23fdf652f5ad80818f176517744ec7d4e548250ee43",
       "executable": false
     },
     "src/inkwell/resend.ts": {
@@ -5741,7 +5741,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "38ee2c909780d78dd53ae1ef122420de97b3fb89d009cd13acb0a029d4e2350f",
+      "sha256": "f979749a91de4948f10e065fceaaa1b617a617b10f04c9dee94d84922f9ff40e",
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
@@ -6093,7 +6093,7 @@
       "executable": false
     },
     "tests/journeys/member-transfer.mjs": {
-      "sha256": "5a3c0fbd5aa9d3bf6d4b958350746fb2efc614acf823d7d1e68904706ac54292",
+      "sha256": "64826e0de1dbd7b28fd01efcf6093fc37d27e1fb1874910e5f75583b29573673",
       "executable": false
     },
     "tests/journeys/mobile-sending.mjs": {

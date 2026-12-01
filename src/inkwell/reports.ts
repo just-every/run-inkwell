@@ -34,7 +34,11 @@ export async function envelopeReport(env: Env, actor: Actor, params: URLSearchPa
   insist(from < to, 'The range must end on or after the day it starts.')
   insist(Date.parse(to) - Date.parse(from) <= reportLimitDays * 86_400_000 + 3_600_000, `Report on at most ${reportLimitDays} days at a time.`)
   const at = (action: string) => `(SELECT json_extract(v.value,'$.at') FROM json_each(e.data,'$.events') v WHERE json_extract(v.value,'$.action')='${action}' LIMIT 1)`
-  const facts = `SELECT json_extract(e.data,'$.template.id') AS templateId, json_extract(e.data,'$.template.title') AS templateTitle, json_extract(e.data,'$.createdBy') AS sender, ${at('envelope.approved')} AS sent, ${at('envelope.completed')} AS completed,
+  // The first transfer records the member who prepared the envelope. Current ownership still determines a sender's scope.
+  const sender = `COALESCE((SELECT json_extract(v.data,'$.detail.before.ownerId') FROM iw_events v
+    WHERE v.envelope_id=e.id AND json_extract(v.data,'$.action')='envelope.ownership_transferred' ORDER BY v.sequence LIMIT 1),
+    json_extract(e.data,'$.createdBy'))`
+  const facts = `SELECT json_extract(e.data,'$.template.id') AS templateId, json_extract(e.data,'$.template.title') AS templateTitle, ${sender} AS sender, ${at('envelope.approved')} AS sent, ${at('envelope.completed')} AS completed,
     (SELECT MIN(json_extract(s.value,'$.declinedAt')) FROM json_each(e.data,'$.signers') s) AS declined,
     CASE WHEN json_extract(e.data,'$.status') IN ('awaiting_signature','expired') AND json_extract(e.data,'$.expiresAt')<=?3 THEN json_extract(e.data,'$.expiresAt') END AS expired
     FROM iw_envelopes e WHERE json_extract(e.data,'$.testMode') IS NULL AND json_extract(e.data,'$.imported') IS NULL${actor.role === 'sender' ? ' AND json_extract(e.data,\'$.createdBy\')=?4' : ''}`
