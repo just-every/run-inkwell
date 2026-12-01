@@ -1,7 +1,8 @@
 import { Refusal } from './model'
 
 import { fileSharePoint } from './microsoft-graph'
-export type FilingProvider = 'box' | 'dropbox' | 'sharepoint' | 'google'
+import { fileChest, validChestId } from './chest'
+export type FilingProvider = 'box' | 'dropbox' | 'sharepoint' | 'google' | 'chest'
 type Json = Record<string, unknown>
 const failed = () => new Refusal('The filing provider could not verify the artifact. Retry manually.', 502, 'filing_provider_failed')
 const conflict = () => new Refusal('The filing destination contains a different artifact.', 409, 'filing_conflict')
@@ -94,12 +95,16 @@ async function dropbox(token: string, folder: string, name: string, bytes: Uint8
 }
 
 /** The caller supplies the same destination and deterministic filename on every manual retry. */
-export async function fileArtifact(provider: FilingProvider, token: string, folder: string, name: string, bytes: Uint8Array): Promise<{ id: string }> {
+export async function fileArtifact(provider: FilingProvider, token: string, folder: string, name: string, bytes: Uint8Array, origin?: string): Promise<{ id: string }> {
   try {
     if (provider === 'sharepoint') return await fileSharePoint(token, folder, name, bytes)
-    if (!['box', 'dropbox'].includes(provider) || typeof token !== 'string' || !token || /[\x00-\x20\x7f]/.test(token) ||
+    if (!['box', 'dropbox', 'chest'].includes(provider) || typeof token !== 'string' || !token || /[\x00-\x20\x7f]/.test(token) ||
         typeof name !== 'string' || !name || name.length > 255 || name.trim() !== name || ['.', '..'].includes(name) || /[\\/\x00-\x1f\x7f]/.test(name) ||
         typeof folder !== 'string' || !(bytes instanceof Uint8Array)) throw new Refusal('The filing destination is invalid.')
+    if (provider === 'chest') {
+      if (!origin || !validChestId(folder)) throw new Refusal('The Chest filing destination is invalid.')
+      return await fileChest(origin, token, folder, name, bytes)
+    }
     if (provider === 'box' ? !/^\d+$/.test(folder) : folder !== '' && folder !== '/' &&
         (!folder.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(folder) || folder.slice(1).split('/').some(part => !part || part === '.' || part === '..'))) {
       throw new Refusal('The filing destination is invalid.')

@@ -24,6 +24,7 @@ import { startSigningPayment, checkSigningPayment } from './payments'
 import { embedOrigins, changeEmbedOrigin, createEmbed, embedAudit } from './embedding'
 import { embedResponse } from './embed-response'
 import { filingView, saveFiling, retryFiling } from './filing'
+import { chestSource, chestSources, chestSourceReady } from './chest'
 import { startProviderAuth, checkProviderAuth, providerAuthView } from './provider-auth'
 import { usageView, setUsagePolicy } from './usage'
 import { envelopeFolders, changeFolder, changeEnvelopeFolder } from './envelope-folders'
@@ -199,6 +200,18 @@ api.post('/api/inkwell/google',async c=>{
  insist(body.kind==='attachment','Choose a Google source.')
  return c.json(await googleAttachment(c.env,body.id,body.attachmentId,actor.email))
 })
+api.get('/api/inkwell/chest/sources', async c => {
+ await requireActor(c.req.raw, c.env, ['owner','admin','sender'])
+ const cursor = c.req.query('cursor')
+ insist(cursor === undefined || cursor.length <= 1000, 'Choose a valid Chest page.')
+ return c.json(await chestSources(c.env, cursor))
+})
+api.post('/api/inkwell/chest/sources', async c => {
+ sameOrigin(c.req.raw, c.env)
+ await requireActor(c.req.raw, c.env, ['owner','admin','sender'])
+ const { id } = await readJson(c.req.raw, 4096)
+ return c.json(await chestSource(c.env, id))
+})
 api.get('/api/inkwell/filing',async c=>c.json(await filingView(c.env,await requireActor(c.req.raw,c.env,['owner','admin']))))
 api.post('/api/inkwell/filing',async c=>{
  sameOrigin(c.req.raw,c.env)
@@ -241,7 +254,7 @@ api.get('/api/inkwell/notices/reconciliation',async c=>{const actor=await requir
 api.post('/api/inkwell/notices/reconciliation',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner']);return c.json(await repairNoticeConnection(c.env,actor,object(await readJson(c.req.raw,4096))))})
 api.get('/api/inkwell/notices',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json(await activityFeed(c.env,actor,new URL(c.req.url).searchParams))})
 api.get('/api/inkwell/envelope-defaults/history',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return c.json({history:await envelopeDefaultHistory(c.env)})})
-api.get('/api/inkwell/envelope-defaults',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json({defaults:await envelopeDefaults(c.env),canConfigurePayments:['owner','admin'].includes(actor.role)})})
+api.get('/api/inkwell/envelope-defaults',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json({defaults:await envelopeDefaults(c.env),canConfigurePayments:['owner','admin'].includes(actor.role),chestSource:chestSourceReady(c.env)})})
 api.get('/api/inkwell/freeform-policy',async c=>{await requireActor(c.req.raw,c.env);return c.json({policy:await freeFormPolicy(c.env)})})
 // ADMIN-004: the per-source send policies, current versions and every saved version, for owners and admins.
 api.get('/api/inkwell/send-policy-scopes',async c=>{await requireActor(c.req.raw,c.env,['owner','admin']);return c.json({scopes:await Promise.all((await sendPolicyScopes(c.env)).map(async scope=>({...scope,policies:await Promise.all(sendSources.map(source=>sendPolicy(c.env,source,encodedScope(scope))))})))})})
