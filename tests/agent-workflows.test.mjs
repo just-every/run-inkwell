@@ -19,7 +19,16 @@ const question=async(h,id,kind,email,extra={})=>(await h.post('/api/inkwell/info
 const replyAddress=async(h,email)=>{const message=await h.mail(email,'Information needed:');assert.ok(message,'the specific question reached the approved person');return message.reply_to}
 
 test('Missing information: approved specific questions merge title and W-9 with authenticated sources; material terms are flagged and private custody survives restore',async()=>{
- const h=await harness({bindings}),original=await pdf()
+ const {promise:submitted,resolve:recordSubmission}=Promise.withResolvers()
+ const {promise:providerAcknowledged,resolve:acknowledge}=Promise.withResolvers()
+ const h=await harness({bindings,networkEdge:async request=>{
+  if(request.method!=='POST'||new URL(request.url).pathname!=='/emails')return
+  const message=await request.clone().json()
+  if(message.subject==='Information needed: Synthetic NDA'&&message.to.includes('client@clients.example')){
+   recordSubmission(message)
+   await providerAcknowledged
+  }
+ }}),original=await pdf()
  try{
   const id=(await h.command('envelope.prepare',{title:'Synthetic NDA',filename:'nda.pdf',pdfBase64:original.toString('base64'),signers:[{name:'Client Signer',email:'client@clients.example'}],fields:[{id:'sig',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.7,width:.4,height:.06},{id:'title',label:'Signer title',type:'title',signer:0,page:0,x:.1,y:.5,width:.4,height:.05},{id:'price',label:'Price',type:'text',prefill:{value:'1500',source:'Sender'},signer:0,page:0,x:.1,y:.4,width:.4,height:.05}]})).result.id
   assert.deepEqual((await view(h,id)).missing,[{kind:'title',fieldId:'title',signer:0},{kind:'w9'}])
@@ -30,9 +39,12 @@ test('Missing information: approved specific questions merge title and W-9 with 
   await h.post('/api/inkwell/information',{id,kind:'title',email:'client@clients.example',fieldId:'title'},h.owner,400)
   await h.post('/api/inkwell/information',{id,kind:'title',email:'wrong@clients.example',fieldId:'title',approveContact:true},h.owner,400)
   assert.equal(h.attempted().filter(m=>m.subject.startsWith('Information needed:')).length,0)
-  await question(h,id,'title','client@clients.example',{fieldId:'title'});let address=await replyAddress(h,'client@clients.example');assert.match((await h.mail('client@clients.example')).text,/signing title/)
+  const sending=question(h,id,'title','client@clients.example',{fieldId:'title'})
+  const titleQuestion=await Promise.race([submitted,sending.then(()=>assert.fail('The provider acknowledgment should still be pending.'))])
+  let address=titleQuestion.reply_to;assert.match(titleQuestion.text,/signing title/)
   await receive(h,address,'outsider@clients.example','Director',{status:403});await receive(h,address,'outsider@clients.example, Person <client@clients.example>','Director',{status:403});await receive(h,address,'client@clients.example','Director',{timestamp:String(Math.floor(Date.now()/1000)-600),status:401})
   const answer=await receive(h,address,'client@clients.example','Director'),same=answer.eventId
+  acknowledge();assert.equal((await sending).state,'merged','a late provider acknowledgment preserves the recorded reply')
   await receive(h,address,'client@clients.example','CEO',{eventId:same,status:409});await receive(h,address,'client@clients.example','CEO',{status:403})
   const title=(await envelope(h,id)).fields.find(f=>f.id==='title').prefill;assert.equal(title.value,'Director');assert.equal(title.source,`Authenticated email ${answer.mid} from client@clients.example`)
   await question(h,id,'w9','finance@harbour.example');address=await replyAddress(h,'finance@harbour.example');assert.match((await h.mail('finance@harbour.example')).text,/W-9.*PDF/)
@@ -48,7 +60,7 @@ test('Missing information: approved specific questions merge title and W-9 with 
   const restored=await harness({bindings});try{await restored.post('/api/inkwell/archive/restore',{archive});assert.equal((await view(restored,id)).requests.length,3);assert.equal((await restored.db.prepare('SELECT COUNT(*) n FROM iw_agent_work_caps').first()).n,0);await receive(restored,address,'finance@harbour.example','Attached.',{attachment:w9,status:403})}finally{await restored.close()}
   for(const output of [JSON.stringify(h.logs()),JSON.stringify((await h.post('/api/inkwell/audit',undefined)).value),JSON.stringify(e.events)])assert.ok(!output.includes('Change the price'))
   await h.command('envelope.void',{id,reason:'Synthetic record cleanup'});await h.post('/api/inkwell/information',{id,kind:'w9',email:'finance@harbour.example',approveContact:true},h.owner,409);await h.command('envelope.hold',{id,reason:'Synthetic custody review'});await h.post('/api/inkwell/erase',{id,confirmation:'ERASE'},h.owner,409);await h.command('envelope.lift_hold',{id,reason:'Synthetic review completed'});await h.post('/api/inkwell/erase',{id,confirmation:'ERASE'});assert.equal((await h.db.prepare('SELECT COUNT(*) n FROM iw_agent_requests WHERE envelope_id=?').bind(id).first()).n,0);await h.post('/api/inkwell/archive/restore',{archive},h.owner,400);await h.post(`/api/inkwell/exports/${exported.id}/download`,undefined,h.owner,410)
- }finally{await h.close()}
+ }finally{acknowledge();await h.close()}
 })
 
 test('Inbound agreements: authenticated forward selects the granted business-role signer; human approval and signing precede a once-only grant-bound executed return',async()=>{
