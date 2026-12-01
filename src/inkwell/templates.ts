@@ -48,6 +48,7 @@ export async function loadTemplate(env: Env, actor: Actor, templateId: string, n
 
 const sameTemplate = (template: Template): Guard => ({ sql: 'EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)', values: [template.id, JSON.stringify(template)] })
 const unmatchedStage = 'No approved template is available for this deal stage. Ask an administrator to approve and share a template for it.'
+type StageApproval = { stage: string; templateId: string; version: number; approvedBy: string; approvedAt: string }
 function dealStage(value: unknown) {
   const stage = text(value, 'a deal stage', 100)
   insist(!/[\x00-\x1f\x7f]/.test(stage), 'Use one line for the deal stage.')
@@ -56,9 +57,11 @@ function dealStage(value: unknown) {
 
 export async function approveTemplateStage(env: Env, context: CommandContext, input: Record<string, unknown>) {
   const { actor } = context
-  insist(['owner', 'admin'].includes(actor.role), 'Only an owner or admin can approve templates for deal stages.', 403)
+  insist(actor.sessionId && !actor.apiKeyId && !actor.agentId && ['owner', 'admin'].includes(actor.role), 'Only a signed-in owner or admin can approve templates for deal stages.', 403)
   const stage = dealStage(input.stage), key = stage.toLowerCase(), guards = [roleGuard(actor, ['owner', 'admin'])]
   const result = { stage, templateId: null as string | null, version: null as number | null }
+  const at = now()
+  let approval: StageApproval | null = null
   let write = env.DB.prepare('DELETE FROM iw_template_stages WHERE stage_key=?').bind(key)
   if (input.revoke !== true) {
     const { template } = await loadTemplate(env, actor, text(input.id, 'a template ID'), 'manage')
@@ -67,23 +70,34 @@ export async function approveTemplateStage(env: Env, context: CommandContext, in
     guards.push(sameTemplate(template))
     result.templateId = template.id
     result.version = version
+    approval = { stage, templateId: template.id, version, approvedBy: actor.id, approvedAt: at }
     write = env.DB.prepare(`INSERT INTO iw_template_stages (stage_key,stage,template_id,template_version,approved_by,approved_at)
       VALUES (?,?,?,?,?,?) ON CONFLICT(stage_key) DO UPDATE SET stage=excluded.stage,template_id=excluded.template_id,
       template_version=excluded.template_version,approved_by=excluded.approved_by,approved_at=excluded.approved_at`)
-      .bind(key, stage, template.id, version, actor.id, now())
+      .bind(key, stage, template.id, version, actor.id, at)
   }
-  await atomic(env.DB, guards, [write, commandWrite(env.DB, actor.id, context.commandId, context.fingerprint, result)])
+  const audit = env.DB.prepare(`INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)
+    SELECT ?,?,?,?,?,(SELECT json_object('stage',stage,'templateId',template_id,'version',template_version,
+      'approvedBy',approved_by,'approvedAt',approved_at) FROM iw_template_stages WHERE stage_key=?),?
+    WHERE ? IS NOT NULL OR EXISTS(SELECT 1 FROM iw_template_stages WHERE stage_key=?)`)
+    .bind(id().replaceAll('-', ''), at, actor.id, approval ? 'template_stage.approved' : 'template_stage.revoked', `template-stage:${key}`,
+      key, approval ? JSON.stringify(approval) : null, result.templateId, key)
+  await atomic(env.DB, guards, [audit, write, commandWrite(env.DB, actor.id, context.commandId, context.fingerprint, result)])
   return result
 }
 
 export async function templateForDealStage(env: Env, actor: Actor, value: unknown) {
   const key = dealStage(value).toLowerCase(), visible = visibleSql(actor)
-  const row = await env.DB.prepare(`SELECT s.stage, t.data FROM iw_template_stages s JOIN iw_templates t ON t.id=s.template_id
+  const row = await env.DB.prepare(`SELECT s.stage, s.approved_by AS approvedBy, s.approved_at AS approvedAt, t.data
+    FROM iw_template_stages s JOIN iw_templates t ON t.id=s.template_id
     WHERE ${visible.sql} AND s.stage_key=${visible.values.length ? '?2' : '?1'}
-    AND s.template_version=COALESCE(json_extract(t.data,'$.version'),1)`).bind(...visible.values, key).first<{ stage: string; data: string }>()
+    AND s.template_version=COALESCE(json_extract(t.data,'$.version'),1)`).bind(...visible.values, key).first<Omit<StageApproval, 'templateId' | 'version'> & { data: string }>()
   insist(row, unmatchedStage, 409)
   const template: Template = JSON.parse(row.data)
-  const guard: Guard = { sql: 'EXISTS(SELECT 1 FROM iw_template_stages WHERE stage_key=? AND template_id=? AND template_version=?)', values: [key, template.id, versionOf(template)] }
+  const guard: Guard = {
+    sql: 'EXISTS(SELECT 1 FROM iw_template_stages WHERE stage_key=? AND stage=? AND template_id=? AND template_version=? AND approved_by=? AND approved_at=?)',
+    values: [key, row.stage, template.id, versionOf(template), row.approvedBy, row.approvedAt],
+  }
   return { template, stage: row.stage, guard }
 }
 /** The folder a new or moved template goes to: none (its maker's personal folder) or a shared folder this person may edit. */

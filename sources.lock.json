@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/agent-workflows.md": {
-      "sha256": "391c20d69c5cf1f6f012b1a2044b68c77ccad878f27a0c5b3acb319e8b3cb0f2",
+      "sha256": "f9b2510d79f3638edd4644503d7e4ecfa9feacf3b9e0caa6a237550d0f375df7",
       "executable": false
     },
     "docs/api.md": {
@@ -1917,7 +1917,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "adb72a6e7034662c493a74f8245bb880b2fb803bd2e94674c89f41df5e3c1d67",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -2681,7 +2681,7 @@
       "executable": false
     },
     "src/inkwell/templates.ts": {
-      "sha256": "f0c59fa131affaab6290ecf851a17975aba5002e2c52617d84c54d1ae5b43158",
+      "sha256": "fce7a0da2f319d4deb4fce66fda1029bc31a821e1b9e538104830a70c8bea7be",
       "executable": false
     },
     "src/inkwell/test-mode.ts": {
@@ -5561,7 +5561,7 @@
       "executable": false
     },
     "src/ui/archive-transfers.tsx": {
-      "sha256": "51f3989dd278b300bdc3037d9b481130a176bc50a36fdedb9e9956076f9a4af5",
+      "sha256": "fdfe80965b31103483310cd7fcffcf57c7f93ad282ae63fa5efb940dbd1929d3",
       "executable": false
     },
     "src/ui/artifact-integrity.tsx": {
@@ -5897,7 +5897,7 @@
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
-      "sha256": "feff92909db4492bcabbeac570b5769c4df977931f7cbd4ca7a41c29a097913a",
+      "sha256": "73626f28d134f6934728043cd495c85af488c9e7e97e47cdea3bdc82da2538bb",
       "executable": false
     },
     "tests/api-keys.test.mjs": {

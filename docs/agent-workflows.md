@@ -4,7 +4,7 @@ These workflows use native member sessions. Missing-information requests and inb
 
 ## Draft from deal and email
 
-In **Templates**, an owner or admin opens **Approve a template for a deal stage**, enters the deal stage and selects the template version. Approve the stage again after publishing a new version. Senders must have permission to use the template. Stage approvals belong to the installation.
+In **Templates**, an owner or admin opens **Approve a template for a deal stage**, enters the deal stage and selects the template version. Approve the stage again after publishing a new version. Senders must have permission to use the template. Stage approvals are installation settings and do not travel in the archive. After restore, an owner or admin must approve stages again. Templates and saved draft evidence travel with the archive. Approval and removal are recorded in the account audit log.
 
 Choose **Draft from deal and email** in **Templates**. Supply a deal reference and the relevant deal data. Add an email reference and relevant excerpts when available. Enter facts as `Label: value`, one per line. For a template role named Client, use `Client name` and `Client email`, with optional `Client title` and `Client entity`. To prefill a field, use its unique label or `field.<id>`. Title and company fields can also use the recipient's proposed title and entity. Conflicting values are ignored and a missing required recipient must be resolved before preparing. Template defaults and locked values are preserved when no supplied value applies.
 

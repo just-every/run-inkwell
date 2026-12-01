@@ -97,9 +97,32 @@ test('AGENT-001: a mapped deal and email prepare a sourced draft that only a hum
   await h.command('template.approve_stage', { ...mapping, version: updated.version })
   const current = (await h.post('/api/inkwell/templates', undefined, sender)).value.templates.find(template => template.id === approved.id)
   assert.deepEqual(current.stages, [stage])
+  const archive = (await h.post('/api/inkwell/archive', undefined)).value
+  const manifest = JSON.parse(archive.ndjson.split('\n')[0])
+  assert.ok(!manifest.tables.some(table => table.name === 'iw_template_stages'))
+  const restored = await harness()
+  try {
+   await restored.post('/api/inkwell/archive/restore', { archive })
+   const restoredTemplate = (await restored.post('/api/inkwell/templates')).value.templates.find(template => template.id === approved.id)
+   assert.equal(restoredTemplate.version, updated.version)
+   assert.deepEqual(restoredTemplate.stages, [])
+   await restored.command('template.draft_from_context', input, restored.owner, 409)
+   const restoredEnvelope = await envelope(restored, id)
+   assert.deepEqual(restoredEnvelope.events.find(event => event.action === 'agent.context_prepared').detail, proposal)
+   assert.deepEqual(restoredEnvelope.fields, saved.fields)
+  } finally { await restored.close() }
   await h.command('template.approve_stage', { stage, revoke: true })
   await h.command('template.draft_from_context', input, sender, 409)
   assert.equal((await h.post('/api/inkwell/envelopes', undefined, sender)).value.total, 1)
+  const audit = (await h.post('/api/inkwell/audit?target=' + encodeURIComponent('template-stage:contract sent'))).value.entries
+  assert.equal(audit.length, 3)
+  const revocation = audit.find(entry => entry.action === 'template_stage.revoked')
+  const replacement = audit.find(entry => entry.after?.version === updated.version)
+  assert.equal(revocation.before.templateId, approved.id)
+  assert.equal(revocation.before.version, updated.version)
+  assert.equal(revocation.after, null)
+  assert.equal(replacement.before.version, approved.version)
+  assert.equal(replacement.after.approvedBy, replacement.actorId)
  } finally { await h.close() }
 })
 
