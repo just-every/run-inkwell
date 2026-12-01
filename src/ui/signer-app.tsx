@@ -19,12 +19,15 @@ import { dateTime, request, type Field } from './types'
 import { ErrorNotice, useAction } from './feedback'
 import { PdfViewer, preloadPdf } from './pdf-viewer'
 import { Check } from './marks'
+import { ink } from '../base/theme-frame'
+import type { SigningBrandAppearance } from '../inkwell/brands'
+import type { CSSProperties } from 'react'
 import { Brand } from './shell'
 import { readingOrder, SigningGuide } from './signing-guide'
 import { AdoptSignature, defaultAdoption, defaultAllowedAdoption, fromSaved, type AdoptionInput, type SavedMark } from './adopt-signature'
 
 type Disclosure = { version: string; title: string; sections: { heading: string; body: string }[]; acceptedAt?: string }
-type SigningSession = { payment?:SigningPaymentStatus; providerLocked?:boolean; providerAuth?: 'identity'|'voice'|'knowledge'; adoptionMethods?: AdoptionInput['method'][];delegation?:{targets:DelegatedTarget[];fields:Field[];canonicalPages:number[]}; sms?: boolean; phone?: string; role?: RecipientRole; completedAt?: string; witnessAddressRequired?:boolean; witnessedSigner?: {name:string;email:string}; witnesses?: WitnessView; part11?: boolean; signingMeanings?: string[]; documents?: (import('../inkwell/documents').EnvelopeDocument & {index:number})[]; freeForm?: boolean; signedFields?: Field[]; supplements?: SupplementView[]; savedInitials?: { value: string } & SavedMark;  group?: { name: string; signedBy?: { name: string; at: string; byYou: boolean } }; inPerson?: boolean; message?: string; privateMessage?: string; savedSignature?: string | null; savedMark?: SavedMark | null; title: string; status: string; verified: boolean; mailSuppressed: boolean; signer: { name: string; email: string; signedAt?: string }; fields: Field[]; signerIndex: number; linkOnly?: boolean; canSign: boolean; waitingForTurn: boolean; signedAt?: string; declined?: { by?: string; at?: string; withdrawn?: boolean }; disclosure: Disclosure; allowPaper: boolean; allowReassign?: boolean; paper?: { status: 'pending' | 'accepted' | 'rejected'; uploadedAt: string; pages: number; reason?: string }; access?: { required: boolean; passed: boolean; locked: boolean }; pageSizes: { width: number; height: number }[]; progress?: Record<string, string> }
+type SigningSession = { brand?: SigningBrandAppearance; payment?:SigningPaymentStatus; providerLocked?:boolean; providerAuth?: 'identity'|'voice'|'knowledge'; adoptionMethods?: AdoptionInput['method'][];delegation?:{targets:DelegatedTarget[];fields:Field[];canonicalPages:number[]}; sms?: boolean; phone?: string; role?: RecipientRole; completedAt?: string; witnessAddressRequired?:boolean; witnessedSigner?: {name:string;email:string}; witnesses?: WitnessView; part11?: boolean; signingMeanings?: string[]; documents?: (import('../inkwell/documents').EnvelopeDocument & {index:number})[]; freeForm?: boolean; signedFields?: Field[]; supplements?: SupplementView[]; savedInitials?: { value: string } & SavedMark;  group?: { name: string; signedBy?: { name: string; at: string; byYou: boolean } }; inPerson?: boolean; message?: string; privateMessage?: string; savedSignature?: string | null; savedMark?: SavedMark | null; title: string; status: string; verified: boolean; mailSuppressed: boolean; signer: { name: string; email: string; signedAt?: string }; fields: Field[]; signerIndex: number; linkOnly?: boolean; canSign: boolean; waitingForTurn: boolean; signedAt?: string; declined?: { by?: string; at?: string; withdrawn?: boolean }; disclosure: Disclosure; allowPaper: boolean; allowReassign?: boolean; paper?: { status: 'pending' | 'accepted' | 'rejected'; uploadedAt: string; pages: number; reason?: string }; access?: { required: boolean; passed: boolean; locked: boolean }; pageSizes: { width: number; height: number }[]; progress?: Record<string, string> }
 export function SignerApp({ token, parentOrigin }: { token: string; parentOrigin?: string }) {
   const [session, setSession] = useState<SigningSession>()
   const [signerPassword,setSignerPassword]=useState(''),[identityConfirmed,setIdentityConfirmed]=useState(false)
@@ -97,7 +100,20 @@ export function SignerApp({ token, parentOrigin }: { token: string; parentOrigin
   // SIGNX-008: the document as the signer may download and print it, before and after signing, and the paper route.
   const paperPending = session?.paper?.status === 'pending'
   const documentActions = <div className="iw-actions iw-document-actions"><a className="iw-button" href={`${base}/document`} download>Download PDF</a><button type="button" disabled={action.busy} onClick={() => void action.run(() => printDocument(`${base}/document`))}>Print</button></div>
-  return <div className="iw-app iw-signer"><HydrationUnit><header className="iw-header"><Brand href="/" /><span className="iw-header-note">Secure document signing</span></header></HydrationUnit><main className="iw-main">
+  const brand = session?.brand
+  const brandColors = brand ? {
+    '--iw-signing-primary': brand.primaryColor,
+    '--iw-signing-primary-text': ink(brand.primaryColor),
+    '--iw-signing-secondary': brand.secondaryColor,
+  } as CSSProperties : undefined
+  return <div className={`iw-app iw-signer${brand ? ' iw-signer-branded' : ''}`} style={brandColors}>
+    <HydrationUnit><header className="iw-header">
+      {brand ? <div className="iw-brand iw-signing-brand">
+        <img src={brand.logoUrl} alt="" width={48} height={48} referrerPolicy="no-referrer" />
+        <span>{brand.name}</span>
+      </div> : <Brand href="/" />}
+      <span className="iw-header-note">Secure document signing</span>
+    </header></HydrationUnit><main className="iw-main">
     <HydrationUnit><section className="iw-page-heading"><div><p className="iw-eyebrow">{session?.role === 'approver' ? 'Approval request' : session?.role === 'form_filler' ? 'Form completion request' : session?.role === 'witness' ? 'Witness request' : viewing?'Document delivery':delegating?'Recipient action':'Signature request'}</p><h1>{session?.title || 'Your document'}</h1>{session && <p>For {session.signer.name} · {session.signer.email}{session.group ? ` · signing group ${session.group.name}` : ''}</p>}{session?.witnessedSigner && <p>You are witnessing {session.witnessedSigner.name} · {session.witnessedSigner.email}.</p>}{session?.inPerson && <p>Signing in person. The host attested to your identity; Inkwell has not verified it. This device opens only this request.</p>}{reassignedTo && <p role="status">Reassigned to {reassignedTo}. They will receive their own invitation; this link no longer works.</p>}</div></section></HydrationUnit>
     <HydrationUnit><section className="iw-panel iw-stack"><ErrorNotice error={action.error} />{!session && !action.error && <p role="status">Loading signature request…</p>}{!session && action.error && <p>The request could not be opened. Check the invitation link or contact the sender.</p>}
       {session && groupDone && <div className="iw-callout iw-done" role="status"><h2><Check />Signed for {session.group!.name} by {groupDone.name} at {dateTime(groupDone.at)}</h2><p>Nothing more is needed from you. The completed copy goes to the member who signed.</p></div>}

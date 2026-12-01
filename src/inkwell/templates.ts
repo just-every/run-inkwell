@@ -1,3 +1,4 @@
+import { loadSigningBrand } from './brands'
 import {watermark} from './test-mode'
 import { configurePayment } from './payment-authority'
 import { providerChoice, requireProvider } from './provider-auth'
@@ -31,7 +32,7 @@ import { supplementDefinition, supplementsFromEnvelope, supplementsFromTemplate,
 
 /** A role is a place in the routing order with no person yet; `accessCode` says the sender gives that person a code. */
 export interface Role { payment?: PaymentRequirement; paymentAuthority?: import('./payment-requirement').PaymentAuthority; providerAuth?: 'identity' | 'voice' | 'knowledge'; sms?: boolean; action?: Exclude<import('./model').Signer['role'],'witness'>;delegates?:number[];unresolvedIdentity?:true; witnesses?: import('./model').WitnessRule; includeWhen?: import('./model').RoutingRule; role: string; order: number; accessCode?: boolean; linkOnly?: boolean; message?: string }
-export interface Template { source?: {provider:string;account:string;id:string;ownerEmail:string;importedAt:string}; customFields?: import('./envelope-metadata').CustomEnvelopeField[]; consumerDisclosure?: Envelope['consumerDisclosure']; adoptionMethods?: import('./model').AdoptionMethod[]; part11?: Envelope['part11']; documents?: EnvelopeDocument[]; supplements?: Supplement[]; maintenance?: { proposalId: string; by: string; at: string; examples: { id: string; eventHash: string }[] }; approval?: import('./model').ApprovalRule; id: string; title: string; filename: string; originalSha256: string; pageSizes: { width: number; height: number }[]; roles: Role[]; fields: Field[]; expiryDays: number; reminders?: { afterDays: number; everyDays: number }; allowPaper?: boolean; allowReassign?: boolean; subject?: string; message?: string; createdBy: string; createdAt: string; version?: number; updatedAt?: string; tags?: string[] }
+export interface Template { brandId?: string; source?: {provider:string;account:string;id:string;ownerEmail:string;importedAt:string}; customFields?: import('./envelope-metadata').CustomEnvelopeField[]; consumerDisclosure?: Envelope['consumerDisclosure']; adoptionMethods?: import('./model').AdoptionMethod[]; part11?: Envelope['part11']; documents?: EnvelopeDocument[]; supplements?: Supplement[]; maintenance?: { proposalId: string; by: string; at: string; examples: { id: string; eventHash: string }[] }; approval?: import('./model').ApprovalRule; id: string; title: string; filename: string; originalSha256: string; pageSizes: { width: number; height: number }[]; roles: Role[]; fields: Field[]; expiryDays: number; reminders?: { afterDays: number; everyDays: number }; allowPaper?: boolean; allowReassign?: boolean; subject?: string; message?: string; createdBy: string; createdAt: string; version?: number; updatedAt?: string; tags?: string[] }
 /** TMPL-003: a template stored before versions is version 1. */
 const versionOf = (template: Template) => template.version ?? 1
 const day = 86_400_000
@@ -145,13 +146,41 @@ async function insertTemplate(env: Env, context: CommandContext, input: Record<s
 /** `template.save`: a new template, version 1. */
 export const saveTemplate = (env: Env, context: CommandContext, input: Record<string, unknown>) => insertTemplate(env, context, input)
 
+/** Brand assignments are template revisions and use the same custody and send fences as other edits. */
+export async function assignTemplateBrand(env: Env, context: CommandContext, input: Record<string, unknown>) {
+  insist(context.actor.role === 'owner' || context.actor.role === 'admin', 'Only an owner or admin can assign signing brands.', 403)
+  const { template, row } = await loadTemplate(env, context.actor, text(input.id, 'a template ID'), 'manage')
+  const version = versionOf(template)
+  insist(input.version === version, 'This template changed. Refresh and try again.', 409)
+  const selected = input.brandId === null ? undefined : await loadSigningBrand(env, text(input.brandId, 'a brand ID', 100))
+  const brandId = selected?.brand.id
+  const changed = brandId !== template.brandId, at = now()
+  const result = { id: template.id, version: changed ? version + 1 : version }
+  const writes = [commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)]
+  if (changed) {
+    const after = { ...template, brandId, version: result.version, updatedAt: at }
+    writes.push(
+      env.DB.prepare('UPDATE iw_templates SET data=? WHERE id=?').bind(JSON.stringify(after), template.id),
+      env.DB.prepare('INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json) VALUES(?,?,?,?,?,?,?)')
+        .bind(id().replaceAll('-', ''), at, context.actor.id, 'template.brand_assigned', `template:${template.id}`,
+          JSON.stringify({ brandId: template.brandId ?? null }), JSON.stringify({ brandId: brandId ?? null })),
+    )
+  }
+  await atomic(env.DB, [
+    roleGuard(context.actor, ['owner', 'admin']),
+    { sql: 'EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)', values: [template.id, row.data] },
+    ...(selected ? [selected.guard] : []),
+  ], writes)
+  return result
+}
+
 /** TMPL-003 `template.update`: an edit is the template's next version. Envelopes already sent keep their own bytes,
  * fields and settings and name the version they came from, so nothing sent changes. */
 export async function updateTemplate(env: Env, context: CommandContext, input: Record<string, unknown>, review?: { version: number; maintenance: NonNullable<Template['maintenance']>; guards: Guard[] }) {
   const { template: before, row } = await loadTemplate(env, context.actor, text(input.id, 'a template ID'), 'edit'), { definition, bytes, originals } = await readTemplate(env, {...input, roles: Array.isArray(input.roles) ? input.roles.map(value => { const role = object(value), prior = before.roles.find(r => r.role === role.role); return prior && role.linkOnly === undefined && role.sms === undefined && role.providerAuth === undefined ? { ...role, linkOnly: Boolean(prior.linkOnly), sms: Boolean(prior.sms), providerAuth: prior.providerAuth } : role }) : input.roles, allowReassignment: input.allowReassignment ?? Boolean(before.allowReassign), ...(before.documents&&input.documents===undefined?{documents:before.documents.map((d,i)=>({existing:i,mode:d.mode,...(d.visibleTo?{visibleTo:d.visibleTo}:{})}))}:{})},context.actor,before.documents?{documents:before.documents,read:i=>templateOriginal(env,before,i)}:undefined, before.adoptionMethods ?? ['typed','drawn','uploaded'], before.consumerDisclosure ?? null, before.roles)
   insist(!before.part11 || !definition.allowPaper, 'Paper signing is unavailable in this unvalidated electronic profile.',409)
   if (review) insist(before.createdBy === context.actor.id && versionOf(before) === review.version, 'This suggestion changed. Review it again before publishing.', 409)
-  const after: Template = { ...(before.part11?{part11:structuredClone(before.part11)}:{}), ...(before.supplements?.length ? { supplements: before.supplements.map(supplementDefinition) } : {}), ...(review ? { maintenance: review.maintenance } : {}), ...definition, id: before.id, createdBy: before.createdBy, createdAt: before.createdAt, version: versionOf(before) + 1, updatedAt: now() }
+  const after: Template = { ...(before.brandId ? { brandId: before.brandId } : {}), ...(before.part11?{part11:structuredClone(before.part11)}:{}), ...(before.supplements?.length ? { supplements: before.supplements.map(supplementDefinition) } : {}), ...(review ? { maintenance: review.maintenance } : {}), ...definition, id: before.id, createdBy: before.createdBy, createdAt: before.createdAt, version: versionOf(before) + 1, updatedAt: now() }
   // TMPL-002: without `folderId` the template stays where it is; moving it is for those who manage it.
   const moving = input.folderId !== undefined && (input.folderId || null) !== row.folder_id
   if (moving) await loadTemplate(env, context.actor, before.id, 'manage')
@@ -208,8 +237,9 @@ export async function useTemplate(env: Env, context: CommandContext, input: Reco
   for(const [i] of (template.documents??[]).entries())await verifyTemplateDocument(env,template,i)
   const { draft, accessCodes, bytes:preparedBytes } = await readDraft(env, { tags:template.tags,customFields:customEnvelopeFields(input.customFields,template.customFields),title: template.title, filename: template.filename, pdfBase64: base64(bytes), signers, fields: applyPrefillPayload(template.fields, input.prefill), expiresAt: new Date(Date.parse(createdAt) + template.expiryDays * day).toISOString(), reminders: template.reminders ?? null, ...(template.allowPaper ? { allowPaperSigning: true } : {}), allowReassignment: Boolean(template.allowReassign), ...(template.subject ? { subject: template.subject } : {}), ...(template.message ? { message: template.message } : {}) }, createdAt,undefined,context.actor,preparedDocuments?{bytes,documents:preparedDocuments}:undefined, template.adoptionMethods ?? ['typed','drawn','uploaded'], template.consumerDisclosure ?? null, template.roles.map(role => ({payment:role.payment,paymentAuthority:role.paymentAuthority})))
   if(preview)return {id:"preview",template:template.id}
+  const branding = template.brandId ? await loadSigningBrand(env, template.brandId) : undefined
   const from = { id: template.id, title: template.title, version: versionOf(template) }
-  const envelope:Envelope = { ...(context.actor.testMode?{testMode:true as const}:{}),id: id(), version: 1, status: 'prepared' as const, createdAt, createdBy: context.actor.id, ...draft, ...(template.part11?{part11:structuredClone(template.part11)}:{}), ...(artifacts.length ? { supplements: artifacts.map(a => a.supplement) } : {}), template: from, ...(template.approval ? { approvalRule: template.approval } : {}), events: [] }
+  const envelope:Envelope = { ...(context.actor.testMode?{testMode:true as const}:{}),id: id(), version: 1, status: 'prepared' as const, createdAt, createdBy: context.actor.id, ...draft, ...(branding ? { brand: branding.brand } : {}), ...(template.part11?{part11:structuredClone(template.part11)}:{}), ...(artifacts.length ? { supplements: artifacts.map(a => a.supplement) } : {}), template: from, ...(template.approval ? { approvalRule: template.approval } : {}), events: [] }
   if(context.crm)await context.crm.prepare(envelope)
   if(context.bulk){const {writes,...bulkBatch}=context.bulk;Object.assign(envelope,{bulkBatch})}
   if(context.form){Object.assign(envelope,{formSubmission:context.form.submission,...(context.form.origin?{sendOrigin:context.form.origin}:{sendHold:{at:createdAt}})})}
@@ -217,6 +247,7 @@ export async function useTemplate(env: Env, context: CommandContext, input: Reco
   const result = { id: envelope.id, template: template.id }
   const visible=visibleSql(context.actor),repeated=visible.sql.match(/\?1/g)?.length??0
   const guards:Guard[]=[{sql:`EXISTS(SELECT 1 FROM iw_templates t WHERE t.id=? AND t.data=? AND ${visible.sql.replaceAll('?1','?')})`,values:[template.id,JSON.stringify(template),...(repeated?Array.from({length:repeated},()=>context.actor.id):visible.values)]}]
+  if (branding) guards.push(branding.guard)
   const writes=[...(context.crm?await context.crm.writes(envelope):[]),...(context.bulk?context.bulk.writes(envelope):[]),...(context.form?await context.form.writes(envelope):[]),...await stagedBlobWrites(env,envelope.id,'original',preparedBytes),...(testDocuments?(await Promise.all(testDocuments.map((b,i)=>stagedBlobWrites(env,envelope.id,`document-${i}`,b)))).flat():(template.documents??[]).map((_,i)=>env.DB.prepare('INSERT INTO iw_blobs(envelope_id,kind,part,data) SELECT ?,?,part,data FROM iw_template_document_blobs WHERE template_id=? AND document=?').bind(envelope.id,`document-${i}`,template.id,i))),...artifacts.flatMap(a=>blobWrites(env.DB,envelope.id,`supplement-${a.supplement.id}`,a.bytes)),...await accessCodeWrites(env,envelope.id,accessCodes)]
   if(release)return approvePreparedEnvelope(env,{...context,guards:[...(context.guards??[]),...guards]},{...input,id:envelope.id},envelope,writes)
   await insertEnvelope(env.DB,envelope,context.actor,[...writes,commandWrite(env.DB,apiCommandActor(context.actor),context.commandId,context.fingerprint,result)],[...(context.guards??[]),...guards])

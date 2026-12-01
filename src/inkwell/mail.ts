@@ -8,6 +8,8 @@ import { operatorMail } from '../mail.server.mjs'
 import { id, now, insist, party, type Env, type Envelope } from './model'
 import { readBlob } from './blobs'
 import { dispatchNotices } from './notices'
+import { brandedFrom, type SigningBrand } from './brands'
+import { ink } from '../base/theme-frame'
 /** ROUTE-005: a group place's mail goes to one member (`member`), never to the group's list of addresses. */
 export function mailWrite(db: D1Database, envelope: Envelope, signer: number, kind: 'invitation' | 'code', body: string, member?: number) { insist(!envelope.signers[signer].inPerson, 'In-person signers use a hosted session and cannot receive signing invitations or email verification codes.', 409); insist(!envelope.signers[signer].group === (member === undefined), 'Signing group mail goes to one member at a time.', 409); return db.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,state) VALUES(?,?,?,?,?,?,?,?,?)').bind(id(),envelope.id,signer,kind,party(envelope,signer,member).email,kind==='code'?'Your Inkwell verification code':envelope.subject??`${envelope.signers[signer].role==='approver'?'Please approve':envelope.signers[signer].role==='form_filler'?'Please complete fields':envelope.signers[signer].role==='specify_recipients'?'Please name recipients':envelope.signers[signer].role==='editor'?'Please edit recipients':['needs_to_view','certified_delivery'].includes(envelope.signers[signer].role??'')?'Please open documents':'Please sign'}: ${envelope.title}`,envelope.testMode?'':body,now(),envelope.testMode?'cancelled':'pending') }
 /** A notice to someone who is not the signer at `signer`, such as the sender or an earlier signer. */
@@ -23,7 +25,18 @@ export function copyWrite(env: Env, envelope: Envelope, party: number, recipient
 /** An invitation: the envelope's message and only this recipient's private message (PREP-009), then the link. */
 export function invitationWrite(env: Env, envelope: Envelope, signer: number, token: string, member?: number) { const group=envelope.signers[signer].group; return mailWrite(env.DB,envelope,signer,'invitation',`${party(envelope,signer,member).name},\n\n${[envelope.message,envelope.signers[signer].message].filter(Boolean).map(m=>m+'\n\n').join('')}Please ${envelope.signers[signer].role==='approver'?'review and approve':envelope.signers[signer].role==='form_filler'?'complete your assigned fields for':envelope.signers[signer].role==='specify_recipients'?'name the granted later recipients for':envelope.signers[signer].role==='editor'?'edit the granted later recipients for':['needs_to_view','certified_delivery'].includes(envelope.signers[signer].role??'')?'open the documents for':envelope.signers[signer].role==='witness'?`witness ${envelope.signers[envelope.signers[signer].witnessFor!].name}’s completed signature on`:'review and sign'} ${envelope.title}${group?` for the signing group ${group.name}. Any one member of the group signs for it; once one has signed, the others no longer need to`:''}.\n${new URL('/sign/'+token,env.AUTH_ORIGIN).href}\n\nThis invitation expires ${envelope.expiresAt}. You will verify ${envelope.signers[signer].sms?'a code sent to your mobile number':'your email'} and explicitly confirm your ${envelope.signers[signer].role==='approver'?'approval':envelope.signers[signer].role==='form_filler'?'completed fields':envelope.signers[signer].role && !['signer','witness'].includes(envelope.signers[signer].role!)?'assigned action':'signature'}.`,member) }
 const escape = (value: string) => value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
-export function htmlBody(body: string, label: string) { return body.split('\n').map(line => /^https?:\/\/[^\s]+$/.test(line) ? `<p><a href="${escape(line)}">${label}</a></p>` : `<p>${escape(line) || '&nbsp;'}</p>`).join('') }
+export function htmlBody(body: string, label: string, brand?: SigningBrand) {
+  const linkStyle = brand ? ` style="display:inline-block;padding:12px 20px;background-color:${brand.primaryColor};color:${ink(brand.primaryColor)};border-radius:8px;"` : ''
+  const content = body.split('\n').map(line => /^https?:\/\/[^\s]+$/.test(line)
+    ? `<p><a href="${escape(line)}"${linkStyle}>${label}</a></p>`
+    : `<p>${escape(line) || '&nbsp;'}</p>`).join('')
+  if (!brand) return content
+  const footer = escape(brand.footer).replace(/\r\n?|\n/g, '<br>')
+  return `<div style="border-top:6px solid ${brand.secondaryColor};padding:16px;font-family:Arial,sans-serif;">
+    <p><img src="${escape(brand.logoUrl)}" alt="" width="48" height="48" style="object-fit:contain;vertical-align:middle;"> <strong>${escape(brand.name)}</strong></p>
+    ${content}<p style="border-top:1px solid ${brand.secondaryColor};padding-top:12px;">${footer}</p>
+  </div>`
+}
 /** Durable jobs are claimed once. Uncertain provider responses never trigger blind retries. DELIV-001: each message keeps
  * the provider that took it and the id it returned, so that provider's signed delivery events find it (delivery.ts). */
 /** ROUTE-004's approval notices are about a draft, so notices also go while an envelope is prepared. */
@@ -53,9 +66,11 @@ export async function dispatchMail(env: Env, envelopeId: string) {
    const attachments=claimed.attach?await completedFiles(env,envelopeId,claimed.signer):undefined
    const {getEnvelope}=await import('./storage'),{replyTo}=await import('./followup-store')
    const envelope=await getEnvelope(env.DB,envelopeId)
+   const brand=claimed.kind==='invitation'?envelope.brand:undefined
    const recipient=followupRecipients(envelope).find(p=>(p.place===claimed.signer||p.row===claimed.signer)&&p.email.toLowerCase()===claimed.recipient.toLowerCase())
-   const reply=recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined
-   const result=await sender.send({deliveryId:claimed.id,from:env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text:claimed.body,html:htmlBody(claimed.body,claimed.kind==='copy'?'Open your completed copy':'Review and sign'),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
+   const reply=brand?.replyTo??(recipient&&(claimed.kind==='invitation'||claimed.followup_version!==null||claimed.subject.startsWith('Reminder to sign:'))?await replyTo(env,envelope,recipient.row):undefined)
+   const text=brand?`${brand.name}\n\n${claimed.body}\n\n${brand.footer}`:claimed.body
+   const result=await sender.send({deliveryId:claimed.id,from:brand?brandedFrom(env.MAIL_FROM,brand):env.MAIL_FROM,to:[claimed.recipient],subject:claimed.subject,text,html:htmlBody(claimed.body,claimed.kind==='copy'?'Open your completed copy':'Review and sign',brand),headers:{},...(reply?{replyTo:reply}:{}),...(attachments?{attachments}:{})})
    state=['accepted','development'].includes(result.status)?'sent':result.status;messageId=result.providerMessageId
   }catch{state='uncertain'}
   await env.DB.prepare("UPDATE iw_mail SET state=?,provider=?,provider_message_id=?,sent_at=CASE WHEN ?='sent' THEN ? END,body=CASE WHEN ?='sent' THEN '' ELSE body END WHERE id=?").bind(state,env.MAIL_PROVIDER??null,messageId,state,now(),state,claimed.id).run()
