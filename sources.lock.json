@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
+    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
   },
   "components": [
     {
@@ -722,6 +722,10 @@
     },
     "migrations/core/0090_onboarding_tasks.sql": {
       "sha256": "3519bc5b4441e375940f93ba45bf988af0914d57ccfa80ea04862ddefd8a0f73",
+      "executable": false
+    },
+    "migrations/core/0091_onboarding_receipt_assignee.sql": {
+      "sha256": "6d9de94472e312e4db3ed4c742ca275bbf93d45ff9260456f29bef6ecad55820",
       "executable": false
     },
     "ONBOARDING.md": {
