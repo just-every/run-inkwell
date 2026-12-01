@@ -1,6 +1,7 @@
 import type { AgentEvent, EventActor, Principal, Runtime, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
-import { businessRole, matchingRefs } from './people.ts'
+import { matchingRefs } from './people.ts'
+import { ToolRefusal } from './errors.ts'
 
 export const eventWrite = (db: D1Database, event: AgentEvent) =>
   db.prepare('INSERT INTO agent_door_events(id,uri,event) VALUES(?,?,?)').bind(event.id, event.uri, JSON.stringify(event))
@@ -30,16 +31,16 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
     const saved = JSON.parse(row.saved)
     return (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
   }
-  if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) {
-    return rt.options.trust
-      ? Boolean((await rt.options.people.businessMember?.(person))?.role)
-      : Boolean(businessRole(rt.options.people, person))
+  const policyPrefix = `${rt.options.origin}/agents/policy/`
+  if (event.uri.startsWith(policyPrefix)) {
+    return Boolean(principal.business && event.uri.startsWith(`${policyPrefix}${encodeURIComponent(principal.business)}/`)
+      && (await rt.options.people.businessMember?.(person))?.role)
   }
   return false
 }
 export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number) {
-  const position = after ? await rt.options.db.prepare('SELECT sequence FROM agent_door_events WHERE id=?').bind(after).first<{ sequence: number }>() : null
-  if (after && !position) return { events: [], cursor: after }
+  const position = after === undefined ? null : await rt.options.db.prepare('SELECT sequence FROM agent_door_events WHERE id=?').bind(after).first<{ sequence: number }>()
+  if (after !== undefined && !position) throw new ToolRefusal('event_cursor_unavailable', 'Start replay again without an after cursor.')
   const events: AgentEvent[] = []
   let sequence = position?.sequence ?? 0, cursor = after ?? null
   // Scan bounded pages, advancing over invisible records without exposing them.
@@ -61,5 +62,5 @@ export const eventsTool = (rt: Runtime): ToolDefinition => ({
   inputSchema: { type: 'object', properties: { after: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
   outputSchema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } }, cursor: { type: ['string', 'null'] } }, required: ['events', 'cursor'], additionalProperties: false },
   classes: ['standard'], clauses: ['BASE-AGENT-010'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-  async run(args, ctx) { return { result: await listEvents(rt, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId }, args.after as string | undefined, Number(args.limit ?? 100)) } },
+  async run(args, ctx) { return { result: await listEvents(rt, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId, business: ctx.business }, args.after as string | undefined, Number(args.limit ?? 100)) } },
 })

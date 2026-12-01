@@ -3,8 +3,7 @@ import { offers } from './capabilities.mjs'
 import { answered, canonical, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
 import { CATALOGUE, classIds } from './policy/catalogue.ts'
 import { error, json } from './errors.ts'
-import { appendEvents } from './events.ts'
-import type { PolicyState, Runtime } from './types.ts'
+import type { AgentEvent, PolicyState, Runtime } from './types.ts'
 
 export async function policyState(rt: Runtime): Promise<PolicyState> {
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_revision: number; local_paused: number }>()
@@ -69,8 +68,21 @@ export async function adoptPolicy(rt: Runtime, request: Request): Promise<Respon
     const previous = JSON.parse(current.envelope)
     if (previous.seq === value.seq && authority(previous) !== authority(value)) return error('policy_stale', 409)
   }
-  const result = await db.prepare(`INSERT INTO agent_door_state(id,envelope) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope WHERE agent_door_state.envelope IS NULL OR json_extract(agent_door_state.envelope,'$.seq')<? OR (json_extract(agent_door_state.envelope,'$.seq')=? AND json_extract(agent_door_state.envelope,'$.iat')<? AND agent_door_state.envelope=?)`)
-    .bind(JSON.stringify(value), value.seq, value.seq, value.iat, current?.envelope ?? null).run()
+  const classes = declaredClasses(rt)
+  const event: AgentEvent = {
+    id: crypto.randomUUID(), type: 'policy.adopted',
+    uri: `${rt.options.origin}/agents/policy/${encodeURIComponent(value.business)}/${value.seq}`,
+    actor: { kind: 'business' }, at: new Date(rt.now()).toISOString(), seq: value.seq, revision: value.revision,
+    classes: classes.filter(cls => answered(document, cls)).map(cls => ({ class: cls })), decision: { revision: value.revision },
+  }
+  // Only a new sequence is an adoption. Store its event and policy in the same transaction.
+  const [published, result] = await db.batch([
+    db.prepare(`INSERT INTO agent_door_events(id,uri,event) SELECT ?,?,? WHERE NOT EXISTS (
+      SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.seq')>=?)`)
+      .bind(event.id, event.uri, JSON.stringify(event), value.seq),
+    db.prepare(`INSERT INTO agent_door_state(id,envelope) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope WHERE agent_door_state.envelope IS NULL OR json_extract(agent_door_state.envelope,'$.seq')<? OR (json_extract(agent_door_state.envelope,'$.seq')=? AND json_extract(agent_door_state.envelope,'$.iat')<? AND agent_door_state.envelope=?)`)
+      .bind(JSON.stringify(value), value.seq, value.seq, value.iat, current?.envelope ?? null),
+  ])
   if (!result.meta.changes) return error('policy_stale', 409)
   if (value.revoked) {
     const revoked = value.revoked as { agents: string[]; consents: string[] }
@@ -78,11 +90,7 @@ export async function adoptPolicy(rt: Runtime, request: Request): Promise<Respon
     const expired = pending.filter(row => { const { principal } = JSON.parse(row.saved); return revoked.agents.includes(principal.agent.id) || principal.consent && revoked.consents.includes(principal.consent) })
     if (expired.length) await db.batch(expired.map(row => db.prepare("UPDATE agent_door_approvals SET state='expired' WHERE id=? AND state='pending'").bind(row.id)))
   }
-  const classes = declaredClasses(rt)
-  await appendEvents(rt, [{
-    type: 'policy.adopted', uri: `${rt.options.origin}/agents/policy/${value.seq}`, actor: { kind: 'business' },
-    data: { seq: value.seq, revision: value.revision, classes: classes.filter(cls => answered(document, cls)).map(cls => ({ class: cls })), decision: { revision: value.revision } },
-  }])
+  if (published.meta.changes) await rt.options.onEvent?.(event)
   return json({ adopted: { seq: value.seq, revision: value.revision }, door: { classes: classes.map(cls => ({ class: cls, tools: rt.tools.filter(tool => tool.classes.includes(cls)).map(tool => tool.name).sort().slice(0, 20) })) } })
 }
 export async function localPolicy(rt: Runtime, request: Request): Promise<Response> {

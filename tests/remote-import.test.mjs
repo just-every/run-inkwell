@@ -59,6 +59,8 @@ for(const provider of ['acrobat','dropbox'])test(`${provider}: reviewed API impo
   const callsBeforeResume=fake.calls.length
   await h.post('/api/inkwell/remote-import/apply',apply)
   await h.post('/api/inkwell/remote-import/apply',apply)
+  const eventRows=(await h.db.prepare('SELECT event FROM agent_door_events ORDER BY sequence').all()).results
+  assert.deepEqual(eventRows.map(({event})=>{const {uri,type}=JSON.parse(event);return [uri,type]}),[known,fallback].map(({id})=>['inkwell://agreement/'+id,'agreement.created']),'each resumed agreement publishes one creation event')
   assert.equal(fake.calls.length,callsBeforeResume,'resuming an approved batch never refetches a provider resource')
   assert.deepEqual((await h.send('/api/inkwell/envelopes',undefined,a)).value.envelopes.map(e=>e.id),[known.id])
   assert.deepEqual((await h.send('/api/inkwell/envelopes',undefined,b)).value.envelopes.map(e=>e.id),[fallback.id])

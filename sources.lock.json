@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "d40d9bc3ca15720139475e2bd36c16b723debb4c9a6d4f908dc1de571664f29c",
+      "sha256": "a9f4f44a0b4bb637b6f86a3dd90047488058a2f58281f1fe2b4f0ce2da9d66ac",
       "executable": false
     },
     "agent-surface.json": {
@@ -185,11 +185,11 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "53e9cbda61d4e1042664ed5e8f018a2757d4465342972869d8107043985e226b",
+      "sha256": "15c58f398d821291ce1106bd4b324aead684f5b26fd6d36546dfb95a504d5050",
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "ff1755cf43044e74f7aa485c9b435dc7229153435ec8ce50a29c2904bb39ec79",
+      "sha256": "d8469eb7a7449667585962b677a324019b99bb0b67d54f4c85036b1800b00f79",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f98a64b6c9df5109d43a82c32e17ab84d4521485389575012f9a4a272c7f5a4f",
+      "sha256": "fcd5664036ea2915f87fb9ed0becce28fd215364b1c6dd57988fa9a7109fa6e2",
       "executable": false
     },
     "DEMO.md": {
@@ -225,7 +225,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "4196b2eb46175a98044011878aaeb9dd2cb952e8fbc4cbea87dc542e05f2d6f2",
+      "sha256": "0f336fc19bd03048c5ca59f2529f03232c9bda829dceb2ec472c51581e12c723",
       "executable": false
     },
     "docs/agent-workflows.md": {
@@ -917,7 +917,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "b8b7dbae0b4a0a8a7de3c94734af2d1935238be924add6881dcb70318e94c58f",
+      "sha256": "33afd9d4abc14942749a7880de42c41266b94b4ca83bff37e131b39d074d38df",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -2901,7 +2901,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "4f353361582d6208add6e9d19c6aa5c1b7468617ecefe6c7a113655d6c2eb8f4",
       "executable": false
     },
     "src/modules/agent-door/errors.ts": {
@@ -2909,11 +2909,11 @@
       "executable": false
     },
     "src/modules/agent-door/events.ts": {
-      "sha256": "f8195dd8f89ac5ca6f4103b2e950439729a58e1478cce8f267a9f09aaad0da50",
+      "sha256": "bb3e727e100086ef0e1703860aea5df32ca6743923dc047bd9c6b4123b9f4470",
       "executable": false
     },
     "src/modules/agent-door/execution.ts": {
-      "sha256": "8e3907e2598ce92ed33edd9451a218c95b73d514e73f28cfb4782dfb834755f4",
+      "sha256": "6d5edea1f32dd9958a7af700da337be2cb7363797c10eabdfa5de90113160660",
       "executable": false
     },
     "src/modules/agent-door/index.ts": {
@@ -2961,7 +2961,7 @@
       "executable": false
     },
     "src/modules/agent-door/policy-store.ts": {
-      "sha256": "df3d3a7f7d80f6488b1380a51a6c58cf1c707d98f81afc71f1d6224a08294230",
+      "sha256": "55b75e2d2f9c64a15f4b23e2e79b3fbd4569090f6c44f351b35fae571678e0b4",
       "executable": false
     },
     "src/modules/agent-door/policy/catalogue.ts": {
@@ -3049,7 +3049,7 @@
       "executable": false
     },
     "src/modules/agent-door/types.ts": {
-      "sha256": "4c92c28a36c7a2a658b440ba25b1000801f3840e4c7a283582f9adc240d4e1f3",
+      "sha256": "e2cbb8d0c4c225d82f671e62f6656087b096e5116abeeecc1dabaf1b9ff64a12",
       "executable": false
     },
     "src/modules/agent-door/wire.ts": {
@@ -5893,7 +5893,7 @@
       "executable": false
     },
     "tests/agent-events.test.mjs": {
-      "sha256": "04007fcb99faa310b2caed128990416f949c39dc4f0c3b12bdd31ca431025963",
+      "sha256": "47c3604a29ea4c80d389b4cb2873e06f4fff079ded8a3915403e0111e960fc24",
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
@@ -6209,7 +6209,7 @@
       "executable": false
     },
     "tests/remote-import.test.mjs": {
-      "sha256": "588153f073c3518574bb7f73b6f3892855258bff02e3e36ac6730a7612b9cf9e",
+      "sha256": "554ea0ac1aef90eb11b608d390872ad489de569aaade1a16421973924ea5ceb7",
       "executable": false
     },
     "tests/routing.test.mjs": {

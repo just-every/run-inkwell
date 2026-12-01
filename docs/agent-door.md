@@ -47,23 +47,41 @@ Get a visible agreement ID from `inkwell.workspace.snapshot`, or use the
 `inkwell://agreement/{id}` resource link returned by inspection. The resource
 returns the agreement ID, current status and revision.
 
-1. POST a `subscriptions/listen` request to `/mcp` with
-   `params.notifications.resourceSubscriptions` set to an array of agreement
-   URIs. Use MCP `2026-07-28`, set `Mcp-Method: subscriptions/listen`, and
-   accept `text/event-stream`. The acknowledgement lists the accepted URIs.
+1. POST a `subscriptions/listen` request to `/mcp`. Send the Business bearer
+   credential, `Content-Type: application/json`, `Accept: text/event-stream`,
+   `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method: subscriptions/listen`.
+   Use the body below and substitute your agreement ID. The acknowledgement
+   lists the accepted URIs.
 2. On `notifications/resources/updated`, read the event ID from
    `params._meta["com.runeditrun/eventId"]`. Call `inkwell.events.list` with
-   `{"after":"<last-processed-id>","limit":100}` to retrieve the saved
-   changes in order. Omit `after` for an initial read.
+   `{"after":"<last-processed-id>","limit":100}` as the tool arguments to
+   retrieve the saved changes in order. Omit `after` for an initial read.
 3. Process events by ID and persist the returned `cursor` after processing a
    page. Reopen the subscription and replay from that cursor after a
    disconnect. Continue paging while a full page is returned.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "subscriptions/listen",
+  "params": {
+    "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    "notifications": { "resourceSubscriptions": ["inkwell://agreement/<agreement-id>"] }
+  }
+}
+```
 
 Agreement events are `agreement.created`, `agreement.updated` and
 `agreement.status_changed`. They carry the URI, revision, current status,
 event time and attribution. Transitions also carry the previous status.
 Both delivery paths check the sponsor’s current role and agreement grants.
 The feed starts capturing changes when this version is installed.
+
+The feed and its cursors belong to the source installation. An archive carries
+the agreement and its record audit trail. After a restore, read the current
+agreement status and start a new replay without `after`. An unavailable cursor
+returns `event_cursor_unavailable`.
 
 ## Native identity and authority
 

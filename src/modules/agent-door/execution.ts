@@ -16,7 +16,7 @@ export interface Effect { type: string; uri: string; data?: Record<string, unkno
 export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = []): ToolContext {
   const actor = preparedBy(principal)
   return Object.freeze({ db: rt.options.db, person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
-    consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
+    consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId, business: principal.business,
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
     nativeProof: principal.nativeProof && Object.freeze({ ...principal.nativeProof }),
