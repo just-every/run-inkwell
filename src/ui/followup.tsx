@@ -10,10 +10,24 @@ const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 const causes: Record<string, string> = { 'bad address': 'Bad address', unavailable: 'Unavailable', 'substantive reply': 'Substantive reply (possible objection)', 'not opened': 'Not opened', 'opened and left': 'Opened and left', 'repeated views': 'Repeated views', 'contact limit': 'Contact limit reached' }
 const hour = (value: number) => `${String(value).padStart(2, '0')}:00`
 
-/** Per-envelope authorization and reply custody; all authority comes from the member-session server door. */
-export function EnvelopeFollowup({ envelope, editable, refresh }: { envelope: Envelope; editable: boolean; refresh: () => Promise<void> }) {
-  const action = useAction()
+export function useEnvelopeFollowup(envelope: Envelope, editable: boolean) {
   const [data, setData] = useState<Followup>()
+  const [error, setError] = useState('')
+  const base = `/api/inkwell/envelopes/${encodeURIComponent(envelope.id)}/followup`
+  useEffect(() => {
+    let current = true
+    setData(undefined)
+    setError('')
+    void request<Followup>(base).then(result => { if (current) setData(result) }).catch(error => { if (current) setError(error instanceof Error ? error.message : 'Could not load follow-up.') })
+    return () => { current = false }
+  }, [base, envelope.version, editable])
+  return { data, error }
+}
+
+/** Per-envelope authorization and reply custody; all authority comes from the member-session server door. */
+export function EnvelopeFollowup({ envelope, editable, refresh, followup }: { followup: ReturnType<typeof useEnvelopeFollowup>; envelope: Envelope; editable: boolean; refresh: () => Promise<void> }) {
+  const action = useAction()
+  const { data } = followup
   const [maxContacts, setMaxContacts] = useState(3)
   const [days, setDays] = useState([1, 2, 3, 4, 5])
   const [startHour, setStartHour] = useState(9)
@@ -21,14 +35,6 @@ export function EnvelopeFollowup({ envelope, editable, refresh }: { envelope: En
   const [escalationOwner, setEscalationOwner] = useState('')
   const [channels,setChannels]=useState<('email'|'sms')[]>(['email'])
   const [confirmed, setConfirmed] = useState(false)
-  const base = `/api/inkwell/envelopes/${encodeURIComponent(envelope.id)}/followup`
-  useEffect(() => {
-    let current = true
-    setData(undefined)
-    action.setError('')
-    void request<Followup>(base).then(result => { if (current) setData(result) }).catch(error => { if (current) action.setError(error instanceof Error ? error.message : 'Could not load follow-up.') })
-    return () => { current = false }
-  }, [base, envelope.events.length, envelope.status, editable])
   useEffect(() => {
     if (!data) return
     const grant = data.grant
@@ -44,12 +50,11 @@ export function EnvelopeFollowup({ envelope, editable, refresh }: { envelope: En
   async function act(name: string, input: object) {
     await command(name, { id: envelope.id, ...input })
     await refresh()
-    setData(await request<Followup>(base))
   }
   return <section className="iw-stack" aria-label="Signer follow-up"><h3>Signer follow-up</h3>
     <p className="iw-muted">Deterministic v1, model/provider: none. Follow-ups use the channels you explicitly authorize.</p>
-    <ErrorNotice error={action.error} />
-    {!data ? !action.error && <p role="status">Loading follow-up…</p> : <>
+    <ErrorNotice error={action.error || followup.error} />
+    {!data ? !action.error && !followup.error && <p role="status">Loading follow-up…</p> : <>
       <p role="status">{grant ? `Grant version ${grant.version} · ${grant.state} · ${dateTime(grant.at)}` : 'Follow-up has not been turned on for this envelope.'}</p>
       {grant && <p>Up to {grant.maxContacts} contacts per recipient, including ordinary reminders while active. {grant.days.map(day => weekdays[day - 1]).join(', ')}, {hour(grant.startHour)}–{hour(grant.endHour)} ({envelope.timeZone ?? 'America/New_York'}). Escalation owner: {data.people.find(person => person.id === grant.escalationOwner)?.name ?? 'Recorded member'}.</p>}
       {grant?.state === 'suspended' && <p>The granting member lost authority. This grant stays suspended; an eligible editor must give a fresh grant to continue.</p>}

@@ -52,7 +52,13 @@ export async function prepareHubspotEnvelope(env:Env,context:CommandContext,inpu
     },
     writes:async e=>{
       await hubspotPreparationGuard(env,credential)
-      return [env.DB.prepare('INSERT INTO iw_hubspot_envelopes(envelope_id,account_id,record_type,record_id,credential_version,principal,member_version,authorized_at,scope) VALUES(?,?,?,?,?,?,?,?,?)').bind(e.id,credential.accountId,type,record,credential.version,actor.id,actor.version,authorizedAt,canonical(scope)),
+      // Keep recipient values in the installation binding, outside the account audit.
+      const contactEmail = typeof contact?.email === 'string' ? contact.email.trim().toLowerCase() : null
+      const contactName = [contact?.firstname, contact?.lastname].filter(Boolean).join(' ').toLowerCase()
+      const named = e.signers.filter(signer => signer.name.toLowerCase() === contactName)
+      const recipient = e.signers.find(signer => signer.email === contactEmail) ?? (named.length === 1 ? named[0] : undefined)
+      const bindingScope = { ...scope, contactEmail, recipientEmail: recipient?.email ?? null }
+      return [env.DB.prepare('INSERT INTO iw_hubspot_envelopes(envelope_id,account_id,record_type,record_id,credential_version,principal,member_version,authorized_at,scope) VALUES(?,?,?,?,?,?,?,?,?)').bind(e.id,credential.accountId,type,record,credential.version,actor.id,actor.version,authorizedAt,canonical(bindingScope)),
         env.DB.prepare('INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json) VALUES(?,?,?,?,?,NULL,?)').bind(id().replaceAll('-',''),authorizedAt,actor.id,'hubspot.record.authorized',e.id,canonical({consent:true,statement:consentStatement,scope,outcome:'prepared'}))]
     },
   }},{id:templateId,recipients,prefill,customFields:input.customFields,sendAt:input.sendAt},input.send===true)
