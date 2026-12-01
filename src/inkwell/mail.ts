@@ -1,4 +1,5 @@
 import { recipientLanguage } from './disclosure'
+import { verificationBrand } from '../identity'
 import { dispatchSalesforceWriteback } from './salesforce-writeback'
 import { dispatchHubspotWriteback } from './hubspot-writeback'
 import { dispatchFiling } from './filing'
@@ -29,7 +30,7 @@ export function mailWrite(db: D1Database, envelope: Envelope, signer: number, ki
   const place = envelope.signers[signer], spanish = language === 'es'
   insist(!place.inPerson, 'In-person signers use a hosted session and cannot receive signing invitations or email verification codes.', 409)
   insist(!place.group === (member === undefined), 'Signing group mail goes to one member at a time.', 409)
-  const subject = kind === 'code' ? (spanish ? 'Su código de verificación de Inkwell' : 'Your Inkwell verification code')
+  const subject = kind === 'code' ? (spanish ? `Su código de verificación de ${verificationBrand}` : `Your ${verificationBrand} verification code`)
     : envelope.subject ?? `${invitationActions[place.role ?? 'signer'][spanish ? 1 : 0]}: ${envelope.title}`
   return db.prepare('INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,state) VALUES(?,?,?,?,?,?,?,?,?)')
     .bind(id(), envelope.id, signer, kind, party(envelope, signer, member).email, subject, envelope.testMode ? '' : body, now(), envelope.testMode ? 'cancelled' : 'pending')
@@ -41,7 +42,7 @@ export function noticeWrite(db: D1Database, envelope: Envelope, signer: number, 
  * with `code`, the code that opens that link. `signer` holds the party's index (completed-copies.ts). */
 export function copyWrite(env: Env, envelope: Envelope, party: number, recipient: { name: string; email: string; language?: SigningLanguage }, token?: string, code?: string) {
   const spanish = recipient.language === 'es', url = token && new URL('/copy/' + token, env.AUTH_ORIGIN).href
-  const subject = code ? (spanish ? 'Su código de Inkwell para una copia final' : 'Your Inkwell code for a completed copy')
+  const subject = code ? (spanish ? `Su código de ${verificationBrand} para una copia final` : `Your ${verificationBrand} code for a completed copy`)
     : `${spanish ? 'Completado' : 'Completed'}: ${envelope.title}`
   const body = code ? (spanish
     ? `Su código para abrir la copia final de ${envelope.title} es ${code}.\n\nCaduca en 10 minutos. No lo comparta.`

@@ -1,0 +1,10 @@
+{
+  "title": "Private tasting booking",
+  "filename": "private-tasting-booking.pdf",
+  "role": "Booking contact",
+  "customFields": [{ "name": "Venue", "value": "", "required": true }],
+  "venues": ["Carlton", "Fitzroy"],
+  "subject": "Harbour & Vine | Confirm your private tasting",
+  "message": "Thanks for booking a private tasting with Harbour & Vine. Please review and sign your booking agreement so our venue team can confirm your table. If a detail needs changing, contact the team before signing.",
+  "expiryDays": 14
+}

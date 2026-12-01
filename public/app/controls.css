@@ -45,8 +45,8 @@ body:has(.iw-app) { margin: 0; padding: 0; background: var(--paper); }
 }
 .iw-app button:hover, .iw-button:hover { border-color: var(--app-field-hover); background: var(--app-wash); }
 .iw-app button:disabled, .iw-app input:disabled, .iw-app select:disabled, .iw-app textarea:disabled { cursor: not-allowed; opacity: .5; }
-.iw-app .iw-primary { min-height: 46px; padding: 10px 24px; border-color: var(--button); border-radius: 16px; background: var(--button); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 10px 22px -14px rgb(11 13 18 / 70%); }
-.iw-app .iw-primary:hover { border-color: #000; background: #000; }
+.iw-app .iw-primary { min-height: 46px; padding: 10px 24px; border-color: var(--iw-brand-button, var(--button)); border-radius: 16px; background: var(--iw-brand-button, var(--button)); color: var(--iw-brand-button-text, #fff); font-size: 15px; font-weight: 600; box-shadow: 0 10px 22px -14px rgb(11 13 18 / 70%); }
+.iw-app .iw-primary:hover { border-color: var(--iw-brand-button, #000); background: var(--iw-brand-button, #000); box-shadow: 0 2px 10px rgb(11 13 18 / 26%); }
 /* Danger paints --red darkened in its own hue (HSL lightness 53.7% -> 52.0%) so white text reaches 4.5:1; disabled, it is
    the soft red pill (--red-ink on --red-tint, 4.8:1) instead of a faded button. */
 .iw-app .iw-danger { --iw-danger-bg: #e42a25; border-color: var(--iw-danger-bg); background: var(--iw-danger-bg); color: #fff; }

@@ -43,6 +43,47 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover pinned tool downloads
+
+If `rer dev` reports it could not fetch pnpm, follow the printed npm fallback.
+It installs the exact version in a user-owned directory. Keep its `bin`
+directory on PATH when running RER commands and retry `rer dev`.
+
+RER tries the official Node distribution separately. When that download fails
+and your npm registry is reachable, put the exact version from
+`package.json#engines.node` on PATH and retry the original command. For
+example, from the checkout:
+
+```sh
+npm exec --yes --package="node@$(node -p 'require("./package.json").engines.node')" -- rer dev
+```
+
+Run follow-up RER commands with that same Node on PATH until automatic
+downloads work again. Check your registry and network settings if the npm
+fallback fails as well.
+
+If `rer doctor` inspects a Playwright install outside the checkout because a
+container exports `NODE_PATH`, run `env -u NODE_PATH rer doctor` and
+`env -u NODE_PATH rer verify` to use the checkout's dependencies.
+
+## Run in a Linux container without an init process
+
+In containers where PID 1 leaves exited children unreaped, setup can complete
+its build, migrations and owner claim, then report
+`Your application is running locally failed (Error).` during shutdown.
+Run the same command under the included process reaper to finish cleanly.
+Keep the dev server in the foreground so the reaper stays with it.
+
+```sh
+python3 scripts/rer-with-reaper.py rer dev --foreground
+```
+
+For a named owner or branded answers, use
+`python3 scripts/rer-with-reaper.py rer setup` with your original flags before
+starting dev. The reaper needs Python 3.9+ and requires no elevated permissions.
+Stop dev before starting tests. An active test Worker can also temporarily
+hold the checkout when RER tries to launch.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -77,7 +118,10 @@ and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. With `rer dev --login`,
 open the printed `RER_OPEN` URL at `/__dev/key`: it exchanges the fragment's dev
 key for a cookie, then opens `/__dev/outbox`. Treat `RER_OPEN` as a credential;
-do not share it. A fresh browser needs that exchange before the outbox can open.
+do not share it. The launcher also includes it in its human-readable output.
+Keep the launch terminal private. For a recorded launch check, capture only the
+standalone `RER_READY` line with the loopback address. A fresh browser needs the
+key exchange before the outbox can open.
 For seeds without dev identity, open the printed `RER_SIGN_IN` URL directly.
 In the outbox, follow the newest ordinary sign-in link and finish first-run setup
 at `/setup`. Until first-run completion is stored durably, app routes send the
@@ -114,8 +158,9 @@ below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers PATH --non-interactive`. Keep the file inside
+the checkout under ignored `.seed/`. For example, use
+`{"OWNER_EMAIL":"owner@example.com","MAIL_PROVIDER":"development"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.

@@ -1,31 +1,16 @@
-# Foundation setup adapter
+# Inkwell setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+From the checkout root, use `rer dev` for a review or `rer install` followed
+by `rer setup` for a named owner. To start from another directory, use
+`npx -y @runeditrun/rer dev just-every/run-inkwell`. See
+[RUN-LOCALLY.md](RUN-LOCALLY.md) for the workflow and
+[SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md) for flags and exits.
 
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
-
-First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
-Inside the checkout, the bare `rer setup` does the same. The public
-command's flags, effects, state handling and exits are defined in
-`SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
-onboarding package supplies the shared lifecycle used by the command adapter.
-It is not a separate first-party setup command.
+Open **Move in** in the owner workspace to preview and approve either a
+[DocuSeal archive](docs/import-docuseal.md) or an Adobe Acrobat Sign or Dropbox
+Sign API import. The preview lists rejected records and unmapped items. Use
+**Archive** to restore an Inkwell backup. Transfer formats and commands are
+in [Backup, restore and erasure](README.md#backup-restore-and-erasure).
 
 ## Edition-owned inputs
 
@@ -39,12 +24,16 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
-Keep setup defaults factual and do not infer owner identity or credentials.
+The manifest declares branding, owner and mail inputs and an optional identity
+provider. For branded local setup, pass `APP_NAME`, `PRIMARY_COLOR` (a hex
+colour), `OWNER_EMAIL` and `MAIL_PROVIDER` set to `development` in a
+mode-0600 JSON file under the checkout's ignored `.seed/` directory. Run
+`rer setup --answers PATH --non-interactive`. Local setup generates its
+managed secret values. The branding
+hook saves the name and colour to `src/branding.json` before building. That file
+is tracked. To keep the seed defaults in a shared branch, run branded setup in
+a separate checkout and keep its branding diff there. Follow the
+[adaptation guide](docs/adapt-inkwell.md) for the workspace and recipient surfaces.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,
@@ -73,8 +62,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The declared portability policy verifies archives and restores them atomically
+into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.

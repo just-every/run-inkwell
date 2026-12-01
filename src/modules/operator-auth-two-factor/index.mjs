@@ -1,5 +1,3 @@
-import 'reflect-metadata';
-import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import QRCode from 'qrcode/lib/browser.js';
 import { oaSessions } from '../operator-auth/accounts/oa.mjs';
 import { AuthStore } from '../operator-auth/accounts/store.mjs';
@@ -11,6 +9,12 @@ import { safeReturnTo } from '../operator-auth/policy.mjs';
 import { decode, encode, utf8 } from '../operator-auth/identity/oidc/aes-gcm.mjs';
 import { factorStore } from './store.mjs';
 import { newAuthenticatorKey, sealedAuthenticatorKeys, verifyAuthenticatorCode } from './totp.mjs';
+
+// Load the metadata initializer first even when the production bundler splits these dependencies.
+async function webAuthn() {
+  await import('reflect-metadata');
+  return import('@simplewebauthn/server');
+}
 
 const freshMs = 15 * 60_000;
 const challengeMs = 5 * 60_000;
@@ -83,7 +87,7 @@ export function createTwoFactor({ db, config: input, clock = Date.now }) {
       return { secret, qr: 'data:image/svg+xml;base64,' + btoa(svg) };
     }
     if (operation === 'passkey-enroll-options' && !state.method) {
-      const options = await generateRegistrationOptions({
+      const options = await (await webAuthn()).generateRegistrationOptions({
         rpID, rpName: config.branding.productName, userName: actor.operator.email,
         userID: utf8.encode(actor.operator.id), attestationType: 'none',
         authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
@@ -94,7 +98,7 @@ export function createTwoFactor({ db, config: input, clock = Date.now }) {
     }
     if (operation === 'passkey-verify-options' && state.method === 'passkey') {
       const member = await data.member(actor);
-      const options = await generateAuthenticationOptions({
+      const options = await (await webAuthn()).generateAuthenticationOptions({
         rpID, allowCredentials: [{ id: member.passkeyId }], userVerification: 'required', timeout: 60_000,
       });
       await start('passkey-verify', options.challenge);
@@ -124,7 +128,7 @@ export function createTwoFactor({ db, config: input, clock = Date.now }) {
       const expected = { response: input.credential, expectedChallenge: challenge.payload, expectedOrigin: config.origin, expectedRPID: rpID, requireUserVerification: true };
       try {
         if (enrolling) {
-          const { verified, registrationInfo } = await verifyRegistrationResponse(expected);
+          const { verified, registrationInfo } = await (await webAuthn()).verifyRegistrationResponse(expected);
           if (!verified) deny('invalid_factor');
           ({ id: passkeyId, counter } = registrationInfo.credential);
           credential = encode(registrationInfo.credential.publicKey);
@@ -132,7 +136,7 @@ export function createTwoFactor({ db, config: input, clock = Date.now }) {
           if (input.credential?.id !== member.passkeyId) deny('invalid_factor');
           const userHandle = input.credential?.response?.userHandle;
           if (userHandle && !constantEqual(userHandle, encode(utf8.encode(actor.operator.id)))) deny('invalid_factor');
-          const result = await verifyAuthenticationResponse({
+          const result = await (await webAuthn()).verifyAuthenticationResponse({
             ...expected,
             credential: { id: member.passkeyId, publicKey: decode(member.credential), counter: member.counter },
           });

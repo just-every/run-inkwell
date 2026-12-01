@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from './fixtures/mail-subjects.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -167,7 +168,7 @@ test('FORM-001 and SEND-001: verified public submissions send under their form p
   await h.post(path+'/sign',{consent:true,commandId:crypto.randomUUID(),values:{sig:'Mara Quinn',company:'Not mine'}},sent.cookie,400)
   await h.post(path+'/sign',{consent:true,commandId:crypto.randomUUID(),values:{sig:'Mara Quinn'}},sent.cookie)
   const company='/api/sign/'+new URL((await h.mail('company@harbour.example','Please sign:')).text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname.split('/').at(-1)
-  await h.post(company+'/code',{},'');const code=(await h.mail('company@harbour.example','Your Inkwell verification code')).text.match(/\b\d{6}\b/)[0],cookie=(await h.post(company+'/verify',{code},'')).cookie
+  await h.post(company+'/code',{},'');const code=(await h.mail('company@harbour.example',verificationCodeSubject)).text.match(/\b\d{6}\b/)[0],cookie=(await h.post(company+'/verify',{code},'')).cookie
   await h.agree(company,cookie);await h.post(company+'/sign',{consent:true,commandId:crypto.randomUUID(),values:{company:'Company signer'}},cookie)
   envelope=await read();assert.equal(envelope.status,'completed');assert.equal((await h.send('/api/inkwell/envelopes/'+id+'/verify',undefined,h.owner)).value.ok,true)
   const stats=(await h.send('/api/inkwell/forms',undefined,h.owner)).value.forms.find(row=>row.id===form.id).statistics;assert.deepEqual(stats,{total:1,today:1});assert.ok(Object.values(stats).every(value=>typeof value==='number'))

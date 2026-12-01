@@ -1,5 +1,6 @@
 import { recipientLanguage } from './disclosure'
 import { isSigningLanguage, localized } from './signing-language'
+import { verificationBrand } from '../identity'
 import { admitSmsUsage } from './usage'
 import { appendEvent, insist, randomCode, Refusal, secret, sha256, type Env } from './model'
 import { commitEnvelope } from './storage'
@@ -25,7 +26,7 @@ export async function requestCode(env: Env, context: SigningContext, requestedLa
   await appendEvent(after, 'signer.code_requested', `signer:${r.signer + 1}`, { signer: r.signer, ...(r.member === undefined ? {} : { member: r.member }), ...(sms ? { method: 'sms', maskedPhone: maskedMobile(person.phone!) } : {}) })
   const body = language === 'es'
     ? `Su código de verificación de Inkwell es ${code}.\n\nCaduca en 10 minutos. No lo comparta.\nDocumento: ${after.title}`
-    : `Your Inkwell verification code is ${code}.\n\nIt expires in 10 minutes. Do not share it.\nDocument: ${after.title}`
+    : `Your ${sms ? 'Inkwell' : verificationBrand} verification code is ${code}.\n\nIt expires in 10 minutes. Do not share it.\nDocument: ${after.title}`
   await commitEnvelope(env, context.envelope, after, null, [
     env.DB.prepare('UPDATE iw_signers SET code_hash=?,code_expires=?,code_attempts=0,code_sent_at=?,code_generation=?,code_channel=? WHERE envelope_id=? AND signer=?')
       .bind(hash, at + 10 * 60_000, at, generation, sms ? 'sms' : 'email', after.id, r.row),

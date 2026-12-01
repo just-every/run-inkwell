@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from './fixtures/mail-subjects.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -58,7 +59,7 @@ test('API-004: email-verified live signing controls test-mode integration isolat
  await h.command('envelope.approve',{id:liveFiled,eligible:true})
  const message=await h.mail('synthetic.filed@clients.example','Please sign:'),path='/api'+new URL(message.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname
  await h.post(path+'/code',{},'')
- const cookie=(await h.post(path+'/verify',{code:(await h.mail('synthetic.filed@clients.example','Your Inkwell verification code')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+ const cookie=(await h.post(path+'/verify',{code:(await h.mail('synthetic.filed@clients.example',verificationCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
  await h.agree(path,cookie)
  await h.post(path+'/sign',{commandId:crypto.randomUUID(),values:{sig:'Synthetic Person'},consent:true,adoption:{method:'typed',style:'sans'}},cookie)
  const expectedFiles=['box','dropbox'].flatMap(provider=>['signed','certificate'].map(kind=>provider+':inkwell-'+liveFiled+'-'+kind+'.pdf')).sort()
