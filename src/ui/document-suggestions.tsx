@@ -7,7 +7,12 @@ import { ErrorNotice, useAction } from './feedback'
 const endpoint = '/api/inkwell/documents/suggestions'
 type Policy = { enabled: boolean; healthcare: boolean }
 export type SuggestionDocument = { file: File; key: string; pageStart: number; optional: boolean; visibleTo?: number[] }
-type Target = { index: number; label: string; acceptsSignature: boolean; identityEmail?: string }
+type Target = { index: number; label: string; reviewIdentity: string; acceptsSignature: boolean; identityEmail?: string }
+
+// Keep an explicit choice tied to the recipient the sender saw. A former row
+// number can point to someone else after the recipient list is edited.
+const chooseTarget = (value: string, targets: Target[]) =>
+  value === '-1' ? '-1' : targets.find(target => String(target.index) === value)?.reviewIdentity ?? null
 
 export function DetectionSettings({ healthcare }: { healthcare: boolean }) {
   const [enabled, setEnabled] = useState<boolean>()
@@ -125,10 +130,11 @@ function SuggestedRecipient({ recipient, targets, recipientSlots, onAccept, onRe
   const address = email.trim().toLowerCase()
   const matching = targets.filter(item => address && item.identityEmail === address)
   const eligible = matching.length ? matching : targets.filter(item => item.identityEmail === '')
-  const [choice, setChoice] = useState<number | null>()
+  const [choice, setChoice] = useState<string | null>()
   const preferred = matching.length === 1 ? matching[0].index : eligible.find(item => item.index === recipient.party)?.index
-  const target = choice === undefined ? preferred : choice
   const canAdd = recipientSlots > 0 && matching.length === 0
+  const target = choice === undefined ? preferred : choice === '-1' && canAdd ? -1
+    : eligible.find(item => item.reviewIdentity === choice)?.index
   const valid = (target === -1 && canAdd || eligible.some(item => item.index === target)) && name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
   return <fieldset className="iw-stack">
     <legend>{recipient.role} recipient · page {recipient.page + 1} · {recipient.confidence} confidence</legend>
@@ -136,7 +142,7 @@ function SuggestedRecipient({ recipient, targets, recipientSlots, onAccept, onRe
       <label>Suggested name<input value={name} maxLength={100} onChange={event => setName(event.target.value)} /></label>
       <label>Suggested email<input inputMode="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} /></label>
     </div>
-    <label>Use for<select value={target ?? ''} onChange={event => setChoice(event.target.value === '' ? null : Number(event.target.value))}>
+    <label>Use for<select value={target ?? ''} onChange={event => setChoice(chooseTarget(event.target.value, eligible))}>
       <option value="">Choose a recipient</option>
       {eligible.map(item => <option key={item.index} value={item.index}>{item.label}</option>)}
       {canAdd && <option value="-1">Add another recipient</option>}
@@ -156,18 +162,21 @@ function SuggestedField({ suggestion, size, pageStart, targets, preferred, party
 }) {
   const { field, confidence } = suggestion
   const [label, setLabel] = useState(field.label)
-  const [choice, setChoice] = useState<number | null>()
-  const signer = choice === undefined ? preferred : choice
+  const [choice, setChoice] = useState<string | null>()
+  const signer = choice === undefined ? preferred : targets.find(target => target.reviewIdentity === choice)?.index
   const factors = { x: size.width, y: size.height, width: size.width, height: size.height }
   const [edits, setEdits] = useState<Partial<Record<typeof measurements[number], string>>>({})
-  const position = (axis: typeof measurements[number]) => edits[axis] === undefined ? field[axis] : Number(edits[axis]) / factors[axis]
+  const position = (axis: typeof measurements[number]) => {
+    const edit = edits[axis]?.trim()
+    return edit === undefined ? field[axis] : edit ? Number(edit) / factors[axis] : NaN
+  }
   const x = position('x'), y = position('y'), width = position('width'), height = position('height')
   const valid = x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1.000001 && y + height <= 1.000001
   return <fieldset className="iw-stack" aria-label={field.label + ' suggestion'}>
     <legend>{field.label} · {party} · page {pageStart + field.page + 1} · {confidence} confidence</legend>
     <div className="iw-two">
       <label>Field label<input value={label} maxLength={100} onChange={event => setLabel(event.target.value)} /></label>
-      <label>Assign to<select value={signer ?? ''} onChange={event => setChoice(event.target.value === '' ? null : Number(event.target.value))}>
+      <label>Assign to<select value={signer ?? ''} onChange={event => setChoice(chooseTarget(event.target.value, targets))}>
         <option value="">Choose a recipient</option>
         {targets.map(target => <option key={target.index} value={target.index}>{target.label}</option>)}
       </select></label>

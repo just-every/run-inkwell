@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a2a17a7b1026505883d7285eb063def6280adef2d54f9129fa0157c96715099a",
+      "sha256": "9560fed79a1ebd93c3d6a5f15bd462f48e56d1b746268c89ad17b117ba4d8c95",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4f728bd97ab7a55e4e500912b935b6d491fd2908e35f6356d7d9ece3907e0a25",
+      "sha256": "06297b01c4d74034cc67c9e53c6f9c0d3aeb2abf9f87eb2605033a50b2f3bfd4",
       "executable": false
     },
     "DEMO.md": {
@@ -718,6 +718,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_document_detection_restore.sql": {
+      "sha256": "1ee3a814ae38697c30daa6d613e733f10e432a0c8c21a06f660605c8c1aba388",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2049,7 +2053,7 @@
       "executable": false
     },
     "src/inkwell/document-fields.ts": {
-      "sha256": "311d11ff1531efc487b9e7d652900acecf75dd5ed0fc9e44676dd67fd5b41db5",
+      "sha256": "fbdcbd738e7dd216c90857554a124d8cf282762b1e9ceb7951907038cf807952",
       "executable": false
     },
     "src/inkwell/document-record.d.mts": {
@@ -5589,7 +5593,7 @@
       "executable": false
     },
     "src/ui/document-suggestions.tsx": {
-      "sha256": "0ce639ae9a28970c4dddc679c816eab98c2ec2f63acaef40b93d2c6b43f9e25a",
+      "sha256": "53b188c9eeb85a56f4d317e659d86301d9d9aff4d503a875b2b1eb82eecf5a01",
       "executable": false
     },
     "src/ui/editable-field.tsx": {
@@ -5753,7 +5757,7 @@
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
-      "sha256": "9c20f7a9cef19f7bedbc6bc3df825225a76d88d1e72e068bd3b2d0350a95960a",
+      "sha256": "5cb730cc5cc67bedee37fba4621657aa84dc82cf6895105ccc095a1dd0e2e5c6",
       "executable": false
     },
     "src/ui/provider-authentication.tsx": {
@@ -5929,7 +5933,7 @@
       "executable": false
     },
     "tests/document-suggestions.test.mjs": {
-      "sha256": "bfcf1c20fe1dfd8f236a308c6ed3981a00cb977a5e67ea6705a2e50a80274fe2",
+      "sha256": "0e849d504b0fb197f41f69093083fc69cc948424036ff50cfe2701df6373ab40",
       "executable": false
     },
     "tests/embedding-cases.mjs": {
@@ -5985,7 +5989,7 @@
       "executable": false
     },
     "tests/fixtures/unmarked-agreement.mjs": {
-      "sha256": "1528f8bfecc1e21d3c002154c92f0344f75e25f44aab677a161b54fa9150da35",
+      "sha256": "4820be872b3d3256a204c22a9d0bea5a8b7883ceb90d5f637620acca91851cae",
       "executable": false
     },
     "tests/freeform-fields.test.mjs": {
@@ -6065,7 +6069,7 @@
       "executable": false
     },
     "tests/journeys/document-suggestions.mjs": {
-      "sha256": "912a5e8c93c4d2815663373bd8dee02f896217d30a8de6c6d545716001b00720",
+      "sha256": "349b5893632cc31cc478323ed6e4a09ad7cf9977bdb755c6893fea9da49a15bf",
       "executable": false
     },
     "tests/journeys/embedding.mjs": {

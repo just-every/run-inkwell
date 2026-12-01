@@ -35,3 +35,21 @@ export async function unmarkedAgreement({ sharedRole = false } = {}) {
   }
   return document.save()
 }
+
+export async function adjacentSigningBlocks() {
+  const document = await PDFDocument.create()
+  const font = await document.embedFont(StandardFonts.Helvetica)
+  const page = document.addPage([612, 792])
+  const write = (text, y) => page.drawText(text, { x: 72, y, size: 11, font })
+  const signature = y => {
+    write('Signature:', y)
+    page.drawLine({ start: { x: 180, y }, end: { x: 380, y }, thickness: 1 })
+  }
+  write(`${parties[0].role}: ${parties[0].name}`, 700)
+  signature(680)
+  write(parties[1].role + ':', 668)
+  write('Name: ' + parties[1].name, 653)
+  write('Email: ' + parties[1].email, 637)
+  signature(617)
+  return document.save()
+}

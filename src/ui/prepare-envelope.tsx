@@ -197,6 +197,7 @@ export function PrepareEnvelope({ draft, correcting, asTemplate, template, folde
     const identityEmail = recipient.group || recipient.unresolvedIdentity ? undefined
       : recipient.email.trim().toLowerCase() || (!recipient.name.trim() && !recipient.phone ? '' : undefined)
     return [{ index, label: recipient.name ? `Recipient ${index + 1} · ${recipient.name}` : `Recipient ${index + 1}`,
+      reviewIdentity: JSON.stringify([index, recipient.name, identityEmail, recipient.group, recipient.phone, recipient.recipientRole]),
       acceptsSignature: recipient.recipientRole !== 'form_filler', identityEmail }]
   })
   function acceptSuggestedRecipient(index: number, identity: { name: string; email: string }) {

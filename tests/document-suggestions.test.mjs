@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { harness } from './harness.mjs'
-import { parties, targets, unmarkedAgreement } from './fixtures/unmarked-agreement.mjs'
+import { adjacentSigningBlocks, parties, targets, unmarkedAgreement } from './fixtures/unmarked-agreement.mjs'
 
 test('PREP-006: company opt-in, six detected boxes and only accepted fields in the unsent draft', async () => {
   const h = await harness()
@@ -48,6 +48,12 @@ test('PREP-006: company opt-in, six detected boxes and only accepted fields in t
     await h.post('/api/inkwell/contacts', { name: parties[0].name, email: 'another-mara@harbour.example' })
     const ambiguous = await suggest({ headers: { 'content-type': 'Application/PDF; charset=binary' } })
     assert.equal(ambiguous.recipients[0].email, '', 'an ambiguous contact name supplies no email')
+    const adjacent = await suggest({ bytes: await adjacentSigningBlocks() })
+    assert.deepEqual(adjacent.recipients.map(({ name, email }) => ({ name, email })), [
+      { name: parties[0].name, email: '' },
+      { name: parties[1].name, email: parties[1].email },
+    ], 'an email under the next party heading belongs only to that party')
+    assert.deepEqual(adjacent.fields.map(({ field }) => field.signer), [0, 1])
     for (const target of targets) {
       const { field, confidence } = suggestions.fields.find(({ field }) => field.type === target.type && field.signer === target.signer) ?? {}
       assert.ok(field, `missing ${target.type} for party ${target.signer + 1}`)
@@ -56,7 +62,7 @@ test('PREP-006: company opt-in, six detected boxes and only accepted fields in t
       const x = field.x * 612, y = field.y * 792, width = field.width * 612, height = field.height * 792
       assert.ok(Math.hypot(x + width / 2 - target.x - target.width / 2, y + height / 2 - target.y - target.height / 2) <= 12)
       assert.ok(Math.abs(width - target.width) <= target.width * .25 && Math.abs(height - target.height) <= target.height * .25)
-      assert.deepEqual(field.detection, { provider: 'local', model: 'inkwell-layout-v1', documentSha256: sha })
+      assert.deepEqual(field.detection, { provider: 'local', model: 'inkwell-layout-v2', documentSha256: sha })
       assert.equal(field.prefill, undefined)
     }
 
@@ -81,9 +87,14 @@ test('PREP-006: company opt-in, six detected boxes and only accepted fields in t
     const fresh = await harness({ mailProvider: null })
     try {
       assert.deepEqual((await fresh.send(path, undefined, fresh.owner)).value.policy, { enabled: false, healthcare: false })
+      await fresh.command('account.document_detection', { enabled: true, healthcare: false })
+      await fresh.command('account.healthcare', { enabled: true })
+      await fresh.command('account.document_detection', { enabled: true, healthcare: true })
       await fresh.post('/api/inkwell/archive/restore', { archive })
       const restored = (await fresh.send('/api/inkwell/envelopes/' + id, undefined, fresh.owner)).value.envelope
       assert.deepEqual(restored.fields, saved.fields, 'all accepted field data survives the whole-installation archive')
+      assert.deepEqual((await fresh.send(path, undefined, fresh.owner)).value.policy, { enabled: false, healthcare: true })
+      await fresh.command('account.healthcare', { enabled: false })
       assert.deepEqual((await fresh.send(path, undefined, fresh.owner)).value.policy, { enabled: false, healthcare: false })
       await fresh.command('account.document_detection', { enabled: true, healthcare: false })
       const result = await fresh.mf.dispatchFetch(fresh.origin + path, {

@@ -122,7 +122,7 @@ export async function tagBoxes(document: PDFDocument) {
 }
 
 // PREP-006's local layout model classifies nearby visible labels and empty marks. A label alone never places a field.
-export const detectionModel = 'inkwell-layout-v1'
+export const detectionModel = 'inkwell-layout-v2'
 export type DetectedRecipient = { party: number; role: string; name: string; email: string; page: number; confidence: 'high' | 'moderate' }
 export type FieldSuggestion = { field: Field; confidence: 'high' | 'moderate' }
 export type DocumentSuggestions = { fields: FieldSuggestion[]; recipients: DetectedRecipient[]; pageSizes: { width: number; height: number }[] }
@@ -167,20 +167,25 @@ export async function suggestDocumentFields(document: PDFDocument, pageSizes: Do
       }
     })
     const rows = drawn(/^[^\n]{1,240}$/gm)
-    const headings = rows.flatMap(({ box, match }) => {
+    const partyRows = rows.flatMap(({ box, match }) => {
       const row = match![0].trim(), colon = row.indexOf(':'), role = (colon < 0 ? row : row.slice(0, colon)).trim()
-      if (!partyLabel.test(role)) return []
-      const identityRow = rows.find(candidate => candidate.box.top > box.top && candidate.box.top - box.top <= 54 &&
-        Math.abs(candidate.box.left - box.left) < 32 && /^(?:(?:printed|full|signer'?s?) )?name\s*:\s*[\p{L}]/iu.test(candidate.match![0].trim()))
-      const identity = (colon < 0 ? '' : row.slice(colon + 1).trim()) || identityRow?.match?.[0].trim().replace(/^[^:]+:\s*/, '') || ''
+      return partyLabel.test(role) ? [{ box, role, identity: colon < 0 ? '' : row.slice(colon + 1).trim() }] : []
+    })
+    const headings = partyRows.map(({ box, role, identity: inlineIdentity }) => {
+      const inColumnBelow = (candidate: LayoutBox) => candidate.top > box.top && Math.abs(candidate.left - box.left) < 32
+      const nextPartyTop = Math.min(box.top + 73, ...partyRows.filter(party => inColumnBelow(party.box)).map(party => party.box.top))
+      const detailRows = rows.filter(candidate => inColumnBelow(candidate.box) && candidate.box.top < nextPartyTop)
+        .sort((a, b) => a.box.top - b.box.top)
+      const identityRow = detailRows.find(candidate => candidate.box.top - box.top <= 54 &&
+        /^(?:(?:printed|full|signer'?s?) )?name\s*:\s*[\p{L}]/iu.test(candidate.match![0].trim()))
+      const identity = inlineIdentity || identityRow?.match?.[0].trim().replace(/^[^:]+:\s*/, '') || ''
       const foundEmail = emailAtEnd.exec(identity)
-      const emailRow = rows.find(candidate => candidate.box.top > box.top && candidate.box.top - box.top <= 72 &&
-        Math.abs(candidate.box.left - box.left) < 32 && /^e-?mail\s*:/i.test(candidate.match![0].trim()))
+      const emailRow = detailRows.find(candidate => candidate.box.top - box.top <= 72 && /^e-?mail\s*:/i.test(candidate.match![0].trim()))
       const emailText = emailRow?.match?.[0].trim().replace(/^e-?mail\s*:\s*/i, '') ?? ''
       const address = (foundEmail?.[1] ?? emailAtEnd.exec(emailText)?.[1] ?? '').toLowerCase()
       const email = address.length <= 254 ? address : ''
       const name = oneLine((foundEmail ? identity.slice(0, foundEmail.index) : identity).replace(/[\x00-\x1f\x7f]/g, ''), 100)
-      return [{ box, role, name, email }]
+      return { box, role, name, email }
     })
     const labels = rows.flatMap(({ box, match }) => {
       const row = match![0].trim()

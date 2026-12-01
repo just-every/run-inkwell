@@ -49,11 +49,19 @@ try {
   assert.ok(await providerSignature.getByRole('button', { name: 'Accept field' }).isDisabled())
   await page.getByLabel('Recipient 1 email', { exact: true }).fill(parties[1].email)
   assert.equal(await providerSignature.getByLabel('Assign to').inputValue(), '0', 'match the same email even in the opposite routing place')
+  await providerSignature.getByLabel('Assign to').selectOption('0')
+  await page.getByLabel('Recipient 1 email', { exact: true }).fill('different@harbour.example')
+  assert.equal(await providerSignature.getByLabel('Assign to').inputValue(), '', 'a replacement does not inherit an explicit field assignment')
+  assert.ok(await providerSignature.getByRole('button', { name: 'Accept field' }).isDisabled())
+  await page.getByLabel('Recipient 1 email', { exact: true }).fill(parties[1].email)
+  await providerSignature.getByLabel('Assign to').selectOption('0')
 
   await review.getByRole('group', { name: 'Date signed suggestion' }).last().getByRole('button', { name: 'Reject field' }).click()
   const edited = review.getByRole('group', { name: 'Full name suggestion' }).first()
   await edited.getByLabel('Field label').fill('Name reviewed by sender')
   await edited.getByText('Position on page (points)', { exact: true }).click()
+  await edited.getByLabel('Left', { exact: true }).fill('')
+  assert.ok(await edited.getByRole('button', { name: 'Accept field' }).isDisabled())
   await edited.getByLabel('Left', { exact: true }).fill('184')
   await edited.getByRole('button', { name: 'Accept field' }).click()
   const pending = review.getByRole('button', { name: 'Accept field' })
@@ -74,6 +82,13 @@ try {
   assert.deepEqual(envelope.signers.map(({ name, email }) => ({ name, email })), [
     { name: 'Theo P.', email: parties[1].email }, { name: 'Mara Q.', email: parties[0].email },
   ])
+  await page.getByRole('button', { name: 'Edit draft', exact: true }).click()
+  await review.getByRole('button', { name: 'Suggest fields and recipients' }).waitFor()
+  assert.equal(runs, 1, 'reopening a draft does not run detection')
+  await review.getByRole('button', { name: 'Suggest fields and recipients' }).click()
+  await review.getByRole('status').filter({ hasText: '6 field and 2 recipient suggestions' }).waitFor()
+  assert.equal(runs, 2)
+  assert.equal(await page.locator('.iw-placed [data-field-id]').count(), 5)
   await context.close()
   console.log('PREP-006: enabled local detection, edited and reviewed proposals on mobile, and saved only the accepted suggestions')
 } catch (error) {
