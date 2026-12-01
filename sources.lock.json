@@ -225,7 +225,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "5604a3de2091d681419fc67591975350914c9ee0ccf2cc6b1217f68da3eb1c7e",
+      "sha256": "2870e59ebf42c5e71acaa4fc7e61bc26afd73d706369ae4137cf1f2ece980b44",
       "executable": false
     },
     "docs/agent-workflows.md": {
@@ -3009,7 +3009,7 @@
       "executable": false
     },
     "src/modules/agent-door/resource-tool.ts": {
-      "sha256": "0b5656badcc131a534744bacb618d593f8701232e6d3d3f7fec870e47645b94e",
+      "sha256": "7804dfe4f1f40c47126f75d708d5e2ff587454d196935ece27bf10bea5a66239",
       "executable": false
     },
     "src/modules/agent-door/reviews.ts": {
@@ -3049,7 +3049,7 @@
       "executable": false
     },
     "src/modules/agent-door/transport.ts": {
-      "sha256": "77a220c9671e8d7d1990e4b0a47b466d734b7921b204f22cc66919dcf0333c5a",
+      "sha256": "260338f41b720afccdc56d146446afba6a73149fd800ceae13505993bad21373",
       "executable": false
     },
     "src/modules/agent-door/types.ts": {
@@ -5893,7 +5893,7 @@
       "executable": false
     },
     "tests/agent-door-journey.mjs": {
-      "sha256": "92a5f21fda252b8bf5d56d5c6d664909aa3bdb177380808a7a1dd942218cf18a",
+      "sha256": "0695f30faafd8b7571acca5fb609c38ac1c80dea7f93a95cf31035d974e6e7ea",
       "executable": false
     },
     "tests/agent-door.test.mjs": {

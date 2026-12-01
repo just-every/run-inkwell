@@ -78,11 +78,14 @@ export async function agreementResourcesJourney(harness) {
     assert.equal(prepared.status, 200)
     assert.equal(prepared.value.result?._meta?.['com.runeditrun/error']?.code, undefined)
     const { id } = prepared.value.result.structuredContent
-    const link = prepared.value.result.content.find(item => item.type === 'resource_link')
-    assert.equal(link?.uri, `inkwell://agreements/${id}`)
+    assert.equal(prepared.value.result.content.some(item => item.type === 'resource_link'), false)
     const replay = await prepare(ownerToken)
     assert.deepEqual(replay.value.result.structuredContent, { id })
-    assert.deepEqual(replay.value.result.content.find(item => item.type === 'resource_link'), link)
+    const link = replay.value.result.content.find(item => item.type === 'resource_link')
+    assert.equal(link?.uri, `inkwell://agreements/${id}`)
+    const narrowReplay = await prepare(prepareOnly)
+    assert.deepEqual(narrowReplay.value.result.structuredContent, { id })
+    assert.equal(narrowReplay.value.result.content.some(item => item.type === 'resource_link'), false)
     const path = `/api/inkwell/envelopes/${id}`
     const assertParity = async (token, cookie, access) => {
       const native = await app.send(path, undefined, cookie)

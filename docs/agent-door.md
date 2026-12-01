@@ -33,9 +33,9 @@ both native identities and the actual named company approvers.
 ## Read agreement records
 
 `resources/templates/list` advertises `inkwell://agreements/{id}` to clients
-with `agreements:read`. Preparation returns a `resource_link` to the draft.
-Following it with `resources/read` requires `agreements:read`. The content is the
-same agreement detail served to the sponsoring member in the workspace,
+with `agreements:read`. Preparation returns a `resource_link` to the draft
+when the current credential has that scope, including on retry. The content
+is the same agreement detail served to the sponsoring member in the workspace,
 including the status, recipient timeline and sharing information they may see.
 Live ownership and sharing determine which records are visible. Hidden and
 missing records both return `resource_unavailable`.

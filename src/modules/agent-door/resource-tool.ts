@@ -13,9 +13,12 @@ const projection = (record: NonNullable<Awaited<ReturnType<ResourceDefinition['r
   return { snapshot: canonical({ json: value, text, untrusted, serialized: json === undefined ? undefined : JSON.parse(json) }), text: text ?? json, untrusted }
 }
 
+export const resourceDefinition = (rt: Runtime, uri: string) =>
+  rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, uri))
+
 /** A resource read uses the same admission, decision and execution as a tool. */
 export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefined {
-  const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, uri))
+  const resource = resourceDefinition(rt, uri)
   if (!resource) return undefined
   let snapshot: string | undefined
   const consentFence = async (ctx: ToolContext) => {
