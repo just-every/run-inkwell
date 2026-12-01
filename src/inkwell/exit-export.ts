@@ -20,7 +20,19 @@ async function* rows(db:D1Database,job:string,kind:string){for(let offset=0;;off
 export function discardExitQueries(job:string){return[...discardSnapshotQueries(job),{sql:'DELETE FROM iw_exit_members WHERE job=?',params:[job]},{sql:"UPDATE iw_exit_exports SET state='discarded' WHERE id=?",params:[job]}]}
 export function discardExitStatements(db:D1Database,job:string){return discardExitQueries(job).map(q=>db.prepare(q.sql).bind(...q.params))}
 /** Erasure and imported-custody retirement invalidate every live snapshot containing the record. */
-export async function invalidateExitQueries(db:D1Database,record:string){const jobs=(await db.prepare('SELECT job FROM iw_exit_members WHERE record_id=?').bind(record).all<{job:string}>()).results;return jobs.flatMap(j=>discardExitQueries(j.job))}
+export async function invalidateExitQueries(db:D1Database,record:string){
+ // Only legacy per-job tables need names resolved before the write. Resolve
+ // membership for current snapshots inside the erasure batch.
+ const legacy=(await db.prepare('SELECT m.job FROM iw_exit_members m JOIN iw_exit_exports e ON e.id=m.job WHERE m.record_id=? AND e.snapshot_version=1').bind(record).all<{job:string}>()).results
+ const affected='(SELECT job FROM iw_exit_members WHERE record_id=?)'
+ return [
+  ...legacy.flatMap(j=>discardExitQueries(j.job)),
+  {sql:`DELETE FROM iw_exit_snapshot_records WHERE job IN ${affected}`,params:[record]},
+  {sql:`DELETE FROM iw_exit_snapshot_blobs WHERE job IN ${affected}`,params:[record]},
+  {sql:`UPDATE iw_exit_exports SET state='discarded' WHERE id IN ${affected}`,params:[record]},
+  {sql:`DELETE FROM iw_exit_members WHERE job IN ${affected}`,params:[record]},
+ ]
+}
 export async function invalidateExitStatements(db:D1Database,record:string){return(await invalidateExitQueries(db,record)).map(q=>db.prepare(q.sql).bind(...q.params))}
 async function create(env:Bindings,actor:Actor,input:Record<string,unknown>){
  const all=input.scope==='all',selected=Array.isArray(input.ids)?input.ids:[]

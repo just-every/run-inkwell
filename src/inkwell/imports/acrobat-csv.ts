@@ -115,7 +115,6 @@ export function readAcrobatCsv(input: unknown) {
  const missing = required.filter(field => !keys.includes(field))
  if (missing.length) throw new Error('This Agreements CSV is missing columns: ' + missing.join(', ') + '.')
  const unmappedColumns = columns.filter(column => !mappedColumns.has(columnKey(column)))
- const projected = columns.filter(column => mappedColumns.has(columnKey(column)))
  // The older parser preferred Last Event Date when both columns had values.
  // Report that projection without changing fingerprints for existing jobs.
  let omittedTransactionDates = 0
@@ -126,10 +125,12 @@ export function readAcrobatCsv(input: unknown) {
  let account = ''
  let rowCount = 0
  const groups = new Map<string, { agreement: Agreement; row: number; conflicted: boolean; recipients: Map<string, Recipient> }>()
- for (const { row, cells: fields } of rows(csv, projected)) {
+ for (const { row, cells: fields } of rows(csv, columns)) {
   rowCount++
-  const cells = new Map(Object.entries(fields).map(([field, value]) => [columnKey(field), value.trim()]))
-  if ([...cells.values()].every(value => !value)) continue
+  if (Object.values(fields).every(value => !value.trim())) continue
+  const cells = new Map(Object.entries(fields)
+   .map(([field, value]) => [columnKey(field), value.trim()] as const)
+   .filter(([field]) => mappedColumns.has(field)))
   const senderAccount = cells.get('sender account')!
   // Adobe IDs define source custody. A file cannot mix customer accounts.
   if (identity.test(senderAccount)) {
@@ -178,6 +179,9 @@ export function readAcrobatCsv(input: unknown) {
  }
  if (!rowCount) throw new Error('The Agreements CSV has no data rows.')
  if (groups.size > maxAgreements) throw new Error(`Import at most ${maxAgreements} agreements per file. Use Adobe’s date filters to split the export.`)
+ // A skipped agreement has no native target whose erasure could withdraw its data.
+ const originalRetained = !source.diagnostics.some(d => d.code === 'AGREEMENT_ROW_SKIPPED' || d.code === 'AGREEMENT_CONFLICT')
+ if (!originalRetained) source.artifacts[0].original = { status: 'unavailable', reason: 'not-supplied' }
  for (const { agreement, row, conflicted, recipients } of groups.values()) {
   if (conflicted) continue
   const sourceId = account + ':' + agreement.agreementId
@@ -198,5 +202,5 @@ export function readAcrobatCsv(input: unknown) {
    return { effects: [{ targetKind: 'archive', targetId: sha256(value.sourceId), value }] }
   },
  }
- return { source, mapping, digest, unmappedColumns, omittedTransactionDates }
+ return { source, mapping, digest, unmappedColumns, omittedTransactionDates, originalRetained }
 }

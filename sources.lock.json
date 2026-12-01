@@ -269,7 +269,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "606c9e62d190c1405aa41f2b9b1fc774df2d3a19b242f7847dd69f1420f1bddb",
+      "sha256": "388a01e3b9565c8b135b0b3c5018be400ce5d348a18d19f77ff42505d2331e14",
       "executable": false
     },
     "docs/overview.md": {
@@ -2125,7 +2125,7 @@
       "executable": false
     },
     "src/inkwell/exit-export.ts": {
-      "sha256": "773c6cce9c9bf7a6cb93fb9ad0b4d7684b6c47eeef14527650f0834bc1ca2c4c",
+      "sha256": "5dd4d7920ba7c9e2491fa40417b40126699f437d4216e9326a458224c6ae34c8",
       "executable": false
     },
     "src/inkwell/exit-snapshots.ts": {
@@ -2237,7 +2237,7 @@
       "executable": false
     },
     "src/inkwell/imports/acrobat-csv.ts": {
-      "sha256": "d2d963cdf1602efca7f67b25ddb57d5ee4be4ecd1aefe27c22554e5f8ee76cd0",
+      "sha256": "48d68ed4d150b59e7b7d2502d878f7f49020b5072938b5ee79ed8ee2c22e7d1b",
       "executable": false
     },
     "src/inkwell/imports/auth.ts": {
@@ -2245,7 +2245,7 @@
       "executable": false
     },
     "src/inkwell/imports/index.ts": {
-      "sha256": "4b46f745500149405b094c9cbe681e5988637fb75cf14343f0283a14e9495a07",
+      "sha256": "289351415ffdb971df946d20338f287a377b621319ca560497bb91eae553bbb4",
       "executable": false
     },
     "src/inkwell/imports/library.ts": {
@@ -5545,7 +5545,7 @@
       "executable": false
     },
     "src/ui/acrobat-csv-move-in.tsx": {
-      "sha256": "b76c40cf55f72fb3da3ce3b5c7bc5b3aba3114286f3b49778902858b97ff304b",
+      "sha256": "ad00ef42a16d598b098a9871330be319519080101e028aa0ee49bd3cfd7ee0c6",
       "executable": false
     },
     "src/ui/activity.tsx": {
@@ -5717,7 +5717,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "334afb2408be49b40672f143427d11ada799dbf873046118df84288b09506d27",
+      "sha256": "aec1309042df9f22fe5ed57daab4ff6997f0250940b93e267f432b2925736ad6",
       "executable": false
     },
     "src/ui/operator-app.tsx": {
@@ -5889,7 +5889,7 @@
       "executable": false
     },
     "tests/acrobat-csv.test.mjs": {
-      "sha256": "b564cdddccaf9d9d6c481db12222bebb7a553e8a67b30b3756b934a1b1c56037",
+      "sha256": "9691066745886ba23d2a03b1204c4dcae4f9362760e55c5425dee023b26fb2cb",
       "executable": false
     },
     "tests/agent-door-fixtures.mjs": {

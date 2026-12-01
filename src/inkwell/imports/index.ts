@@ -52,12 +52,16 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
     const plan=await planD1Import(source,mapping,context)
     if(route.endsWith('preview'))return response({
      fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,
-     ...(acrobat && {unmappedColumns:acrobat.unmappedColumns,omittedTransactionDates:acrobat.omittedTransactionDates}),
+     ...(acrobat && {unmappedColumns:acrobat.unmappedColumns,omittedTransactionDates:acrobat.omittedTransactionDates,originalRetained:acrobat.originalRetained}),
     })
     if(typeof p.fingerprint!=='string'||p.fingerprint!==plan.fingerprint)throw new ImportError('Apply exactly the dry run you reviewed; its fingerprint changed.',409)
     if(acrobat && !plan.counts.mapped)throw new ImportError('There are no eligible agreements to import.')
-    const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:p.fingerprint})
-    await recoverArchiveClock(env,session,job.id,namespace,plan)
+    // The operation key includes the exact bytes. An earlier version may
+    // already have an immutable plan for those same bytes.
+    const existing=acrobat && await env.DB.prepare(`SELECT id FROM ik_jobs WHERE destination=? AND namespace=? AND principal_id=? AND operation_key=?`)
+     .bind(context.destination,namespace,context.authorization.principalId,context.operationKey).first<{id:string}>()
+    const job=existing ?? await createD1ImportJob(plan,{...context,reviewedFingerprint:p.fingerprint})
+    await recoverArchiveClock(env,session,job.id,namespace,existing?undefined:plan)
     // Operation replay resumes the retained job, including an interrupted undo.
     return response({job:await resumeD1Import(job.id,importContext(env,session,context.operationKey,job.id,namespace))})
    }

@@ -48,7 +48,9 @@ CSV, approve the fingerprint and choose
 **Import reviewed Agreements CSV**. Use **Resume job** in the import journal if
 needed, then open **Imported library** to view the agreement status, sender
 address, dates and recipients. Re-uploading the same export won't create
-duplicate agreements. The library is private to the owner. The CSV carries
+duplicate agreements. Keep your original CSV when the preview reports skipped
+agreement rows. Inkwell keeps the file fingerprint and eligible agreements
+in that case. The library is private to the owner. The CSV carries
 report history only. Download signed PDFs and audit reports separately from
 Adobe. The report date describes an event or transaction, so the library labels
 the first import time as the retention basis when the source terminal time is

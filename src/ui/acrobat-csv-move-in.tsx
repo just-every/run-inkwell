@@ -8,6 +8,7 @@ type Preview = {
  diagnostics: { code: string; message: string }[]
  unmappedColumns: string[]
  omittedTransactionDates: number
+ originalRetained: boolean
 }
 
 export function AcrobatCsvMoveIn({ refresh }: { refresh: () => Promise<void> }) {
@@ -40,7 +41,8 @@ export function AcrobatCsvMoveIn({ refresh }: { refresh: () => Promise<void> }) 
    <dl className="iw-hashes"><dt>CSV fingerprint</dt><dd>{preview.fingerprint}</dd></dl>
    {preview.unmappedColumns.length > 0 && <p>Columns kept only in the original CSV: {preview.unmappedColumns.join(', ')}.</p>}
    {preview.omittedTransactionDates > 0 && <p>Last Event Date takes precedence over Transaction date in {preview.omittedTransactionDates} rows. Both values are kept in the original CSV.</p>}
-   {preview.diagnostics.length > 0 && <ul>{preview.diagnostics.map((entry, index) => <li key={index}>{entry.message}</li>)}</ul>}
+   {!preview.originalRetained && <p>Keep your CSV. Inkwell imports eligible agreements and leaves the original file with you when agreement rows are skipped.</p>}
+   {preview.diagnostics.length > 0 && <ul>{preview.diagnostics.filter(entry => entry.code !== 'ORIGINAL_UNAVAILABLE').map((entry, index) => <li key={index}>{entry.message}</li>)}</ul>}
    <label className="iw-check"><input type="checkbox" checked={approved} disabled={!preview.counts.mapped || action.busy} onChange={event => setApproved(event.target.checked)} />I reviewed this CSV and its fingerprint.</label>
    <button className="iw-primary iw-fit" disabled={!approved || action.busy} onClick={() => void action.run(async () => {
     await request('/api/inkwell/import/acrobat/apply', { csv: file.csv, fingerprint: preview.fingerprint })

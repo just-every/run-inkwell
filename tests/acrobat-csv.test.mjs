@@ -27,9 +27,11 @@ test('Adobe Agreements CSV imports reviewed metadata and recipients without send
   await h.post(prefix + 'acrobat/preview', { csv }, h.owner, 403, { origin: 'https://wrong.example' })
   const plan = await preview(h, csv)
   assert.equal(plan.counts.mapped, 11)
-  assert.deepEqual(plan.diagnostics.map(d => [d.code, d.location.row]), [
+  assert.equal(plan.originalRetained, false)
+  assert.deepEqual(plan.diagnostics.map(d => [d.code, d.location?.row]), [
    ['DUPLICATE_RECIPIENT', 3], ['DUPLICATE_RECIPIENT', 3], ['RECIPIENT_SKIPPED', 11],
    ['AGREEMENT_ROW_SKIPPED', 14], ['AGREEMENT_ROW_SKIPPED', 15],
+   ['ORIGINAL_UNAVAILABLE', undefined],
   ])
   assert.match(plan.diagnostics[3].message, /Created date/)
   assert.match(plan.diagnostics[4].message, /Agreement Id/)
@@ -40,6 +42,8 @@ test('Adobe Agreements CSV imports reviewed metadata and recipients without send
   const mailBefore = h.sent()
   const job = await apply(h, csv, plan.fingerprint)
   assert.deepEqual([job.state, job.checkpoint, job.total], ['applying', 10, 11])
+  assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM ik_originals WHERE job_id=? AND bytes IS NOT NULL').bind(job.id).first()).n, 0)
+  assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM ik_d1_original_chunks WHERE job_id=?').bind(job.id).first()).n, 0)
   await h.db.prepare('DELETE FROM iw_import_retention WHERE job_id=?').bind(job.id).run()
   const resumed = (await h.post(prefix + 'resume', { id: job.id })).value.job
   assert.equal(resumed.state, 'completed')
@@ -141,8 +145,12 @@ test('Adobe recipient-per-row export groups agreements and reports conflicting o
 
   const adminEmail = 'retention@harbour.example'
   await h.invite(adminEmail, 'admin')
-  const next = csv.replaceAll('CBJCHBAA9', 'CBJCHBAA7')
-  await apply(h, next, (await preview(h, next)).fingerprint)
+  const next = csv.replaceAll('CBJCHBAA9', 'CBJCHBAA7') + '\nCBJCHBAA9,Erased private agreement,Complete,,2026-08-03T17:15:45+0000,CBJCHBAABAAHarbour,hr@harbour.example,mina@cove.example,Mina,Ng'
+  const nextPlan = await preview(h, next)
+  assert.equal(nextPlan.originalRetained, false)
+  await apply(h, next, nextPlan.fingerprint)
+  const archive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+  assert.doesNotMatch(JSON.stringify(archive), /Erased private agreement|RXJhc2VkIHByaXZhdGUgYWdyZWVtZW50/)
   h.advanceTo(importedAt + 60 * 60_000)
   const reexport = '\uFEFF' + next
   await apply(h, reexport, (await preview(h, reexport)).fingerprint)
@@ -178,6 +186,7 @@ test('Preview reports extra Adobe columns and recipient fields outside the mappe
   ].join('\r\n')
   const plan = await preview(h, csv)
   assert.equal(plan.counts.mapped, 1)
+  assert.equal(plan.originalRetained, true)
   assert.deepEqual(plan.unmappedColumns, ['Signer account 1', 'Custom, field'])
   assert.equal(plan.omittedTransactionDates, 1)
   assert.deepEqual(plan.diagnostics.map(d => d.code), ['RECIPIENT_SKIPPED'])
