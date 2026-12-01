@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "8c983b40d857bc817f50a72d488b8c6fb87013057c95e225fb5e522073daa5ce",
+      "sha256": "bc448bcae2fb12104991488a41d885af2e2651631dbd053d4f5918389063662b",
       "executable": false
     },
     "docs/bulk-send.md": {
@@ -1921,7 +1921,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "5c7a149f79a190939d8c58d21e7b9374f0750dd87d018dea2aad20d6098e33cb",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -4445,7 +4445,7 @@
       "executable": false
     },
     "src/modules/operator-auth-two-factor/index.mjs": {
-      "sha256": "0f15e2c2bd72af5135ef2493f3f1664f36a6d764ba6e31a043446b2323a596a0",
+      "sha256": "4eb5b214bdd8d09feb823615ac9839a8dbceffc563d563f6cf5944f62cef5482",
       "executable": false
     },
     "src/modules/operator-auth-two-factor/page.d.mts": {
@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/journeys/two-factor.mjs": {
-      "sha256": "b63bd048e073e7e30565ec9958a74daeea9221baf849818daf445019e3e8de40",
+      "sha256": "9cdf7e30fafaad3db2e97b83bdc37b62abde2dc785a5cce7d0cd599db446e40c",
       "executable": false
     },
     "tests/journeys/worker.mjs": {
@@ -6217,7 +6217,7 @@
       "executable": false
     },
     "tests/own-signing.test.mjs": {
-      "sha256": "7aee264b91ff0d419961ab691f0e0f06c42b0e71218922a9940b0ed785fb80a5",
+      "sha256": "b59e62c7e174dbe714d50ed905611a45b72f6139655d0d16305b131ef9cd454d",
       "executable": false
     },
     "tests/payment-edge.mjs": {

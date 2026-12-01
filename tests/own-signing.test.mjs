@@ -33,3 +33,36 @@ for (const mailProvider of ['resend', null]) {
   } finally { await h.close() }
  })
 }
+
+test('PORT-001: a backup made before two-factor sign-in restores untouched document custody', async () => {
+  const source = await harness({ mailProvider: null })
+  try {
+    const pdf = await PDFDocument.create(); pdf.addPage([595,842])
+    const { id } = (await source.command('envelope.prepare', {
+      title: 'Agreement from the previous release', filename: 'agreement.pdf', pdfBase64: Buffer.from(await pdf.save()).toString('base64'),
+      signers: [{ name: 'Harbour Owner', email: 'owner@harbour.example' }],
+      fields: [{ id: 'sig', label: 'Signature', type: 'signature', signer: 0, page: 0, x: .1, y: .5, width: .4, height: .07 }],
+    })).result
+    const documentPath = `/api/inkwell/envelopes/${id}/artifacts/original`
+    const original = await source.send(documentPath, undefined, source.owner)
+    // Restore the archive catalogue as it was through migration 0089. Base
+    // omits the two-factor tables and session columns along with other auth data.
+    await source.db.batch([
+      source.db.prepare('DROP TRIGGER iw_audit_two_factor_policy'),
+      source.db.prepare('DROP TRIGGER iw_audit_two_factor_verified'),
+      source.db.prepare('DROP VIEW iw_session_sign_in'),
+      source.db.prepare('DROP INDEX oa_two_factor_challenge_expiry'),
+    ])
+    const archived = await source.send('/api/inkwell/archive', undefined, source.owner)
+    assert.equal(archived.status, 200)
+    const destination = await harness({ mailProvider: null, bindings: { OWNER_EMAIL: 'owner@destination.example' } })
+    try {
+      assert.equal((await destination.send('/auth/session', undefined, source.owner)).status, 401)
+      await destination.post('/api/inkwell/archive/restore', { archive: archived.value })
+      const restored = await destination.send(documentPath, undefined, destination.owner)
+      assert.equal(restored.status, 200)
+      assert.deepEqual(restored.bytes, original.bytes)
+      assert.equal((await destination.send('/auth/session', undefined, destination.owner)).value.operator.email, 'owner@destination.example')
+    } finally { await destination.close() }
+  } finally { await source.close() }
+})

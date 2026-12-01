@@ -128,6 +128,7 @@ export function createTwoFactor({ db, config: input, clock = Date.now }) {
           ({ id: passkeyId, counter } = registrationInfo.credential);
           credential = encode(registrationInfo.credential.publicKey);
         } else {
+          if (input.credential?.id !== member.passkeyId) deny('invalid_factor');
           const userHandle = input.credential?.response?.userHandle;
           if (userHandle && !constantEqual(userHandle, encode(utf8.encode(actor.operator.id)))) deny('invalid_factor');
           const result = await verifyAuthenticationResponse({

@@ -168,6 +168,7 @@ export async function twoFactorJourney() {
     assert.equal((await devtools.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length, 1)
     await signOut(passkey)
     await signIn(passkey, passkeyEmail)
+    await json(passkey, factor + '/recovery', { code: recovery[1] }, 400)
     await passkey.getByRole('button', { name: 'Verify with your passkey' }).click()
     await expect(passkey).toHaveURL(/\/app$/)
     const session = await json(passkey, '/auth/session')
@@ -203,8 +204,24 @@ export async function twoFactorJourney() {
     await expect(passkey.getByRole('heading', { name: 'All signatures are complete.' })).toBeVisible()
     const certificate = await passkey.request.get(app.origin + '/api/inkwell/envelopes/' + id + '/artifacts/certificate')
     assert.equal(certificate.status(), 200)
-    assert.match(await certificateText(await certificate.body()), /signed in by emailed sign-in link \+ passkey/)
-    console.log('ADMIN-009: browser enrollment and admission, passkey, authenticator and one-time recovery, account audit and signing certificate passed.')
+    const certificateBytes = await certificate.body()
+    assert.match(await certificateText(certificateBytes), /signed in by emailed sign-in link \+ passkey/)
+
+    const { value: archive } = await app.call('/api/inkwell/archive', { cookie: await operatorCookie(ownerContext) })
+    const manifest = JSON.parse(archive.ndjson.split('\n', 1)[0])
+    assert.ok(manifest.tables.every(table => !table.name.startsWith('oa_') && table.name !== 'iw_account_audit'))
+    assert.ok(!archive.ndjson.includes(recovery[1]), 'Recovery credentials stay in the source installation')
+    const restored = await startInkwellWithMail({ bindings: { OWNER_EMAIL: 'owner@destination.example' } })
+    try {
+      await restored.call('/api/inkwell/archive/restore', { body: { archive }, cookie: restored.owner })
+      const response = await fetch(restored.origin + '/api/inkwell/envelopes/' + id + '/artifacts/certificate', { headers: { cookie: restored.owner } })
+      assert.equal(response.status, 200)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), certificateBytes)
+      const destination = await restored.call('/auth/session', { cookie: restored.owner })
+      assert.equal(destination.value.operator.email, 'owner@destination.example')
+      assert.equal(destination.value.secondFactor, undefined)
+    } finally { await restored.close() }
+    console.log('ADMIN-009: browser enrollment and admission, passkey, authenticator and one-time recovery, account audit and signing certificate including archive restore passed.')
   } finally { await app.close() }
 }
 
