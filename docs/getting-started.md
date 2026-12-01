@@ -38,6 +38,19 @@ locally or no provider is configured, the agreement detail page gives you a priv
 signing link and verification code after approval; share both privately with the
 recipient. See [Send an agreement](/docs/send-an-agreement#approve-and-send).
 
+## Provision members from an identity provider
+
+As the installation owner, open **Settings → SCIM provisioning**. Enable provisioning
+and complete email confirmation if prompted. Copy the base URL and the bearer token
+to your identity provider. Inkwell shows the token once. Rotating it replaces the
+previous token immediately, and disabling provisioning ends access to the SCIM endpoint.
+
+Use `/Users` on that base URL and map `userName` to the member's work email.
+The endpoint supports creating and looking up SCIM-managed users, including equality
+filters on `userName` and `externalId`. Use SCIM PATCH to set `active` to `false`
+when a member leaves. Their existing sessions immediately lose workspace access.
+New members start as Viewers and use the installation's usual sign-in flow.
+
 ## Stop and start again
 
 ```sh

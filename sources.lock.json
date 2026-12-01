@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "5a5bcda9b96a654f2a89125539ec07b6c87d5368b9ea8cb7b5f448d53010e7f5",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "16db7f903214f7d03800183f9a0448ce25d44c134027e6404081ee686722fd9f",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "5fb2733d6aadf1ae4877309e165515982a17d7d3184db6dccc00c6f2b8a82b54",
       "executable": false
     },
     "docs/deploy.md": {
@@ -253,7 +253,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "59eec2dd88e2a376492d4aaba3b4b2c6a7570b31d63c36e57bc025cb3d804ba0",
+      "sha256": "86e3240c6bb6790aae9f80278af76e606162eae9fe8d8f2b0ba2bea74dce9463",
       "executable": false
     },
     "docs/healthcare.md": {
@@ -718,6 +718,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_scim.sql": {
+      "sha256": "e308ac304fe322a1e5a69d66b49bb9a2946ef085ce919fe87203db1d74adfa8c",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1697,7 +1701,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "a89daef1dc521b5f00bcaf105e46a3601286a8e6807991434043d3e67f607708",
+      "sha256": "4dfd54579891513a0e0c35820830a26f77ebfb6f183dd0050aa6ac9a60eda3e8",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -4560,12 +4564,16 @@
       "sha256": "377fa07ed05a95b64385af865b66d695c127a1086c0d85fe093c3eb5bebf3ebe",
       "executable": false
     },
+    "src/modules/operator-auth/accounts/scim.mjs": {
+      "sha256": "f6f6f909779211420420f6c486c1629445185c07a35d629f192f4861806eba14",
+      "executable": false
+    },
     "src/modules/operator-auth/accounts/settings-page.mjs": {
       "sha256": "8eecbcf219a666cdae4425e9f516710358994cde2248a768363c237c2abd628e",
       "executable": false
     },
     "src/modules/operator-auth/accounts/status.mjs": {
-      "sha256": "fb9ee41353b49eb41009a9de00e2ed530df8564b9aaec85641f840bfceba2152",
+      "sha256": "732d92670eaaf8a377c68d857ee2702cb2658e08c12a905f4e9548c725b0c796",
       "executable": false
     },
     "src/modules/operator-auth/accounts/store.mjs": {
@@ -4837,7 +4845,7 @@
       "executable": false
     },
     "src/modules/operator-auth/input.mjs": {
-      "sha256": "0b668bdbdce75d31acc6a2918ed8131d6baeff948d91048bde9fd58fb52a91e8",
+      "sha256": "2c1dcfad59b8058e79ddb6a8030922a81f309ec7028ae1dfc5c61f81daa89f16",
       "executable": false
     },
     "src/modules/operator-auth/local-cli.mjs": {
@@ -4912,8 +4920,16 @@
       "sha256": "d44cf0c25910197b6881697b450d804c4bcd7dc9de8a8245dfd63795a343c3be",
       "executable": false
     },
+    "src/modules/operator-auth/scim-routes.d.mts": {
+      "sha256": "10a0e822c2d6599db3e1d7af46593929fb3183b8b8f3be5f529db9aca6e05451",
+      "executable": false
+    },
+    "src/modules/operator-auth/scim-routes.mjs": {
+      "sha256": "2de1040d1354c4fb3e08742b730fc92127e6d1f412fafdb34a6978dad6d32107",
+      "executable": false
+    },
     "src/modules/operator-auth/service.mjs": {
-      "sha256": "95223f5a274744470b1aeee735d9cc0a843d060f2f9579c4008816a476ba3d52",
+      "sha256": "f6e42f6a14c07d2beec93064735c36d57b09db8178820c3ef97cb0319a1949b3",
       "executable": false
     },
     "src/modules/operator-auth/signin/index.d.mts": {
@@ -5797,7 +5813,7 @@
       "executable": false
     },
     "src/ui/shell.tsx": {
-      "sha256": "faac542261f0967e8f088ec7e75d3e75a70ae8c5ba1f78d8d947f262f16ecff3",
+      "sha256": "096088968d71001ee70eb150eb42cf22e2a92339eeaf27c17c8b5272c08275f6",
       "executable": false
     },
     "src/ui/signer-app.tsx": {
@@ -6222,6 +6238,10 @@
     },
     "tests/salesforce.mjs": {
       "sha256": "74201e1582187ee13eb2a63e0ac4c00f53863c8af452c7c6d0005f5f695a6c80",
+      "executable": false
+    },
+    "tests/scim.test.mjs": {
+      "sha256": "2e96404cdfb95a6ac442ea5360f94ad60703dc3b08403e1d335098a7c9d8c113",
       "executable": false
     },
     "tests/send-policies.test.mjs": {

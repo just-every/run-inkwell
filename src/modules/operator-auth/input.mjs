@@ -32,9 +32,9 @@ function readJson(text) {
   return value;
 }
 
-export async function readInput(request) {
-  const contentType = request.headers.get('content-type')?.split(';')[0];
-  if (!['application/json', 'application/x-www-form-urlencoded'].includes(contentType)) throw new AuthError('unsupported_media_type', 415);
+export async function readInput(request, jsonTypes = ['application/json']) {
+  const contentType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (!jsonTypes.includes(contentType) && contentType !== 'application/x-www-form-urlencoded') throw new AuthError('unsupported_media_type', 415);
   const reader = request.body?.getReader();
   if (!reader) throw new AuthError('invalid_input');
   const chunks = []; let length = 0;
@@ -48,7 +48,7 @@ export async function readInput(request) {
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    const parsed = contentType === 'application/json' ? readJson(text) : readParameters(new URLSearchParams(text));
+    const parsed = contentType === 'application/x-www-form-urlencoded' ? readParameters(new URLSearchParams(text)) : readJson(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AuthError('invalid_input');
     return parsed;
   } catch { throw new AuthError('invalid_input'); }

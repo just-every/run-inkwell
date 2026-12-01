@@ -1,11 +1,16 @@
 import { auditMutation, operatorWitness } from './audit.mjs';
 import { deny } from '../errors.mjs';
+export function operatorStatusStatement(target, status, fence) {
+  return [`UPDATE oa_operators SET status=? WHERE id=? AND version=? AND ${fence.sql} RETURNING id`,
+    [status, target.id, target.version, ...fence.args]];
+}
+
 // One persistence door for session and policy actors. The caller authorizes the
 // action; the actor fence repeats live authority in this atomic write/audit.
 export async function writeOperatorStatus(store, actor, target, status, now, audit, adminAudit) {
   const fence = store.actorFence(actor, now);
   try {
-    const statements = [[`UPDATE oa_operators SET status=? WHERE id=? AND version=? AND ${fence.sql} RETURNING id`, [status, target.id, target.version, ...fence.args]]];
+    const statements = [operatorStatusStatement(target, status, fence)];
     if (audit) statements.push([`INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at)
       SELECT ?,?,?,?,? WHERE changes()>0`, [crypto.randomUUID(), audit.actor, audit.action, JSON.stringify(audit.value), now]]);
     const [result] = await (adminAudit && target.status !== status ? auditMutation(store, { audit: adminAudit,

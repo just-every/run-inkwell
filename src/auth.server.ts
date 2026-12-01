@@ -5,6 +5,7 @@ import { createOwnerClaimHandler, createIdpOwnerClaimHandler } from './modules/o
 import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
+import { SCIM_SETTINGS, SCIM_USERS, scimSettingsResponse, scimUsersResponse } from './modules/operator-auth/scim-routes.mjs'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 
@@ -103,6 +104,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   })(request)
   if (page) return fontDocumentResponse(page)
  }
+ if (url.pathname === SCIM_SETTINGS) return fontDocumentResponse(await scimSettingsResponse(request, operatorAuth(env)))
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
@@ -115,6 +117,10 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
 
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const native = runtimeBindings(original), path = new URL(request.url).pathname
+ if (path === SCIM_USERS || path.startsWith(SCIM_USERS + '/')) {
+  const db = withAuditDatabase(native.DB, { kind: 'system', id: 'scim' })
+  return rejectedResponse(request, await scimUsersResponse(request, operatorAuth({ ...native, DB: db })))
+ }
  let scoped = native
  if (path.startsWith('/auth/') || path.startsWith('/.well-known/rer-') || ['/signin','/setup','/app'].includes(path) || path.startsWith('/app/')) {
   const session = await operatorAuth(native).getSession(request)

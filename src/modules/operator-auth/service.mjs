@@ -26,6 +26,7 @@ import { isLocalCli } from './local-cli.mjs';
 import { devAdmitted } from './dev-admission.mjs';
 import { oneClickAccounts } from './accounts/one-click.mjs';
 import { delegatedAdministration } from './accounts/delegated.mjs';
+import { scimAccounts } from './accounts/scim.mjs';
 
 export { STEP_UP_ACTIONS, STEP_UP_SECONDS } from './identity/email-link/index.mjs';
 export function createOperatorAuth(options) {
@@ -83,6 +84,7 @@ export function createOperatorAuth(options) {
     ...admin,
     delegatedAdministration: input => delegatedAdministration(adminContext, input),
     businessTeam: businessTeam(adminContext),
+    scim: scimAccounts({ ...adminContext, hash }),
     ...businessSettingsControls({ businessSettings: options.businessSettings, config, accounts, authenticate, requireFreshProof, store, clock }),
     ...(options.scheduledPolicies ? { scheduledPolicies: scheduledPolicies({ definitions: options.scheduledPolicies, store, config, clock, authenticate, requireFreshProof, rolePolicy }) } : {}),
     ...providerControl({ store, accounts, authenticate, config, clock }),
