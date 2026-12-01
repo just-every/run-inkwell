@@ -115,6 +115,13 @@ test('SIGNX-006: managed mail cannot silently drop the branded From or Reply-To'
     assert.match(error, /custom sending domains and reply-to addresses/)
     assert.equal(h.attempted().length, 0)
     assert.equal((await h.send('/api/inkwell/envelopes/' + draft.id, undefined, h.owner)).value.envelope.status, 'prepared')
+
+    const { result: ownDraft } = await h.command('template.use', {
+      id: template.id, recipients: [{ name: 'Harbour Owner', email: 'owner@harbour.example' }],
+    })
+    const { result: approved } = await h.command('envelope.approve', { id: ownDraft.id, eligible: true })
+    assert.equal(approved.signInApp, true)
+    assert.equal(h.attempted().length, 0)
   } finally {
     await h.close()
   }
