@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8461bbdac89ea1f84390edd65e479f89f4ead8d1afdc80f07d39ece703d6644b",
+      "sha256": "bb2e17635c88cdeff311653da463fd0ba68e0284b7c21260e44177fe80de43d8",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e01d7f4b1329f71b1ce1e307a18d1fe7f5ad862f84aed884e4f587125a8f900b",
+      "sha256": "2c430256f24a88b695d9c6b0976d98fc2b2e7e9d3eaa4860a16042e8c1551723",
       "executable": false
     },
     "DEMO.md": {
@@ -2357,7 +2357,7 @@
       "executable": false
     },
     "src/inkwell/onboarding-tasks.ts": {
-      "sha256": "56e3f54818ef0b9d7b7eab1e42503a33e03bee5b3fb175e183825a5171e6bfbb",
+      "sha256": "5abd9f9754352fef5dc2bef71d5750016bc0d92dd7722fc34558e786a94a3f53",
       "executable": false
     },
     "src/inkwell/own-signing.ts": {
@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/onboarding-tasks.test.mjs": {
-      "sha256": "faf3100765cf0cce80fb39d12b36f1b5630477b950cdf51866d4e7561a2f12ea",
+      "sha256": "2cc2c9aea9fae9edfe61b30f6b887d9756f26d3394cb65ebda666ada9f838170",
       "executable": false
     },
     "tests/own-signing.test.mjs": {

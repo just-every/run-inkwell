@@ -76,6 +76,10 @@ export function onboardingSendWrites(env: Env, envelope: Envelope) {
 
 /** Settle the captured handoff in the signing transaction. A changed grant or inactive assignee yields only a receipt. */
 export function onboardingCompletionWrite(env: Env, envelope: Envelope, completedAt: string, signedSha256: string) {
+  // Viewing or approving can complete an envelope without anyone signing it.
+  if (!envelope.signers.some(signer => signer.signedAt)) {
+    return env.DB.prepare("DELETE FROM iw_onboarding_handoffs WHERE envelope_id=? AND state='pending'").bind(envelope.id)
+  }
   return env.DB.prepare(`WITH outcome AS (
     SELECT h.envelope_id,r.title,r.assignee_id,r.due_days,o.display_name,
       CASE WHEN r.revision IS NULL THEN 'rule_revoked' WHEN o.id IS NULL THEN 'member_inactive' ELSE 'assigned' END AS state
