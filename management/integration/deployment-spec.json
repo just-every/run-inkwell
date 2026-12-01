@@ -555,9 +555,21 @@
     },
     {
       "binding": "DB",
+      "name": "core-0090_template_stages.sql",
+      "sha256": "8f30c7251e80e3d98cfbbb54419a28d5bb066ab2585652dc2c3edde3ff0a1b51",
+      "sql": "-- AGENT-001: stage mappings approve an exact template version in this installation.\nCREATE TABLE iw_template_stages (\n  stage_key TEXT PRIMARY KEY NOT NULL,\n  stage TEXT NOT NULL,\n  template_id TEXT NOT NULL REFERENCES iw_templates(id) ON DELETE CASCADE,\n  template_version INTEGER NOT NULL,\n  approved_by TEXT NOT NULL,\n  approved_at TEXT NOT NULL\n);\nCREATE INDEX iw_template_stages_by_template ON iw_template_stages(template_id, template_version);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0090_two_factor.sql",
       "sha256": "bba132281dbf39678f32e433e6b5df46df510bcd55d3869b08cea0438da8fe6f",
       "sql": "ALTER TABLE oa_sessions ADD COLUMN second_factor TEXT CHECK(second_factor IN ('passkey','totp','recovery'));\nALTER TABLE oa_sessions ADD COLUMN factor_verified_at INTEGER;\n\nCREATE TABLE oa_two_factor_policy (\n singleton INTEGER PRIMARY KEY CHECK(singleton=1),\n required INTEGER NOT NULL CHECK(required IN (0,1))\n);\nINSERT INTO oa_two_factor_policy VALUES(1,0);\n\nCREATE TABLE oa_two_factor_members (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id),\n method TEXT NOT NULL CHECK(method IN ('passkey','totp')),\n credential TEXT NOT NULL,\n passkey_id TEXT UNIQUE,\n counter INTEGER NOT NULL,\n CHECK((method='passkey')=(passkey_id IS NOT NULL))\n);\n\nCREATE TABLE oa_two_factor_challenges (\n session_id TEXT PRIMARY KEY REFERENCES oa_sessions(id) ON DELETE CASCADE,\n id TEXT NOT NULL,\n operation TEXT NOT NULL CHECK(operation IN ('passkey-enroll','passkey-verify','totp-enroll')),\n payload TEXT NOT NULL,\n expires_at INTEGER NOT NULL\n);\nCREATE INDEX oa_two_factor_challenge_expiry ON oa_two_factor_challenges(expires_at);\n\nCREATE TABLE oa_two_factor_recovery (\n operator_id TEXT NOT NULL REFERENCES oa_two_factor_members(operator_id),\n code_hash TEXT NOT NULL,\n used_at INTEGER,\n PRIMARY KEY(operator_id,code_hash)\n);\n\nCREATE TRIGGER iw_audit_two_factor_policy AFTER UPDATE OF required ON oa_two_factor_policy\nWHEN OLD.required != NEW.required\nBEGIN\n INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)\n VALUES(lower(hex(randomblob(16))),strftime('%Y-%m-%dT%H:%M:%fZ','now'),\n  (SELECT actor_id FROM iw_account_audit_context WHERE singleton=1),\n  'two_factor.policy_changed','settings:two-factor',\n  json_object('required',json(CASE OLD.required WHEN 1 THEN 'true' ELSE 'false' END)),\n  json_object('required',json(CASE NEW.required WHEN 1 THEN 'true' ELSE 'false' END)));\nEND;\n\n-- The token kind is immutable evidence of the first component of sign-in.\nCREATE VIEW iw_session_sign_in AS\n SELECT s.id,s.second_factor,\n  CASE s.kind\n   WHEN 'native' THEN CASE t.kind WHEN 'invite' THEN 'emailed invitation link'\n    WHEN 'magic' THEN 'emailed sign-in link' ELSE 'owner setup' END\n   WHEN 'oidc' THEN 'single sign-on (OIDC)'\n   WHEN 'password' THEN 'password'\n   WHEN 'dev' THEN 'local development sign-in'\n   WHEN 'review' THEN 'review sign-in'\n  END AS primary_method\n FROM oa_sessions s LEFT JOIN oa_tokens t ON t.id=s.source_token_id;\n\nCREATE TRIGGER iw_audit_two_factor_verified AFTER UPDATE OF second_factor ON oa_sessions\nWHEN OLD.second_factor IS NULL AND NEW.second_factor IS NOT NULL\nBEGIN\n INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)\n SELECT lower(hex(randomblob(16))),strftime('%Y-%m-%dT%H:%M:%fZ',NEW.factor_verified_at/1000.0,'unixepoch'),\n  NEW.operator_id,'two_factor.verified','session:'||NEW.id,NULL,\n  json_object('signIn',primary_method,'secondFactor',second_factor)\n FROM iw_session_sign_in WHERE id=NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0091_template_stage_archive_compatibility.sql",
+      "sha256": "3e90fb897402792d99e2f45c08b3b41aacf3da36f397f6309a544b4fb4f3e0dd",
+      "sql": "-- Stage approvals are installation state. Named indexes are part of the\n-- archive schema fingerprint even when their table's rows are excluded.\nDROP INDEX IF EXISTS iw_template_stages_by_template;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

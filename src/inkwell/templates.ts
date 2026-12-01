@@ -46,6 +46,61 @@ export async function loadTemplate(env: Env, actor: Actor, templateId: string, n
   insist(needed === 'use' || access === 'manage' || (needed === 'edit' && access === 'edit'), needed === 'edit' ? 'This template is shared with you to use, not to edit.' : 'Only the template’s maker, an owner or an admin can do that.', 403)
   return { template: JSON.parse(row.data) as Template, row }
 }
+
+const sameTemplate = (template: Template): Guard => ({ sql: 'EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)', values: [template.id, JSON.stringify(template)] })
+const unmatchedStage = 'No approved template is available for this deal stage. Ask an administrator to approve and share a template for it.'
+type StageApproval = { stage: string; templateId: string; version: number; approvedBy: string; approvedAt: string }
+function dealStage(value: unknown) {
+  const stage = text(value, 'a deal stage', 100)
+  insist(!/[\x00-\x1f\x7f]/.test(stage), 'Use one line for the deal stage.')
+  return stage
+}
+
+export async function approveTemplateStage(env: Env, context: CommandContext, input: Record<string, unknown>) {
+  const { actor } = context
+  insist(actor.sessionId && !actor.apiKeyId && !actor.agentId && ['owner', 'admin'].includes(actor.role), 'Only a signed-in owner or admin can approve templates for deal stages.', 403)
+  const stage = dealStage(input.stage), key = stage.toLowerCase(), guards = [roleGuard(actor, ['owner', 'admin'])]
+  const result = { stage, templateId: null as string | null, version: null as number | null }
+  const at = now()
+  let approval: StageApproval | null = null
+  let write = env.DB.prepare('DELETE FROM iw_template_stages WHERE stage_key=?').bind(key)
+  if (input.revoke !== true) {
+    const { template } = await loadTemplate(env, actor, text(input.id, 'a template ID'), 'manage')
+    const version = versionOf(template)
+    insist(input.version === version, 'This template version changed. Reload it before approving the stage.', 409)
+    guards.push(sameTemplate(template))
+    result.templateId = template.id
+    result.version = version
+    approval = { stage, templateId: template.id, version, approvedBy: actor.id, approvedAt: at }
+    write = env.DB.prepare(`INSERT INTO iw_template_stages (stage_key,stage,template_id,template_version,approved_by,approved_at)
+      VALUES (?,?,?,?,?,?) ON CONFLICT(stage_key) DO UPDATE SET stage=excluded.stage,template_id=excluded.template_id,
+      template_version=excluded.template_version,approved_by=excluded.approved_by,approved_at=excluded.approved_at`)
+      .bind(key, stage, template.id, version, actor.id, at)
+  }
+  const audit = env.DB.prepare(`INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)
+    SELECT ?,?,?,?,?,(SELECT json_object('stage',stage,'templateId',template_id,'version',template_version,
+      'approvedBy',approved_by,'approvedAt',approved_at) FROM iw_template_stages WHERE stage_key=?),?
+    WHERE ? IS NOT NULL OR EXISTS(SELECT 1 FROM iw_template_stages WHERE stage_key=?)`)
+    .bind(id().replaceAll('-', ''), at, actor.id, approval ? 'template_stage.approved' : 'template_stage.revoked', `template-stage:${key}`,
+      key, approval ? JSON.stringify(approval) : null, result.templateId, key)
+  await atomic(env.DB, guards, [audit, write, commandWrite(env.DB, actor.id, context.commandId, context.fingerprint, result)])
+  return result
+}
+
+export async function templateForDealStage(env: Env, actor: Actor, value: unknown) {
+  const key = dealStage(value).toLowerCase(), visible = visibleSql(actor)
+  const row = await env.DB.prepare(`SELECT s.stage, s.approved_by AS approvedBy, s.approved_at AS approvedAt, t.data
+    FROM iw_template_stages s JOIN iw_templates t ON t.id=s.template_id
+    WHERE ${visible.sql} AND s.stage_key=${visible.values.length ? '?2' : '?1'}
+    AND s.template_version=COALESCE(json_extract(t.data,'$.version'),1)`).bind(...visible.values, key).first<Omit<StageApproval, 'templateId' | 'version'> & { data: string }>()
+  insist(row, unmatchedStage, 409)
+  const template: Template = JSON.parse(row.data)
+  const guard: Guard = {
+    sql: 'EXISTS(SELECT 1 FROM iw_template_stages WHERE stage_key=? AND stage=? AND template_id=? AND template_version=? AND approved_by=? AND approved_at=?)',
+    values: [key, row.stage, template.id, versionOf(template), row.approvedBy, row.approvedAt],
+  }
+  return { template, stage: row.stage, guard }
+}
 /** The folder a new or moved template goes to: none (its maker's personal folder) or a shared folder this person may edit. */
 async function targetFolder(env: Env, actor: Actor, value: unknown) {
   if (value === undefined || value === null || value === '') return null
@@ -72,11 +127,13 @@ export async function visibleTemplates(env: Env, actor: Actor) {
  * and `folder` those in one folder (`personal` for the maker's own). Also the folders this person reaches. */
 export async function listTemplates(env: Env, actor: Actor, params = new URLSearchParams()) {
   const where = visibleSql(actor), context = await accessContext(env, actor), q = (params.get('q') ?? '').trim().toLowerCase(), folder = params.get('folder')
-  const rows = (await env.DB.prepare(`SELECT t.id,t.data,t.created_by,t.folder_id FROM iw_templates t WHERE ${where.sql} ORDER BY t.created_at DESC`).bind(...where.values).all<TemplateRow>()).results
+  const rows = (await env.DB.prepare(`SELECT t.id,t.data,t.created_by,t.folder_id,
+    (SELECT json_group_array(s.stage) FROM iw_template_stages s WHERE s.template_id=t.id AND s.template_version=COALESCE(json_extract(t.data,'$.version'),1)) AS stages
+    FROM iw_templates t WHERE ${where.sql} ORDER BY t.created_at DESC`).bind(...where.values).all<TemplateRow & { stages: string }>()).results
   const templates = await Promise.all(rows.filter(row => !folder || (folder === 'personal' ? !row.folder_id : row.folder_id === folder)).map(row => ({ row, template: JSON.parse(row.data) as Template })).filter(({ template }) => !q || template.title.toLowerCase().includes(q) || (template.tags ?? []).some(tag => tag.toLowerCase().includes(q))).map(async ({ row, template }) => {
     const access = context.templateAccess(row), named = context.folders.find(f => f.id === row.folder_id)
     const { maintenance, ...definition } = template
-    return { ...definition, ...(template.createdBy === actor.id && maintenance ? { maintenance } : {}), maintenanceAvailable: template.createdBy === actor.id, access, folder: row.folder_id ? { id: row.folder_id, name: named?.name ?? 'Shared folder' } : null, ...(access === 'manage' ? { shares: await sharesOf(env, 'template', row.id) } : {}) }
+    return { ...definition, stages: JSON.parse(row.stages) as string[], ...(template.createdBy === actor.id && maintenance ? { maintenance } : {}), maintenanceAvailable: template.createdBy === actor.id, access, folder: row.folder_id ? { id: row.folder_id, name: named?.name ?? 'Shared folder' } : null, ...(access === 'manage' ? { shares: await sharesOf(env, 'template', row.id) } : {}) }
   }))
   const folders = await Promise.all(context.folders.map(async f => ({ ...f, ...(f.access === 'manage' ? { shares: await sharesOf(env, 'folder', f.id) } : {}) })))
   return { templates, folders }
@@ -219,6 +276,7 @@ const base64 = (bytes: Uint8Array) => { let binary = ''; for (let i = 0; i < byt
  * a draft validated by the same rules as one prepared by hand, and records the template it came from. */
 export async function useTemplate(env: Env, context: CommandContext, input: Record<string, unknown>, release=false, preview=false) {
   const { template } = await loadTemplate(env, context.actor, text(input.id, 'a template ID'), 'use')
+  insist(input.expectedVersion === undefined || input.expectedVersion === versionOf(template), 'The template version changed. Review the approved template again.', 409)
   let [bytes, artifacts] = await Promise.all([templateBytes(env, template), supplementsFromTemplate(env, template)])
   let testDocuments:Uint8Array[]|undefined,preparedDocuments=template.documents
   if(context.actor.testMode){
@@ -249,6 +307,7 @@ export async function useTemplate(env: Env, context: CommandContext, input: Reco
   const guards:Guard[]=[{sql:`EXISTS(SELECT 1 FROM iw_templates t WHERE t.id=? AND t.data=? AND ${visible.sql.replaceAll('?1','?')})`,values:[template.id,JSON.stringify(template),...(repeated?Array.from({length:repeated},()=>context.actor.id):visible.values)]}]
   if (branding) guards.push(branding.guard)
   const writes=[...(context.crm?await context.crm.writes(envelope):[]),...(context.bulk?context.bulk.writes(envelope):[]),...(context.form?await context.form.writes(envelope):[]),...await stagedBlobWrites(env,envelope.id,'original',preparedBytes),...(testDocuments?(await Promise.all(testDocuments.map((b,i)=>stagedBlobWrites(env,envelope.id,`document-${i}`,b)))).flat():(template.documents??[]).map((_,i)=>env.DB.prepare('INSERT INTO iw_blobs(envelope_id,kind,part,data) SELECT ?,?,part,data FROM iw_template_document_blobs WHERE template_id=? AND document=?').bind(envelope.id,`document-${i}`,template.id,i))),...artifacts.flatMap(a=>blobWrites(env.DB,envelope.id,`supplement-${a.supplement.id}`,a.bytes)),...await accessCodeWrites(env,envelope.id,accessCodes)]
+  if (context.preparedWrites) writes.push(...await context.preparedWrites(envelope))
   if(release)return approvePreparedEnvelope(env,{...context,guards:[...(context.guards??[]),...guards]},{...input,id:envelope.id},envelope,writes)
   await insertEnvelope(env.DB,envelope,context.actor,[...writes,commandWrite(env.DB,apiCommandActor(context.actor),context.commandId,context.fingerprint,result)],[...(context.guards??[]),...guards])
   await readBlob(env.DB, envelope.id, 'original', envelope.originalSha256)

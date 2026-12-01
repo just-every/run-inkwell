@@ -1,14 +1,17 @@
 import { mailbox, htmlText, authFailed } from './inbound-content'
 import { normalizeInbound, createResendAttachmentFetcher } from '../mail-inbound.server.mjs'
 import { operatorMail } from '../mail.server.mjs'
-import { appendEvent, id, insist, now, sha256, text, type Actor, type Env, type Envelope } from './model'
+import { appendEvent, id, insist, now, object, sha256, text, type Actor, type Env, type Envelope } from './model'
 import { atomic, commitEnvelope, getEnvelope, roleGuard, type Guard } from './storage'
 import { insistAccess } from './members'
 import { blobWrites, readBlob, download } from './blobs'
 import { parsePdf } from './pdf'
-import { prepareEnvelope } from './envelopes'
+import { prepareEnvelope, type CommandContext } from './envelopes'
 import { draftDetail } from './drafts'
 import { dispatchMail, noticeWrite, htmlBody } from './mail'
+import { generatedField } from './business-fields'
+import { templateForDealStage, useTemplate } from './templates'
+import { usMobile } from './sms'
 
 type Data = Record<string, any>
 type Capability = {id:string;envelope_id:string|null;kind:string;data:string;state:string}
@@ -19,6 +22,87 @@ async function capability(env:Env, key:string) {
 const address = async(env:Env,key:string)=>`agent+${await capability(env,key)}@${env.MAIL_INBOUND_DOMAIN}`
 function configured(env:Env) { insist(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM,'Configure authenticated inbound and outbound email first.',409) }
 function person(actor:Actor) { insist(!actor.agentId&&!actor.apiKeyId&&['owner','admin','sender'].includes(actor.role),'A current member must authorize this action.',403) }
+
+type SourcedValue = { value: string; source: string }
+export type ProposedRecipient = { role: string; name: SourcedValue; email: SourcedValue; title?: SourcedValue; entity?: SourcedValue; phone?: SourcedValue }
+export type DraftContext = { stage: string; recipients: (ProposedRecipient | null)[] }
+
+function suppliedContext(raw: unknown, kind: string) {
+ const input = object(raw), reference = text(input.reference, `a ${kind.toLowerCase()} reference`, 64)
+ insist(!/[\x00-\x1f\x7f]/.test(reference), 'Use a single line for each source reference.')
+ const excerpt = text(input.excerpt, `the ${kind.toLowerCase()} context`, 12000), entries = new Map<string, Set<string>>()
+ for (const line of excerpt.split(/\r?\n/)) {
+  const boundary = line.indexOf(':')
+  if (boundary < 1) continue
+  const key = line.slice(0, boundary).trim().toLowerCase(), value = line.slice(boundary + 1).trim()
+  if (!key || !value) continue
+  const seen = entries.get(key) ?? new Set<string>()
+  seen.add(value)
+  entries.set(key, seen)
+ }
+ return { source: `Supplied ${kind.toLowerCase()}: ${reference}`, entries }
+}
+
+/** AGENT-001: only explicit, unambiguous facts are proposed, and the native template action saves a draft. */
+export async function draftFromDealContext(env: Env, context: CommandContext, input: Record<string, unknown>) {
+ person(context.actor)
+ insist(context.actor.sessionId, 'Sign in to prepare a draft from deal context.', 403)
+ const { template, stage, guard } = await templateForDealStage(env, context.actor, input.stage)
+ const expected = input.expectedTemplate === undefined ? undefined : object(input.expectedTemplate)
+ const version = template.version ?? 1
+ insist(!expected || (expected.id === template.id && expected.version === version), 'The template approved for this stage changed. Reopen the context form to review it.', 409)
+ const codes = input.accessCodes === undefined ? {} : object(input.accessCodes)
+ insist(Object.keys(codes).every(key => /^[1-9]\d*$/.test(key) && template.roles[Number(key) - 1]?.accessCode),
+  'Enter access codes only for the template roles that require them.')
+ const sources = [suppliedContext(input.deal, 'deal'), ...(input.email === undefined ? [] : [suppliedContext(input.email, 'email')])]
+ const lookup = (label: string, max = 500): SourcedValue | undefined => {
+  const key = label.toLowerCase(), matches = sources.filter(source => source.entries.has(key))
+  const values = new Set(matches.flatMap(source => [...source.entries.get(key)!]))
+  const [value] = values
+  if (values.size !== 1) return undefined
+  insist(value.length <= max && !/[\x00-\x1f\x7f]/.test(value), `Use one line of at most ${max} characters for ${label}.`)
+  return { value, source: matches.map(match => match.source).join(' · ') }
+ }
+ const recipients = template.roles.map(({ role, unresolvedIdentity, sms, providerAuth }, index): ProposedRecipient | null => {
+  if (unresolvedIdentity) return null
+  const roleFact = (fact: string, max: number) => {
+   const key = `role.${index + 1}.${fact}`
+   return sources.some(source => source.entries.has(key)) ? lookup(key, max) : lookup(`${role} ${fact}`, max)
+  }
+  const name = roleFact('name', 100), address = roleFact('email', 254)
+  insist(name && address, `Supply one unambiguous name and email for the ${role} role.`)
+  const phone = sms || providerAuth === 'voice' ? roleFact('phone', 40) : undefined
+  return { role, name, email: { ...address, value: email(address.value) }, title: roleFact('title', 100), entity: roleFact('entity', 200),
+   ...(phone ? { phone: { ...phone, value: usMobile(phone.value) } } : {}) }
+ })
+ const prefill: Record<string, SourcedValue> = Object.create(null)
+ const labelCounts = new Map<string, number>()
+ for (const field of template.fields) {
+  const label = field.label.toLowerCase()
+  labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
+ }
+ for (const field of template.fields) {
+  if (generatedField(field) || field.calculation || field.readOnly || field.type === 'stamp') continue
+  const recipient = recipients[field.signer]
+  const roleValue = field.type === 'title' ? recipient?.title : field.type === 'company' ? recipient?.entity : undefined
+  const idLabel = `field.${field.id}`, hasId = sources.some(source => source.entries.has(idLabel.toLowerCase()))
+  const label = field.label.toLowerCase(), hasLabel = labelCounts.get(label) === 1 && sources.some(source => source.entries.has(label))
+  const supplied = hasId ? lookup(idLabel) : hasLabel ? lookup(field.label) : roleValue
+  if (supplied) prefill[field.id] = supplied
+ }
+ return useTemplate(env, {
+  ...context, guards: [...(context.guards ?? []), guard], preparedWrites: async envelope => {
+   const proposal: DraftContext = { stage, recipients }
+   await appendEvent(envelope, 'agent.context_prepared', context.actor.id, { ...proposal })
+   return []
+  },
+ }, {
+  id: template.id, expectedVersion: version, prefill,
+  recipients: recipients.map((recipient, index) => recipient ? {
+   name: recipient.name.value, email: recipient.email.value, phone: recipient.phone?.value, accessCode: codes[String(index + 1)],
+  } : {}),
+ })
+}
 async function attachmentRows(env:Env,eid:string) { return(await env.DB.prepare('SELECT data FROM iw_agent_attachments WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{data:string}>()).results.map(r=>JSON.parse(r.data)) }
 function draft(e:Envelope) { insist(!e.testMode&&!e.imported&&e.status==='prepared'&&e.internalApproval?.state!=='pending'&&Date.parse(e.expiresAt)>Date.now(),'Use an unlocked, unexpired native draft.',409) }
 function email(value:unknown) { const result=text(value,'an email address',254).toLowerCase();insist(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(result),'Use one email address.');return result }

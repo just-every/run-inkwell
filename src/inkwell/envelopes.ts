@@ -62,6 +62,10 @@ export async function prepareEnvelope(env: Env, context: CommandContext, input: 
 /** SEND-001: the person's eligibility confirmation authorizes the send; ROUTE-004's rules may first need named approvers. */
 export async function approveEnvelope(env: Env, context: CommandContext, input: Record<string,unknown>) { return approvePreparedEnvelope(env,context,input,await getEnvelope(env.DB,text(input.id,'an envelope ID'))) }
 export async function approvePreparedEnvelope(env:Env,context:CommandContext,input:Record<string,unknown>,before:Envelope,creating?:D1PreparedStatement[]) {
+ if (before.events.some(event => event.action === 'agent.context_prepared')) {
+  insist(context.actor.sessionId && !context.actor.agentId && !context.actor.apiKeyId && !context.crm?.origin && !context.form?.origin, 'A signed-in sender must approve a draft prepared from deal context.', 403)
+  insist(input.expectedVersion === undefined || input.expectedVersion === before.version, 'This draft changed. Reopen it and review the current version before approving.', 409)
+ }
  if(before.testMode)insist(!input.sendAt,'Test mode does not schedule production deliveries.',409)
  if(before.formSubmission&&!context.form){const {formReviewGuard}=await import('./web-forms');context={...context,guards:[...(context.guards??[]),await formReviewGuard(env,before.formSubmission,context.actor)]}}
  if(context.crm?.origin){before.sendOrigin=context.crm.origin;insist(!mailSuppressed(env),'Autonomous integration sending requires configured email delivery.',409)}
