@@ -107,7 +107,11 @@ export async function executedDocuments(env:Env,e:Envelope,combined:Uint8Array,s
  const pdf=await PDFDocument.load(combined)
  for(const [i,d] of e.documents.entries()){
   const output=await PDFDocument.create();for(const page of await output.copyPages(pdf,[...Array.from({length:d.pages},(_,n)=>d.pageStart+n),...Array.from({length:pdf.getPageCount()-e.pageSizes.length},(_,n)=>e.pageSizes.length+n)]))output.addPage(page)
-  const rendered=await output.save(),bytes=seal?await seal(rendered):rendered
+  const rendered = await output.save()
+  const sealed = await seal?.(rendered)
+  insist(!sealed || sealed.signerCertificateSha256 === e.pdfSeal?.signerCertificateSha256,
+    'The installation’s signing certificate changed during completion. Try again.', 503)
+  const bytes = sealed?.bytes ?? rendered
   d.signedSha256=await sha256(bytes)
   writes.push(...await stagedBlobWrites(env,e.id,documentKind(i,true),bytes))
  }

@@ -60,7 +60,7 @@ async function recipientProjection(env: Env, e: Envelope, bytes: Uint8Array, pag
  if (!seal) return rendered
  const sealPdf = pdfSealer(env)
  insist(sealPdf, 'The installation’s PDF sealing service needs configuration.', 503)
- return sealPdf(rendered)
+ return (await sealPdf(rendered)).bytes
 }
 export async function recipientPdf(env:Env,e:Envelope,party:number,executed=false, rendered?:{bytes:Uint8Array;component?:number;withScans?:boolean}) {
  const kind=executed?'signed':'original',hash=executed?e.signedSha256:e.originalSha256

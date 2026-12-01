@@ -301,7 +301,7 @@ Configure a dedicated PDF sealing process for each Inkwell installation. The
 process reads its own certificate and private key and uses pyHanko to add a
 PAdES baseline signature. Inkwell sends the rendered PDF over an authenticated
 connection, then fingerprints and publishes the returned bytes. The envelope
-detail shows the seal next to the executed PDF fingerprint.
+detail shows the seal and signing certificate fingerprint next to the executed PDF fingerprint.
 
 From the checkout root, create a Python environment and install the service
 dependency:
@@ -345,7 +345,7 @@ To run the local signing proof, install OpenSSL and Poppler's `pdfsig`
 The test creates temporary certificates and starts its own sealing process.
 
 ```sh
-INKWELL_SEAL_PYTHON=.cache/pdf-seal/bin/python node --test tests/pdf-seal.test.mjs
+INKWELL_SEAL_PYTHON=.cache/pdf-seal/bin/python pnpm run test:pdf-seal
 ```
 
 ## Completed record filing

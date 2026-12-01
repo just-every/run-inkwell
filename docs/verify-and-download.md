@@ -17,8 +17,8 @@ Open a completed envelope from **Envelopes**. Its buttons download:
 On an installation with a PDF sealer configured, **Artifact integrity** shows the seal on the
 completed envelope. The stored combined PDF and individual executed PDFs carry the installation's
 PAdES signature. A PDF validator such as Adobe Acrobat can check that the sealed bytes are intact
-and identify the signing certificate. The completion certificate records the seal and the
-executed PDF fingerprint.
+and identify the signing certificate. The completion certificate records the seal, the
+signing certificate fingerprint and the executed PDF fingerprint.
 
 An installation without a sealer continues to produce executed PDFs with SHA-256 fingerprints.
 If a configured sealer fails, the final action can be retried when service resumes. When

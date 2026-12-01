@@ -28,6 +28,9 @@ async function sealService(t) {
   await writeFile(extensions, 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n')
   await run('openssl', ['x509', '-req', '-in', request, '-CA', rootCert, '-CAkey', rootKey,
     '-set_serial', '1', '-days', '1', '-extfile', extensions, '-out', certificate])
+  const fingerprint = async file => digest((await run('openssl',
+    ['x509', '-in', file, '-outform', 'DER'], { encoding: 'buffer' })).stdout)
+  const certificateSha256 = await fingerprint(certificate)
 
   const token = randomBytes(32).toString('hex')
   const worker = spawn(process.env.INKWELL_SEAL_PYTHON || 'python3', ['services/pdf-seal/server.py'], {
@@ -54,7 +57,7 @@ async function sealService(t) {
   const port = /^Inkwell PDF seal ready on port (\d+)$/.exec(line)?.[1]
   assert.ok(port, 'the isolated PDF sealing process is ready')
   return {
-    token, url: `http://127.0.0.1:${port}/seal`,
+    token, certificateSha256, url: `http://127.0.0.1:${port}/seal`,
     async validate(name, bytes) {
       const file = join(directory, `${name}.pdf`)
       await writeFile(file, bytes)
@@ -68,11 +71,13 @@ async function sealService(t) {
       const [start, end, length] = ranges.slice(1).map(Number)
       assert.equal(length, bytes.length)
       const cms = join(directory, 'seal.der'), content = join(directory, 'signed-ranges')
+      const actualSigner = join(directory, 'verified-signer.pem')
       const hex = Buffer.from(bytes.subarray(start + 1, end - 1)).toString('ascii')
       await writeFile(cms, Buffer.from(hex, 'hex'))
       await writeFile(content, Buffer.concat([bytes.subarray(0, start), bytes.subarray(end)]))
       await run('openssl', ['cms', '-verify', '-binary', '-inform', 'DER', '-in', cms,
-        '-content', content, '-CAfile', rootCert, '-purpose', 'any', '-out', '/dev/null'])
+        '-content', content, '-CAfile', rootCert, '-purpose', 'any', '-signer', actualSigner, '-out', '/dev/null'])
+      return fingerprint(actualSigner)
     },
   }
 }
@@ -91,11 +96,13 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
   const service = await sealService(t)
   const endpoint = 'https://seal.harbour.example/seal'
   const sealed = []
-  let attempts = 0, response = 'outage', serviceStatus
+  let attempts = 0, response = 'outage', serviceStatus, rotateOnComponent = false
   const h = await harness({
     bindings: { INKWELL_PDF_SEAL_URL: endpoint, INKWELL_PDF_SEAL_TOKEN: service.token },
     async networkEdge(request) {
-      if (request.url !== endpoint) return
+      const url = new URL(request.url)
+      if (url.hostname !== 'seal.harbour.example') return
+      assert.equal(url.pathname, '/seal')
       attempts++
       const input = await request.arrayBuffer()
       if (response === 'outage') return new Response(null, { status: 503 })
@@ -107,8 +114,18 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
       const result = await fetch(service.url, { method: 'POST', headers, body: input, redirect: 'error' })
       serviceStatus = result.status
       const bytes = await result.arrayBuffer()
-      if (result.ok) sealed.push(Buffer.from(bytes))
-      return new Response(bytes, { status: result.status, headers: result.headers })
+      const resultHeaders = new Headers(result.headers)
+      if (response === 'unsigned-trailer' && result.ok) {
+        const appended = Buffer.concat([Buffer.from(bytes), Buffer.from('\n% Unsigned extra bytes\n')])
+        resultHeaders.set('content-length', String(appended.length))
+        return new Response(appended, { status: result.status, headers: resultHeaders })
+      }
+      if (response === 'rotated') {
+        if (rotateOnComponent) resultHeaders.set('inkwell-signer-certificate-sha256', 'a'.repeat(64))
+        rotateOnComponent = true
+      }
+      if (result.ok && response === 'seal') sealed.push(Buffer.from(bytes))
+      return new Response(bytes, { status: result.status, headers: resultHeaders })
     },
   })
   t.after(() => h.close())
@@ -143,7 +160,7 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
   assert.equal(attempts, 0, 'an earlier signature does not send a PDF to the service')
   const final = await openSigner(h, signers[1])
   const finalSign = sign(1)
-  for (const failure of ['outage', 'echo']) {
+  for (const failure of ['outage', 'echo', 'unsigned-trailer', 'rotated']) {
     response = failure
     const mailCount = h.sent()
     await h.post(final.path + '/sign', finalSign, final.cookie, 503)
@@ -168,6 +185,7 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
   assert.deepEqual(Buffer.from(download.bytes), sealed[0])
   assert.equal(envelope.signedSha256, digest(download.bytes))
   assert.ok(envelope.pdfSeal.sourceBytes < download.bytes.length)
+  assert.equal(envelope.pdfSeal.signerCertificateSha256, service.certificateSha256)
   assert.deepEqual(envelope.events.find(event => event.action === 'envelope.completed').detail.pdfSeal, envelope.pdfSeal)
   assert.equal((await h.send(base + '/verify', undefined, h.owner)).value.ok, true)
   assert.equal((await h.send(base + '/artifacts/signed')).status, 401)
@@ -180,7 +198,8 @@ test('RECORD-003: final signing publishes a trusted PAdES seal, and an independe
     assert.match(validation, /Signature Validation: Signature is Valid/)
     return validation
   }
-  await service.validateTrust(download.bytes, await validSeal('executed', download.bytes))
+  const actualFingerprint = await service.validateTrust(download.bytes, await validSeal('executed', download.bytes))
+  assert.equal(actualFingerprint, envelope.pdfSeal.signerCertificateSha256)
   const changed = download.bytes.slice()
   changed[12] ^= 1 // Change a byte in the signed PDF header comment, leaving the PDF and CMS parseable.
   assert.match(await service.validate('altered', changed), /Signature Validation: Digest Mismatch/i)

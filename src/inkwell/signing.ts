@@ -112,8 +112,9 @@ export async function advanceAfterSigning(env: Env, after: Envelope, index: numb
       return [bytes.then(value => [kind, value] as const)]
     }))))
     const rendered = await signedPdf(await readBlob(env.DB, after.id, 'original', after.originalSha256), after, scans, marks)
-    const signed = seal ? await seal(rendered) : rendered
-    if (seal) after.pdfSeal = { sourceBytes: rendered.length }
+    const sealed = await seal?.(rendered)
+    const signed = sealed?.bytes ?? rendered
+    if (sealed) after.pdfSeal = { sourceBytes: rendered.length, signerCertificateSha256: sealed.signerCertificateSha256 }
     after.signedSha256 = await sha256(signed)
     after.status = 'completed'
     writes.push(...await executedDocuments(env, after, rendered, seal))

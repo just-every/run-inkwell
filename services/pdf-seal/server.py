@@ -1,5 +1,6 @@
 """Single-installation HTTP service for PAdES baseline PDF seals."""
 
+import hashlib
 import hmac
 import logging
 import os
@@ -39,6 +40,7 @@ def serve():
     if signer is None:
         raise SystemExit("The installation signing identity could not be loaded.")
     leaf = x509.load_der_x509_certificate(signer.signing_cert.dump())
+    certificate_sha256 = hashlib.sha256(signer.signing_cert.dump()).hexdigest()
     private_key = load_der_private_key(signer.signing_key.dump(), None)
     key_encoding = (Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
     if private_key.public_key().public_bytes(*key_encoding) != leaf.public_key().public_bytes(*key_encoding):
@@ -119,6 +121,7 @@ def serve():
                 self.send_response(200)
                 self.send_header("Content-Type", "application/pdf")
                 self.send_header("Content-Length", str(size))
+                self.send_header("Inkwell-Signer-Certificate-SHA256", certificate_sha256)
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 try:

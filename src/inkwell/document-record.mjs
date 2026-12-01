@@ -3,6 +3,7 @@ export function validDocumentRecord(e,canonical) {
  const complete=e.events.findLast(event=>event.action==='envelope.completed');
  if(canonical({seal:e.pdfSeal})!==canonical({seal:complete?.detail.pdfSeal}))return false;
  if(e.pdfSeal&&(e.status!=='completed'||!Number.isSafeInteger(e.pdfSeal.sourceBytes)||e.pdfSeal.sourceBytes<=0||e.signedSha256!==complete.detail.signedSha256))return false;
+ if(e.pdfSeal?.signerCertificateSha256!==undefined&&!/^[a-f0-9]{64}$/.test(e.pdfSeal.signerCertificateSha256))return false;
  if(!e.documents)return !e.events.some(event=>event.action==='envelope.prepared'&&event.detail.documents);
  const documents=e.documents,last=e.events.findLast(event=>['envelope.prepared','envelope.updated'].includes(event.action));
  let expected=last?.detail.documents;
