@@ -17,11 +17,14 @@ function RecipientEditor({ row, columns, busy, onSave, onCancel }: {
   onSave: (cells: Record<string, string>) => void
   onCancel: () => void
 }) {
+  const edited = useRef(new Set<string>())
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const changes: [string, string][] = []
     for (const column of columns) {
+      if (!edited.current.has(column.key)) continue
       const value = String(data.get(column.key) ?? '').trim()
       const original = column.kind === 'accessCode' ? '' : (row.cells[column.key] ?? '')
       if (value !== original) changes.push([column.key, value])
@@ -40,6 +43,7 @@ function RecipientEditor({ row, columns, busy, onSave, onCancel }: {
           inputMode={column.kind === 'email' ? 'email' : column.kind === 'phone' ? 'tel' : undefined}
           autoComplete={isCode ? 'new-password' : 'off'} autoFocus={index === 0} maxLength={column.maxLength}
           defaultValue={isCode ? '' : (row.cells[column.key] ?? '')}
+          onChange={() => edited.current.add(column.key)}
           placeholder={isCode && row.cells[column.key] ? 'Leave blank to keep the saved code' : undefined}
           disabled={busy} />
       </label>

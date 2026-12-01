@@ -66,6 +66,9 @@ test('BULK-001: recipient corrections are saved and revalidated under the previe
     assert.deepEqual(corrected.rows.map(r => r.valid), [true, true])
     assert.deepEqual(corrected.rows.map(r => r.cells.company), ['Harbour', 'Harbour'])
     assert.deepEqual((await h.send(path, undefined, h.owner)).value, corrected)
+    const list = (await h.post(path + '/save-list', { name: 'Corrected recipients' })).value
+    const reused = await preview(h, key, '', 'Reused corrections', h.owner, list.id)
+    assert.deepEqual(reused.rows.map(r => r.cells), corrected.rows.map(r => r.cells))
     await h.post(path + '/approve', { eligible: true }, h.owner, 409)
     await h.post(path + '/approve', { eligible: true, revision: winner.revision }, h.owner, 409)
     await h.post(path + '/process', {}, h.owner, 409)
@@ -80,6 +83,45 @@ test('BULK-001: recipient corrections are saved and revalidated under the previe
     assert.ok(await h.mail('synthetic.one@clients.example', 'Please sign:'))
     assert.ok(await h.mail('synthetic.two@clients.example', 'Please sign:'))
     assert.equal(h.sent(), initialMailCount + 2)
+  } finally {
+    await h.close()
+  }
+})
+
+test('BULK-001: correction and approval of the same preview cannot both commit', async () => {
+  const h = await harness()
+  try {
+    const key = await template(h)
+    const email = 'synthetic.bulk-sender@harbour.example'
+    const sender = await h.invite(email, 'member')
+    const operatorId = (await h.send('/api/inkwell', undefined, sender)).value.actor.id
+    await h.command('member.role', { operatorId, role: 'sender' })
+    await h.command('template.share', { id: key, email, access: 'use' })
+    const batch = await preview(h, key, 'name,email\nExisting Recipient,existing@clients.example\nCorrected Recipient,bad', 'Concurrent approval', sender)
+    const path = '/api/inkwell/bulk/' + batch.id
+    const correction = { revision: batch.revision, row: 2, cells: { email: 'corrected@clients.example' } }
+    const approval = { eligible: true, revision: batch.revision }
+    await h.command('template.unshare', { id: key, operatorId })
+    await h.post(path + '/correct-row', correction, sender, 404)
+    await h.post(path + '/approve', approval, sender, 404)
+    await h.command('template.share', { id: key, email, access: 'use' })
+    const initialMailCount = h.sent()
+    const [saved, approved] = await Promise.all([
+      h.send(path + '/correct-row', correction, sender),
+      h.send(path + '/approve', approval, sender),
+    ])
+    assert.deepEqual([saved.status, approved.status].sort(), [200, 409])
+    assert.equal(h.sent(), initialMailCount)
+
+    if (saved.status === 200) {
+      await h.post(path + '/approve', { ...approval, revision: saved.value.revision }, sender)
+    }
+    const expected = saved.status === 200 ? 2 : 1
+    const done = (await h.post(path + '/process', {}, sender)).value
+    await h.post(path + '/process', {}, sender)
+    assert.equal(done.rows.filter(r => r.envelopeId).length, expected)
+    assert.equal(h.sent(), initialMailCount + expected)
+    assert.equal(Boolean(await h.mail(correction.cells.email, 'Please sign:')), saved.status === 200)
   } finally {
     await h.close()
   }

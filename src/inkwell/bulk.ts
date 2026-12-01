@@ -2,6 +2,7 @@ import {seal,unseal} from './seal'
 import { canonical,id,insist,now,object,sha256,text,type Actor,type Envelope,type Env } from './model'
 import { atomic,roleGuard,previousCommand,type Guard } from './storage'
 import { loadTemplate,useTemplate,type Template } from './templates'
+import { templateUseGuard } from './template-shares'
 import { evaluateSendPolicy,insistAllowed } from './send-policies'
 import { readBulkSheet } from './bulk-sheet'
 import { dispatchMail } from './mail'
@@ -98,7 +99,7 @@ async function validateRows(env: Env, actor: Actor, template: Template, rows: Ce
 }
 
 export async function previewBulk(env: Env, actor: Actor, templateId: string, name: string, request: Request, listId?: string) {
-  const { template } = await loadTemplate(env, actor, templateId, 'use')
+  const { template, row } = await loadTemplate(env, actor, templateId, 'use')
   let rows: Cells[]
   if (listId) {
     const saved = await env.DB.prepare('SELECT rows_json FROM iw_bulk_lists WHERE id=? AND owner=?').bind(listId, actor.id).first<{rows_json:string}>()
@@ -110,9 +111,9 @@ export async function previewBulk(env: Env, actor: Actor, templateId: string, na
   const key = id()
   const validation = await validateRows(env, actor, template, rows)
   const protectedRows = JSON.stringify(await protectRows(env, key, rows))
-  await atomic(env.DB, [roleGuard(actor)], [
+  await atomic(env.DB, [roleGuard(actor), templateUseGuard(actor, template.id, row.data)], [
     env.DB.prepare("INSERT INTO iw_bulk_batches (id,owner,name,template_id,template_data,rows_json,validation_json,state) VALUES(?,?,?,?,?,?,?,'preview')")
-      .bind(key, actor.id, text(name, 'a batch name', 100), template.id, JSON.stringify(template), protectedRows, validation),
+      .bind(key, actor.id, text(name, 'a batch name', 100), template.id, row.data, protectedRows, validation),
   ])
   return bulkView(env, actor, key)
 }
@@ -149,17 +150,21 @@ async function currentPreview(env: Env, actor: Actor, key: string, revision: unk
   const batch = await batchFor(env, actor, key)
   insist(batch.state === 'preview', 'This batch is no longer a preview.', 409)
   insist(revision === batch.revision, 'The preview changed. Refresh and review the current rows.', 409)
-  const { template } = await loadTemplate(env, actor, batch.template_id, 'use')
-  insist(JSON.stringify(template) === batch.template_data, 'The template changed. Create a new preview.', 409)
-  const guard: Guard = {
-    sql: "EXISTS(SELECT 1 FROM iw_bulk_batches WHERE id=? AND owner=? AND state='preview' AND revision=?) AND EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)",
-    values: [key, actor.id, batch.revision, template.id, batch.template_data],
-  }
-  return { batch, template, guard }
+  const { template, row } = await loadTemplate(env, actor, batch.template_id, 'use')
+  insist(row.data === batch.template_data, 'The template changed. Create a new preview.', 409)
+  const guards: Guard[] = [
+    roleGuard(actor),
+    templateUseGuard(actor, template.id, batch.template_data),
+    {
+      sql: "EXISTS(SELECT 1 FROM iw_bulk_batches WHERE id=? AND owner=? AND state='preview' AND revision=?)",
+      values: [key, actor.id, batch.revision],
+    },
+  ]
+  return { batch, template, guards }
 }
 
 export async function correctBulkRow(env: Env, actor: Actor, key: string, input: Record<string, unknown>) {
-  const { batch, template, guard } = await currentPreview(env, actor, key, input.revision)
+  const { batch, template, guards } = await currentPreview(env, actor, key, input.revision)
   const rows = await openRows(env, key, batch.rows_json)
   const row = input.row
   insist(typeof row === 'number' && Number.isInteger(row) && row >= 1 && row <= rows.length, 'Choose a row in this preview.')
@@ -174,7 +179,7 @@ export async function correctBulkRow(env: Env, actor: Actor, key: string, input:
   }
   const validation = await validateRows(env, actor, template, rows)
   const protectedRows = JSON.stringify(await protectRows(env, key, rows))
-  await atomic(env.DB, [roleGuard(actor), guard], [
+  await atomic(env.DB, guards, [
     env.DB.prepare('UPDATE iw_bulk_batches SET rows_json=?,validation_json=?,revision=revision+1 WHERE id=?')
       .bind(protectedRows, validation, key),
   ])
@@ -184,10 +189,10 @@ export async function correctBulkRow(env: Env, actor: Actor, key: string, input:
 export async function approveBulk(env: Env, actor: Actor, key: string, eligible: unknown, revision: unknown) {
   insist(eligible === true, 'Confirm eligibility and approve this entire batch.')
   insist(!mailSuppressed(env), 'Configure email before sending a bulk batch.', 409)
-  const { batch, guard } = await currentPreview(env, actor, key, revision)
+  const { batch, guards } = await currentPreview(env, actor, key, revision)
   const decision = await evaluateSendPolicy(env, model(batch), actor.id, { deferred: false, approved: false, stage: 'request' })
   insistAllowed(decision)
-  await atomic(env.DB, [roleGuard(actor), decision.fence, guard], [
+  await atomic(env.DB, [...guards, decision.fence], [
     env.DB.prepare("UPDATE iw_bulk_batches SET state='approved',approved_at=?,policy_fingerprint=? WHERE id=?")
       .bind(now(), decision.record.fingerprint, key),
   ])

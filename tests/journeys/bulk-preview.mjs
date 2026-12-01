@@ -31,7 +31,7 @@ try {
       await bulk.getByLabel('Bulk template').selectOption(template.id)
       await bulk.getByLabel('Bulk spreadsheet').setInputFiles({
         name: 'renewals.csv', mimeType: 'text/csv',
-        buffer: Buffer.from('name,email\nFirst Vendor,first-bad\nSecond Vendor,second-bad'),
+        buffer: Buffer.from('name,email\n"First\nVendor",first-bad\nSecond Vendor,second-bad'),
       })
       const previewResponse = page.waitForResponse(r => r.url().includes('/api/inkwell/bulk?') && r.request().method() === 'POST')
       await bulk.getByRole('button', { name: 'Preview batch', exact: true }).click()
@@ -88,6 +88,7 @@ try {
       for (const [i, row] of approved.rows.entries()) {
         const { value: { envelope } } = await app.call('/api/inkwell/envelopes/' + row.envelopeId, { cookie })
         assert.deepEqual(envelope.signers.map(s => s.email), [emails[i]])
+        assert.equal(envelope.signers[0].name, i === 0 ? 'First\nVendor' : 'Second Vendor')
         assert.equal(envelope.bulkBatch.id, original.id)
         assert.equal(envelope.bulkBatch.row, i + 1)
       }
