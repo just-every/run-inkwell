@@ -45,8 +45,9 @@ up the account default.
    `node examples/harbour-and-vine/agreement.mjs .seed/private-tasting-booking.pdf`.
    Open **Templates → New template**, name it **Private tasting booking**, and
    upload the PDF.
-3. Keep one role, **Booking contact**, and place their Signature field below
-   its label on the PDF. In **Custom envelope fields**, add **Venue**, leave its
+3. Name the first role **Booking contact**, then select **Remove** beside the
+   second blank role. Place the Booking contact's Signature field below its
+   label on the PDF. In **Custom envelope fields**, add **Venue**, leave its
    value empty and select **Required before preparing an envelope**.
 4. Under **Message**, copy the subject and message from `agreement.json` into
    **Email subject** and **Message to everyone**. Confirm **Expires after (days)**
