@@ -1,8 +1,9 @@
 import { appendEvent, insist, object, Refusal, text, type Env } from './model'
 import type { CommandContext } from './envelopes'
 import { loadTemplate, useTemplate } from './templates'
+import { generatedField } from './business-fields'
+import { orbitDealFields, type OrbitDealField } from './orbit-fields'
 
-const dealFields = ['title', 'stage_id', 'value_cents', 'company_id', 'expected_close_at', 'owner_id', 'products'] as const
 const consentStatement = 'I authorize Inkwell to read this Orbit deal and merge the mapped fields into this draft.'
 
 function connection(env: Env) {
@@ -24,7 +25,7 @@ async function readOrbit(env: Env, path: string, fields: readonly string[]) {
   let response: Response
   try {
     response = await fetch(url, {
-      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json' },
+      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json', 'Cache-Control': 'no-cache' },
       redirect: 'manual',
       signal: AbortSignal.timeout(15_000),
     })
@@ -48,12 +49,16 @@ async function readOrbit(env: Env, path: string, fields: readonly string[]) {
 
 const validDealId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value)
 
-function dealValue(raw: unknown, property: typeof dealFields[number], type: string) {
-  if (property === 'value_cents' && type === 'number' && typeof raw === 'number' && Number.isSafeInteger(raw)) {
+function dealValue(raw: unknown, property: OrbitDealField, type: string) {
+  if (property === 'value_cents' && type === 'number') {
+    if (typeof raw !== 'number' || !Number.isSafeInteger(raw)) return ''
     const cents = BigInt(Math.abs(raw))
     return `${raw < 0 ? '-' : ''}${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`
   }
-  if (property === 'expected_close_at' && type === 'date' && typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(raw)) return raw.slice(0, 10)
+  if (property === 'expected_close_at' && type === 'date' && typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+    const instant = Date.parse(raw)
+    return Number.isFinite(instant) ? new Date(instant).toISOString().slice(0, 10) : ''
+  }
   if (typeof raw === 'string' || typeof raw === 'number') return String(raw)
   return Array.isArray(raw) && raw.every(item => typeof item === 'string') ? raw.join(', ') : ''
 }
@@ -73,15 +78,15 @@ export async function prepareOrbitEnvelope(env: Env, context: CommandContext, in
   insist(input.consent === true, consentStatement, 403)
   insist(input.send === undefined || input.send === false, 'Prepare an Orbit draft and approve it separately.')
   const templateId = text(input.templateId, 'a template ID')
-  const { template } = await loadTemplate(env, context.actor, templateId, 'use')
+  const { template, row } = await loadTemplate(env, context.actor, templateId, 'use')
   insist(Array.isArray(input.mappings) && input.mappings.length >= 1 && input.mappings.length <= 100, 'Map 1–100 template fields.')
   const mappings = input.mappings.map(raw => {
     const mapping = object(raw)
     const fieldId = text(mapping.field, 'a template field ID', 100)
     const field = template.fields.find(candidate => candidate.id === fieldId)
-    insist(field, 'Map only fields belonging to the selected template.')
-    const property = dealFields.find(candidate => candidate === mapping.property)
-    insist(property, 'Choose a readable Orbit deal field.')
+    insist(field && !generatedField(field) && !field.calculation, 'Map only business fields in the selected template.')
+    insist(typeof mapping.property === 'string' && Object.hasOwn(orbitDealFields, mapping.property), 'Choose a readable Orbit deal field.')
+    const property = mapping.property as OrbitDealField
     insist(mapping.readOnly === undefined || typeof mapping.readOnly === 'boolean', 'Choose whether the mapped field is read-only.')
     return { field, property, readOnly: Boolean(field.readOnly || mapping.readOnly) }
   })
@@ -97,11 +102,15 @@ export async function prepareOrbitEnvelope(env: Env, context: CommandContext, in
   }))
   return useTemplate(env, {
     ...context,
+    guards: [...(context.guards ?? []), {
+      sql: 'EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)',
+      values: [templateId, row.data],
+    }],
     crm: {
       prepare: envelope => appendEvent(envelope, 'orbit.record_prepared', context.actor.id, {
         dealId, templateId, mappings: mappings.map(({ field, property, readOnly }) => ({ field: field.id, property, readOnly })), consent: consentStatement,
       }),
       writes: async () => [],
     },
-  }, { id: templateId, recipients: input.recipients, prefill })
+  }, { id: templateId, recipients: input.recipients, customFields: input.customFields, prefill })
 }

@@ -14,6 +14,8 @@ import { RoutingPreview } from './routing-rules'
 import { ErrorNotice, useAction } from './feedback'
 import { PrepareEnvelope } from './prepare-envelope'
 import { SharePanel, type TemplateFolder, type TemplateShare } from './template-sharing'
+import { OrbitLaunch, OrbitMappings, type OrbitDeal } from './orbit-launch'
+import type { OrbitMapping } from '../inkwell/orbit-fields'
 
 // TMPL-001: the templates this person may use, a new one from the prepare screen, and a send that asks only for each
 // role's person (and the access code a role needs); the new envelope opens for approval like any other draft.
@@ -33,6 +35,8 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   // TMPL-003: a template being edited; saving it makes its next version.
   const [editing, setEditing] = useState<Template>()
   const [using, setUsing] = useState<Template>()
+  const [launchingOrbit, setLaunchingOrbit] = useState(false)
+  const [orbitChoice, setOrbitChoice] = useState<{ deal: OrbitDeal; template: Template }>()
   const [selected, setSelected] = useState<Template[]>([])
   const [combining, setCombining] = useState(false)
   const action = useAction()
@@ -42,8 +46,13 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   if (creating || editing) return <PrepareEnvelope asTemplate template={editing} folders={folders.filter(f => f.access !== 'use')} defaultFolder={shownFolder && shownFolder.access !== 'use' ? shownFolder.id : ''} onCancel={() => { setCreating(false); setEditing(undefined) }} onSaved={async () => { await load(); setCreating(false); setEditing(undefined) }} />
   if (combining) return <TemplateComposition templates={selected} onCancel={() => setCombining(false)} onSent={onSent} />
   if (using) return <SendFromTemplate template={using} onCancel={() => setUsing(undefined)} onSent={onSent} />
+  if (orbitChoice) return <SendFromTemplate template={orbitChoice.template} orbit={orbitChoice.deal} onCancel={() => setOrbitChoice(undefined)} onSent={onSent} />
+  if (launchingOrbit) return <OrbitLaunch onCancel={() => setLaunchingOrbit(false)} onChoose={(deal, template) => setOrbitChoice({ deal, template })} />
   return <><BulkSend templates={templates??[]} onOpen={id=>void onSent(id)} /><section className="iw-panel iw-stack">
-    <div className="iw-section-head"><div><h2>Your templates</h2><p className="iw-muted">A template keeps the PDF, roles, fields, messages, reminders and expiry. Sending asks only who fills each role.</p></div><button className="iw-primary iw-fit" type="button" onClick={() => setCreating(true)}>New template</button></div>
+    <div className="iw-section-head"><div><h2>Your templates</h2><p className="iw-muted">A template keeps the PDF, roles, fields, messages, reminders and expiry. Sending asks only who fills each role.</p></div><div className="iw-actions">
+      <button type="button" className="iw-fit" onClick={() => setLaunchingOrbit(true)}>Prepare from Orbit</button>
+      <button className="iw-primary iw-fit" type="button" onClick={() => setCreating(true)}>New template</button>
+    </div></div>
     <div className="iw-actions"><label>Search templates<input type="search" placeholder="Name or tag" value={query} onChange={event => { setQuery(event.target.value); void action.run(() => load(event.target.value)) }} /></label><label>Folder<select aria-label="Folder" value={folder} onChange={event => { setFolder(event.target.value); setSharing(undefined); void action.run(() => load(query, event.target.value)) }}><option value="">All folders</option><option value="personal">My templates</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
       <form className="iw-actions" onSubmit={event => { event.preventDefault(); void action.run(async () => { const { id } = await command<{ id: string }>('template.folder_create', { name: folderName }); setFolderName(''); setFolder(id); await load(query, id) }) }}><label>New folder name<input required maxLength={80} value={folderName} onChange={event => setFolderName(event.target.value)} /></label><button type="submit" disabled={action.busy}>Create folder</button></form></div>
     <div className="iw-stack" aria-label="Template combination"><div className="iw-actions"><button type="button" className="iw-fit" disabled={action.busy || selected.length < 2} onClick={() => setCombining(true)}>Combine selected templates</button>{selected.length > 0 && <button type="button" disabled={action.busy} onClick={() => setSelected([])}>Clear selection</button>}<span role="status">{selected.length} templates selected</span></div>{selected.length > 0 && <p className="iw-muted" style={{ overflowWrap: 'anywhere' }}>Selected in order: {selected.map(template => template.title).join(' · ')}. You can reorder them before preparing.</p>}</div>
@@ -53,9 +62,11 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   </section></>
 }
 
-function SendFromTemplate({ template, onCancel, onSent }: { template: Template; onCancel: () => void; onSent: (id: string) => Promise<void> }) {
+function SendFromTemplate({ template, orbit, onCancel, onSent }: { template: Template; orbit?: OrbitDeal; onCancel: () => void; onSent: (id: string) => Promise<void> }) {
   const [customFields,setCustomFields]=useState(template.customFields??[])
   const [prefillFields,setPrefillFields]=useState(template.fields)
+  const [mappings, setMappings] = useState<OrbitMapping[]>([])
+  const [orbitConsent, setOrbitConsent] = useState(false)
   const businessFields=prefillFields.filter(field=>!generatedField(field)&&!field.calculation)
   const [people, setPeople] = useState<Person[]>(template.roles.map(() => ({ name: '', email: '', phone: '', accessCode: '' })))
   const action = useAction()
@@ -65,17 +76,24 @@ function SendFromTemplate({ template, onCancel, onSent }: { template: Template; 
   async function submit(event: FormEvent) {
     event.preventDefault()
     await action.run(async () => {
-      const { id } = await command<{ id: string }>('template.use', { id: template.id, customFields, prefill: Object.fromEntries(businessFields.map(field=>[field.id,field.prefill?{...field.prefill,readOnly:Boolean(field.readOnly)}:null])), recipients: people.map(({ accessCode, ...person }, i) => chosen[i] ? { group: chosen[i]!.id } : ({ ...person, ...(template.roles[i].accessCode ? { accessCode } : {}) })) })
+      const recipients = people.map(({ accessCode, ...person }, i) => chosen[i] ? { group: chosen[i]!.id } : ({ ...person, ...(template.roles[i].accessCode ? { accessCode } : {}) }))
+      const { id } = orbit
+        ? await request<{ id: string }>('/api/inkwell/orbit/prepare', { commandId: crypto.randomUUID(), recordId: orbit.id, templateId: template.id, recipients, mappings, consent: orbitConsent, customFields })
+        : await command<{ id: string }>('template.use', { id: template.id, customFields, recipients, prefill: Object.fromEntries(businessFields.map(field => [field.id, field.prefill ? { ...field.prefill, readOnly: Boolean(field.readOnly) } : null])) })
       await onSent(id)
     })
   }
-  return <section className="iw-panel iw-prepare"><div className="iw-section-head"><div><h1>Send {template.title}</h1><p>Name who fills each role. Fields, routing, messages, reminders and expiry come from the template.</p></div><button type="button" onClick={onCancel} disabled={action.busy}>Cancel</button></div>
+  return <section className="iw-panel iw-prepare"><div className="iw-section-head"><div><h1>{orbit ? 'Prepare' : 'Send'} {template.title}</h1>
+    <p>{orbit ? <>Orbit deal <strong>{orbit.title}</strong>. Name who fills each role and choose which deal values to import.</> : 'Name who fills each role. Fields, routing, messages, reminders and expiry come from the template.'}</p>
+    </div><button type="button" onClick={onCancel} disabled={action.busy}>{orbit ? 'Back to Orbit deals' : 'Cancel'}</button></div>
     <form onSubmit={submit} className="iw-stack">
       <fieldset disabled={action.busy}><legend>Roles <span>· in routing order</span></legend><div className="iw-stack">{template.roles.map((role, index) => <div key={index} className="iw-recipient"><span className="iw-order" aria-hidden="true">{role.order}</span>{!role.providerAuth && !role.sms && !role.accessCode && !role.witnesses && (!role.action || role.action === 'signer') && <GroupChoice label={role.role} groups={groups} value={chosen[index]?.id} onChange={group => setChosen(current => current.map((g, k) => k === index ? group : g))} />}{role.unresolvedIdentity?<p className="iw-muted">{role.role}: the granted earlier agent names this person.</p>:chosen[index] ? <span className="iw-muted">{groupSummary(chosen[index]!)}</span> : <><label><span className="iw-sr">{role.role} name</span><input aria-label={`${role.role} name`} placeholder={`${role.role}: full name`} required maxLength={100} value={people[index].name} onChange={event => set(index, 'name', event.target.value)} /></label><label><span className="iw-sr">{role.role} email</span><input aria-label={`${role.role} email`} placeholder="Email" type="email" required value={people[index].email} onChange={event => set(index, 'email', event.target.value)} /></label></>}{(role.sms || role.providerAuth==='voice') && <label style={{gridColumn:'1 / -1'}}>{role.providerAuth==='voice'?'US phone number':'US mobile number'}<input aria-label={`${role.role} ${role.providerAuth==='voice'?'phone':'mobile'} number`} type="tel" required placeholder="+1 202 555 0146" value={people[index].phone} onChange={event=>set(index,'phone',event.target.value)} /></label>}{role.payment && <PaymentRequirementSummary label={role.role} value={role.payment} />}{role.accessCode && <label><span className="iw-sr">{role.role} access code</span><input aria-label={`${role.role} access code`} placeholder="Access code" required autoComplete="off" pattern="\S{4,32}" title="4–32 characters, no spaces" maxLength={32} value={people[index].accessCode} onChange={event => set(index, 'accessCode', event.target.value)} /></label>}</div>)}</div></fieldset>
-      {businessFields.length>0&&<section className="iw-stack" aria-label="Sender business values"><h2>Sender business values</h2>{businessFields.map(field=><section className="iw-callout iw-stack" aria-label={`${field.label} sender value`} key={field.id}><h3>{field.label}</h3><FieldPrefillEditor field={field} change={changed=>setPrefillFields(current=>current.map(item=>item.id===field.id?changed:item))}/></section>)}</section>}
+      {orbit ? <OrbitMappings fields={businessFields} mappings={mappings} onChange={changed => { setMappings(changed); setOrbitConsent(false) }} />
+        : businessFields.length>0&&<section className="iw-stack" aria-label="Sender business values"><h2>Sender business values</h2>{businessFields.map(field=><section className="iw-callout iw-stack" aria-label={`${field.label} sender value`} key={field.id}><h3>{field.label}</h3><FieldPrefillEditor field={field} change={changed=>setPrefillFields(current=>current.map(item=>item.id===field.id?changed:item))}/></section>)}</section>}
       <CustomEnvelopeFields fields={customFields} onChange={setCustomFields} fixed/>
-      <RoutingPreview signers={template.roles.map((role, index) => ({ ...role, role: role.action ?? 'signer', name: chosen[index]?.name || people[index].name || role.role }))} fields={prefillFields} />
-      <ErrorNotice error={action.error} /><div className="iw-actions iw-submit"><button className="iw-primary" disabled={action.busy} type="submit">{action.busy ? 'Preparing…' : 'Prepare to send'}</button><p className="iw-muted">You approve it next, as with any envelope.</p></div>
+      {orbit ? <label className="iw-check"><input type="checkbox" required checked={orbitConsent} onChange={event => setOrbitConsent(event.target.checked)} />I authorize Inkwell to read this Orbit deal and merge the mapped fields into this draft.</label>
+        : <RoutingPreview signers={template.roles.map((role, index) => ({ ...role, role: role.action ?? 'signer', name: chosen[index]?.name || people[index].name || role.role }))} fields={prefillFields} />}
+      <ErrorNotice error={action.error} /><div className="iw-actions iw-submit"><button className="iw-primary" disabled={action.busy || Boolean(orbit && (!orbitConsent || mappings.length === 0))} type="submit">{action.busy ? 'Preparing…' : orbit ? 'Prepare Orbit draft' : 'Prepare to send'}</button><p className="iw-muted">You approve it next, as with any envelope.</p></div>
     </form>
   </section>
 }

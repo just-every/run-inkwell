@@ -94,6 +94,9 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const me = (email: string) => email.toLowerCase() === actor.email.toLowerCase()
   // ROUTE-004: a draft waiting for internal approval is not approved again by its sender.
   const deciding = envelope.status === 'prepared' && mayEdit && envelope.internalApproval?.state !== 'pending', signingHere = Boolean(envelope.ownSigningAvailable)
+  const orbitPrefills = envelope.status === 'prepared' && envelope.events.some(event => event.action === 'orbit.record_prepared')
+    ? envelope.fields.filter(field => field.prefill?.source.startsWith('Orbit deal '))
+    : []
   // DELIV-006: correct is offered to whoever may change the envelope while it is open for signing.
   const correctable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && Date.parse(envelope.expiresAt) > Date.now()
   const remindable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && !envelope.manualInvitationAvailable && !signingHere && turn.some(index => !envelope.signers[index].inPerson && envelope.signers[index].paper?.status !== 'pending')
@@ -127,6 +130,14 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {envelope.copies?.length ? <><h3>Receive a copy</h3><ul className="iw-signers">{envelope.copies.map(copy => <li key={copy.email}><span className="iw-order" aria-hidden="true">{envelope.status === 'completed' && copy.routeResult?.state !== 'skipped' ? <Check /> : '·'}</span><div><strong>{copy.name}</strong><span className="iw-signer-email">{copy.email}</span><small>{copy.routeResult?.state === 'skipped' ? 'Skipped by routing condition: no completed copy' : envelope.status !== 'completed' ? copy.includeWhen ? 'Gets the completed copy if its rule holds at completion' : 'Gets the completed copy when every recipient has finished' : `${copy.routeResult?.state === 'unresolved' ? 'Routing rule unresolved at completion · ' : copy.routeResult?.state === 'included' ? 'Included by routing condition · ' : ''}${queued(copy.email) ? 'Completed copy queued for email' : 'No copy emailed: mail was not set up'}`}</small>{copy.includeWhen && <small>{routingRuleText(copy.includeWhen, envelope.fields)}{copy.routeResult?.value !== undefined ? ` · source answer: ${displayReferencedValue(envelope.fields, copy.includeWhen.field, copy.routeResult.value)}` : ''}</small>}</div></li>)}</ul></> : null}
 
     <EnvelopeFollowup key={envelope.id} envelope={envelope} editable={mayEdit} refresh={refresh} />
+    {orbitPrefills.length > 0 && <section className="iw-stack" aria-label="Orbit values">
+      <h3>Orbit values</h3>
+      <dl className="iw-stack">{orbitPrefills.map(field => <div key={field.id}>
+        <dt>{field.label}</dt>
+        <dd style={{ overflowWrap: 'anywhere' }}>{displayFieldValue(field, field.prefill!.value)}</dd>
+        <dd style={{ overflowWrap: 'anywhere' }}>Source: {field.prefill!.source}{field.readOnly && ' · Read-only for recipients'}</dd>
+      </div>)}</dl>
+    </section>}
     <InternalApprovalStatus envelope={envelope} refresh={refresh} />
     {deciding && <div className="iw-decision">
       <div className="iw-alert"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>{preparedByAgent(envelope) ? 'Prepared by the Inkwell agent.' : 'Prepared and saved.'}</strong><p>Nothing is sent until a person approves it.</p></div></div>

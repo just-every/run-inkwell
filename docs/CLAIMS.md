@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `API-004` | partial | `tests/test-mode.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-001` | done | `tests/hubspot-envelope.test.mjs`, `tests/hubspot-sync.test.mjs`, `tests/journeys/hubspot.mjs`, `tests/hubspot-sync.test.mjs`, `tests/hubspot-envelope.test.mjs`, `tests/journeys/hubspot.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-002` | partial | `tests/hubspot-envelope.test.mjs`, `tests/salesforce.mjs`, `tests/journeys/salesforce.mjs`, `tests/journeys/hubspot.mjs` | [Contract status](../CONTRACT.md#status) |
-| `INTEG-003` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `INTEG-003` | partial | `tests/orbit-envelope.test.mjs`, `tests/journeys/orbit.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-004` | done | `tests/google.test.mjs`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-005` | partial | `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `INTEG-006` | done | `tests/delivery.test.mjs`, `tests/journeys/filing.mjs` | [Contract status](../CONTRACT.md#status) |

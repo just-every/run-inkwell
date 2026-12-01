@@ -235,3 +235,25 @@ Values are one line, at most 500 characters; sources are one line, at most 200.
 Dates use `YYYY-MM-DD`, checkboxes use `true` or `false`, and USD values have at
 most two decimal places. The record keeps the prepared value and reported
 source separately from the recipient's final signed value.
+
+### Prepare a draft from Orbit
+
+The installation owner sets `ORBIT_ORIGIN` to their company's Orbit origin and
+`ORBIT_ACCESS_TOKEN` as a private Worker binding. Use an
+[Orbit API credential](https://run-orbit.com/docs/api-credentials) with
+`deal.read`, the deals senders should be able to select, and `title`
+plus the fields senders should be able to import. Use HTTPS for a hosted
+Orbit installation.
+
+In Inkwell, open **Templates → Prepare from Orbit**. Choose a deal and a
+template with business fields. Fill the template's recipient roles and
+choose the Orbit source for each field you want to prefill. A mapped
+deal value fills a USD number field in dollars or a text field in cents.
+An expected-close timestamp fills a date field using its UTC date.
+Mapped fields default to read-only for recipients.
+
+Select **Prepare Orbit draft** to open the draft and review the values,
+sources and read-only settings. Approve it through the ordinary envelope
+flow, including any internal approval rule. Revoking the credential in
+Orbit blocks new deal reads and preparation. Previously prepared drafts
+keep their reviewed values and can proceed through approval.
