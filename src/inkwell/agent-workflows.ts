@@ -1,11 +1,11 @@
 import { mailbox, htmlText, authFailed } from './inbound-content'
 import { normalizeInbound, createResendAttachmentFetcher } from '../mail-inbound.server.mjs'
 import { operatorMail } from '../mail.server.mjs'
-import { appendEvent, id, insist, now, sha256, text, type Actor, type Env, type Envelope } from './model'
+import { appendEvent, id, insist, now, Refusal, sha256, text, type Actor, type Env, type Envelope } from './model'
 import { atomic, commitEnvelope, getEnvelope, roleGuard, type Guard } from './storage'
 import { insistAccess } from './members'
 import { blobWrites, readBlob, download } from './blobs'
-import { parsePdf } from './pdf'
+import { parsePdf, validatePdfText } from './pdf'
 import { prepareEnvelope } from './envelopes'
 import { draftDetail } from './drafts'
 import { dispatchMail, noticeWrite, htmlBody } from './mail'
@@ -19,7 +19,7 @@ const informationQuestions = {
 }
 type InformationKind = keyof typeof informationQuestions
 type InformationSource = {replyId:string;providerMessageId:string;from:string;at:string}
-type InformationRequest = {id:string;kind:InformationKind;fieldId?:string;recipient:string;question:string;at:string;state:string;answer?:InformationSource}
+type InformationRequest = {id:string;kind:InformationKind;fieldId?:string;recipient:string;question:string;at:string;state:string;replyOpen:boolean;answer?:InformationSource}
 type InformationAttachment = {id:string;label:string;filename:string;sha256:string;bytes:number;pages:number;source:InformationSource}
 type MissingInformation = {kind:'title';fieldId:string;signer:number}|{kind:'w9'}
 export type InformationView = {
@@ -31,38 +31,67 @@ async function capability(env:Env, key:string) {
  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',secret,new TextEncoder().encode('inkwell-agent-workflow:'+key))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 }
 const address = async(env:Env,key:string)=>`agent+${await capability(env,key)}@${env.MAIL_INBOUND_DOMAIN}`
-function informationMailReady(env:Env) { return Boolean(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM) }
-function configured(env:Env) { insist(informationMailReady(env),'Configure authenticated inbound and outbound email first.',409) }
+function configured(env:Env) { insist(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM,'Configure authenticated inbound and outbound email first.',409) }
+function informationMailer(env:Env) {
+ if(!env.MAIL_INBOUND_DOMAIN||!env.MAIL_INBOUND_SECRET||!env.MAIL_INBOUND_API_KEY||!env.MAIL_FROM||
+    !['resend','sendgrid','cloudflare'].includes(env.MAIL_PROVIDER??''))return
+ try{return operatorMail(env)}catch{return undefined}
+}
 function person(actor:Actor) { insist(!actor.agentId&&!actor.apiKeyId&&['owner','admin','sender'].includes(actor.role),'A current member must authorize this action.',403) }
 async function attachmentRows(env:Env,eid:string):Promise<InformationAttachment[]> { return(await env.DB.prepare('SELECT data FROM iw_agent_attachments WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{data:string}>()).results.map(r=>JSON.parse(r.data)) }
 function informationDraftOpen(e:Envelope) { return !e.testMode&&!e.imported&&e.status==='prepared'&&e.internalApproval?.state!=='pending'&&Date.parse(e.expiresAt)>Date.now() }
 function draft(e:Envelope) { insist(informationDraftOpen(e),'Use an unlocked, unexpired native draft.',409) }
 function email(value:unknown) { const result=text(value,'an email address',254).toLowerCase();insist(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(result),'Use one email address.');return result }
 function authority(actor:Actor,e:Envelope):Guard[] { return [roleGuard(actor),{sql:"EXISTS(SELECT 1 FROM iw_envelopes WHERE id=? AND (? IN ('owner','admin') OR json_extract(data,'$.createdBy')=? OR EXISTS(SELECT 1 FROM iw_effective_shares WHERE envelope_id=? AND operator_id=? AND access='edit')))",values:[e.id,actor.role,actor.id,e.id,actor.id]}] }
-async function stored(env:Env,eid:string):Promise<InformationRequest[]> { return(await env.DB.prepare('SELECT id,data,state FROM iw_agent_requests WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{id:string;data:string;state:string}>()).results.map(r=>({id:r.id,...JSON.parse(r.data),state:r.state})) }
+function currentQuestions(e:Envelope) {
+ const questions=new Set<string>()
+ if(informationDraftOpen(e)){
+  for(const event of e.events){
+   if(event.action==='envelope.updated'&&event.actor!=='agent:information')questions.clear()
+   if(event.action==='agent.information_requested'&&typeof event.detail.request==='string')questions.add(event.detail.request)
+  }
+ }
+ return questions
+}
+async function stored(env:Env,e:Envelope):Promise<InformationRequest[]> {
+ const current=currentQuestions(e)
+ const rows=(await env.DB.prepare(`SELECT q.id,q.data,q.state,c.state AS cap_state
+   FROM iw_agent_requests q LEFT JOIN iw_agent_work_caps c ON c.id=q.id AND c.envelope_id=q.envelope_id
+   WHERE q.envelope_id=? ORDER BY json_extract(q.data,'$.at'),q.id`).bind(e.id).all<{id:string;data:string;state:string;cap_state:string|null}>()).results
+ return rows.map(row=>({...JSON.parse(row.data),id:row.id,state:row.state,
+  replyOpen:row.cap_state==='active'&&['sending','sent','uncertain'].includes(row.state)&&current.has(row.id)}))
+}
 export async function informationView(env:Env,actor:Actor,e:Envelope):Promise<InformationView> {
  person(actor);await insistAccess(env,actor,e,'edit')
- const attachments=await attachmentRows(env,e.id),requests=await stored(env,e.id)
+ const attachments=await attachmentRows(env,e.id),requests=await stored(env,e)
  const missing:MissingInformation[]=e.fields.filter(f=>f.type==='title'&&!f.prefill).map(f=>({kind:'title',fieldId:f.id,signer:f.signer}))
  if(!attachments.some(s=>s.label==='W-9'))missing.push({kind:'w9'})
  const replies=(await env.DB.prepare('SELECT data FROM iw_followup_replies WHERE envelope_id=? ORDER BY rowid').bind(e.id).all<{data:string}>()).results.map(r=>JSON.parse(r.data))
- return {attachments,missing,requests,replies,questions:informationQuestions,mailReady:informationMailReady(env),draftOpen:informationDraftOpen(e)}
+ return {attachments,missing,requests,replies,questions:informationQuestions,mailReady:Boolean(informationMailer(env)),draftOpen:informationDraftOpen(e)}
 }
 export async function requestInformation(env:Env,actor:Actor,input:Data) {
- person(actor);configured(env);insist(input.approveContact===true,'Explicitly approve the person to contact.')
+ person(actor);insist(input.approveContact===true,'Explicitly approve the person to contact.')
  const before=await getEnvelope(env.DB,text(input.id,'an envelope ID'));await insistAccess(env,actor,before,'edit');draft(before)
+ insist(input.version===undefined||input.version===before.version,'The draft changed. Refresh and review the question again.',409)
+ const mailer=informationMailer(env);insist(mailer,'Configure inbound email and an outbound provider that supports replies.',409)
  const recipient=email(input.email),kind:unknown=input.kind;insist(kind==='title'||kind==='w9','Choose a missing signer title or W-9.')
+ insist(mailbox(recipient)===recipient,'Use one email address.')
  const field=kind==='title'?before.fields.find(f=>f.id===input.fieldId&&f.type==='title'&&!f.prefill):undefined
- if(kind==='title')insist(field&&before.signers[field.signer].email===recipient,'Ask the current client signer for their missing title.')
+ if(kind==='title')insist(field&&before.signers[field.signer]?.email===recipient,'Ask the current client signer for their missing title.')
  else insist(!(await attachmentRows(env,before.id)).some(s=>s.label==='W-9'),'The W-9 is already attached.',409)
- insist(!(await stored(env,before.id)).some(r=>r.kind===kind&&r.fieldId===field?.id&&['pending','sending','sent','uncertain'].includes(r.state)),'This question is already outstanding.',409)
+ insist(!(await stored(env,before)).some(r=>r.kind===kind&&r.fieldId===field?.id&&r.replyOpen),'This question is already outstanding.',409)
  const key=id(),at=now(),question=informationQuestions[kind],data={kind,recipient,fieldId:field?.id,originalSha256:before.originalSha256,actor:{...actor,sessionId:undefined},at,question},after=structuredClone(before)
+ const replyTo=await address(env,key),tokenHash=await sha256(await capability(env,key))
  await appendEvent(after,'agent.information_requested',actor.id,{request:key,kind,agent:'deterministic v1'})
- await commitEnvelope(env,before,after,actor,[env.DB.prepare('INSERT INTO iw_agent_requests VALUES(?,?,?,?)').bind(key,before.id,JSON.stringify({...data,actor:undefined}),'pending'),env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,envelope_id,kind,data) VALUES(?,?,?,?,?)').bind(key,await sha256(await capability(env,key)),before.id,'information',JSON.stringify(data))])
- // Durable claim precedes the sole outbound attempt. Uncertain delivery is never retried automatically.
- await atomic(env.DB,[...authority(data.actor,after),{sql:"EXISTS(SELECT 1 FROM iw_agent_work_caps WHERE id=? AND state='active')",values:[key]}],[env.DB.prepare("UPDATE iw_agent_requests SET state='sending' WHERE id=?").bind(key)])
+ // Approval and the once-only claim share the same session, authority and version fence.
+ await commitEnvelope(env,before,after,actor,[env.DB.prepare('INSERT INTO iw_agent_requests VALUES(?,?,?,?)').bind(key,before.id,JSON.stringify({...data,actor:undefined}),'sending'),env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,envelope_id,kind,data) VALUES(?,?,?,?,?)').bind(key,tokenHash,before.id,'information',JSON.stringify(data))])
  let state='uncertain'
- try { const result=await operatorMail(env)!.send({deliveryId:key,from:env.MAIL_FROM!,to:[recipient],subject:'Information needed: '+before.title,text:question,html:htmlBody(question,'Reply with information'),...{replyTo:await address(env,key)},headers:{}});if(['accepted','development'].includes(result.status))state='sent' }catch{}
+ try {
+  const message={deliveryId:key,from:env.MAIL_FROM!,to:[recipient],subject:'Information needed: '+before.title,text:question,html:htmlBody(question,'Reply with information'),replyTo,headers:{}}
+  const result=await mailer.send(message)
+  if(result.status==='accepted')state='sent'
+  if(result.status==='rejected')state='rejected'
+ }catch{}
  // A reply can be recorded before the mail provider finishes acknowledging the send.
  const sent=await env.DB.prepare("UPDATE iw_agent_requests SET state=? WHERE id=? AND state='sending' RETURNING state").bind(state,key).first<{state:string}>()
  const recorded=sent??await env.DB.prepare('SELECT state FROM iw_agent_requests WHERE id=?').bind(key).first<{state:string}>()
@@ -87,6 +116,10 @@ export async function receiveAgentMessage(env:Env,eventId:string,emailId:string,
  const sender=mailbox(typeof message.from==='string'?message.from:''),headers=Object.fromEntries(Object.entries(message.headers??{}).map(([k,v])=>[k.toLowerCase(),String(v)]))
  const verified=sender===(cap.kind==='information'?data.recipient:data.forwarder)&&(!headers.from||mailbox(headers.from)===sender)&&!authFailed(message,new Map(Object.entries(headers)))
  insist(verified,'The inbound sender is unverified; no action was taken.',403)
+ if(cap.kind==='information'){
+  const automatic=headers['auto-submitted']?.split(';')[0].trim().toLowerCase()
+  if((automatic&&automatic!=='no')||headers['x-autoreply']||headers['x-autorespond']||headers['x-ms-exchange-inbox-rules-loop'])return true
+ }
  const normalized=await normalizeInbound({provider:'resend',signedEmailId:emailId,email:message,fetchAttachment:createResendAttachmentFetcher({apiKey:env.MAIL_INBOUND_API_KEY!,maxAttachmentBytes:10*1024*1024})},{maxRawBytes:16*1024*1024,maxBodyBytes:500_000,maxAttachments:2,maxAttachmentBytes:10*1024*1024,maxTotalAttachmentBytes:10*1024*1024})
  const scrub=(value:string)=>value.replace(new RegExp(tokens[0]![1],'gi'),'[capability omitted]')
  const body=scrub(normalized.text??htmlText(normalized.html??'')),at=now(),replyId=id(),attachments=await Promise.all(normalized.attachments.map(async a=>({name:scrub(a.filename),type:a.contentType,size:a.content.length,sha256:await sha256(a.content)})))
@@ -94,6 +127,8 @@ export async function receiveAgentMessage(env:Env,eventId:string,emailId:string,
  const receipt=env.DB.prepare('INSERT INTO iw_followup_receipts VALUES(?,?)').bind(eventId,at),messageReceipt=env.DB.prepare('INSERT INTO iw_agent_work_receipts VALUES(?,?,?)').bind(emailId,eventId,at),capGuard:Guard={sql:"EXISTS(SELECT 1 FROM iw_agent_work_caps WHERE id=? AND state='active')",values:[cap.id]}
  if(cap.kind==='information'){
   const before=await getEnvelope(env.DB,cap.envelope_id!);draft(before);insist(before.originalSha256===data.originalSha256,'The source draft changed; request the information again.',409)
+  const request=(await env.DB.prepare('SELECT data,state FROM iw_agent_requests WHERE id=? AND envelope_id=?').bind(cap.id,before.id).first<{data:string;state:string}>())
+  insist(request&&['sending','sent','uncertain'].includes(request.state)&&currentQuestions(before).has(cap.id),'This question no longer accepts replies; request the information again.',409)
   const after=structuredClone(before),writes:D1PreparedStatement[]=[receipt,messageReceipt],source=`Authenticated email ${emailId} from ${sender}`
   // Only a tightly bounded title-only answer is applied. Any material-term language is escalated.
   const material=/\b(price|cost|fee|payment|discount|amount|rate|consideration|compensation|term|liability|indemn|change|instead|lower|reduce|increase|replace|amend|revise)\b|[$€£]/.test(body.toLowerCase())
@@ -101,18 +136,22 @@ export async function receiveAgentMessage(env:Env,eventId:string,emailId:string,
   if(!material&&data.kind==='title'){
    const field=after.fields.find(f=>f.id===data.fieldId&&f.type==='title'&&!f.prefill)
    insist(field&&after.signers[field.signer].email===sender,'The signer or title field changed.',409)
-   if(body.trim().length>0&&body.trim().length<=100&&!/[\r\n\x00-\x1f\d]/.test(body.trim())&&attachments.length===0){field.prefill={value:body.trim(),source};outcome='merged'}
+   const title=body.trim()
+   if(title.length>0&&title.length<=100&&!/[\r\n\x00-\x1f\d]/.test(title)&&attachments.length===0){
+    try{await validatePdfText([title]);field.prefill={value:title,source};outcome='merged'}
+    catch(error){if(!(error instanceof Refusal))throw error}
+   }
   }else if(!material&&data.kind==='w9'&&attachments.length===1&&attachments[0].type==='application/pdf'){
    const attachment=normalized.attachments[0],parsed=await parsePdf(attachment.content)
    insist(!(await attachmentRows(env,before.id)).some(a=>a.label==='W-9'),'The W-9 was already received.',409)
    const metadata={id:cap.id,label:'W-9',filename:'w9.pdf',sha256:attachments[0].sha256,bytes:attachment.content.length,pages:parsed.pageSizes.length,source:{replyId,providerMessageId:emailId,from:sender,at}}
    writes.push(...blobWrites(env.DB,after.id,`agent-${cap.id}`,attachment.content),env.DB.prepare('INSERT INTO iw_agent_attachments VALUES(?,?,?)').bind(cap.id,after.id,JSON.stringify(metadata)));outcome='merged'
   }
-  const request=JSON.parse((await env.DB.prepare('SELECT data FROM iw_agent_requests WHERE id=?').bind(cap.id).first<{data:string}>())!.data)
-  writes.push(env.DB.prepare('UPDATE iw_agent_requests SET state=?,data=? WHERE id=?').bind(outcome,JSON.stringify({...request,answer:{replyId,providerMessageId:emailId,from:sender,at,attachments}}),cap.id),env.DB.prepare("UPDATE iw_agent_work_caps SET state='used' WHERE id=?").bind(cap.id),env.DB.prepare('INSERT INTO iw_followup_replies VALUES(?,?,?,?)').bind(replyId,before.id,0,JSON.stringify(reply)))
+  const requestGuard:Guard={sql:"EXISTS(SELECT 1 FROM iw_agent_requests WHERE id=? AND state IN ('sending','sent','uncertain'))",values:[cap.id]}
+  writes.push(env.DB.prepare('UPDATE iw_agent_requests SET state=?,data=? WHERE id=?').bind(outcome,JSON.stringify({...JSON.parse(request.data),answer:{replyId,providerMessageId:emailId,from:sender,at,attachments}}),cap.id),env.DB.prepare("UPDATE iw_agent_work_caps SET state='used' WHERE id=?").bind(cap.id),env.DB.prepare('INSERT INTO iw_followup_replies VALUES(?,?,?,?)').bind(replyId,before.id,0,JSON.stringify(reply)))
   if(outcome==='merged'&&data.kind==='title')await appendEvent(after,'envelope.updated','agent:information',draftDetail(after))
   await appendEvent(after,outcome==='merged'?'agent.information_merged':'agent.material_change_flagged','agent:information',{request:cap.id,reply:replyId,kind:data.kind,agent:'deterministic v1'})
-  await commitEnvelope(env,before,after,null,writes,[...authority(actor,before),capGuard])
+  await commitEnvelope(env,before,after,null,writes,[...authority(actor,before),capGuard,requestGuard])
  }else{
   const guard=roleGuard(actor,['owner']);insist(await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first(),'The inbound owner no longer has authority.',403)
   insist(attachments.length===1&&attachments[0].type==='application/pdf','Forward one PDF agreement.',400)

@@ -57,6 +57,10 @@ try {
   await expect(panel.getByText(`Signer title · ${signerEmail}`)).toBeVisible()
   await expect(w9Approval).toBeDisabled()
   await axe(page, 'AGENT-002 editor at 390px')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(titleApproval).toBeVisible()
+  await axe(page, 'AGENT-002 editor at 1440px')
+  await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(questions().length, 0, 'opening the panel does not send mail')
 
   await titleApproval.click()

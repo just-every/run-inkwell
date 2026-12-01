@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/agent-workflows.md": {
-      "sha256": "c1d260dbdd0613ae77e7e6dbdb89d10b3b7bc99383aa33ad8f9e3a71118b8a48",
+      "sha256": "48c0a7612ce0a689400f50d61a0afc5d61f940523b832ee97ba987eab7f09813",
       "executable": false
     },
     "docs/api.md": {
@@ -1869,7 +1869,7 @@
       "executable": false
     },
     "src/inkwell/agent-workflows.ts": {
-      "sha256": "e873648b4a70b2c96f9e39f646ce49b3a97df6fd33e2ea5805591e81d2f6e5e1",
+      "sha256": "598936db17461a1d4c0f1cb1876655380d1f4c2e3e9a9d791ba3d2f4c9010c85",
       "executable": false
     },
     "src/inkwell/agents.ts": {
@@ -5605,7 +5605,7 @@
       "executable": false
     },
     "src/ui/envelope-information.tsx": {
-      "sha256": "f509c6bd7a330e43c81946242cb77e5235298e3c09599a99045b66def8f3bc01",
+      "sha256": "b582194179385d27d936b4ae612079f7d5850f083eadd170d0fd1cc7955a8b82",
       "executable": false
     },
     "src/ui/envelope-list.tsx": {
@@ -5893,7 +5893,7 @@
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
-      "sha256": "a0958706fd383e7429e7ada641d0d08cc8c18e38cd60bab0ff0680a799283796",
+      "sha256": "a0891e26fe0a3a720b0d8814cdc71cf0ed154cf9d5edd37d328f4a010a058d9d",
       "executable": false
     },
     "tests/api-keys.test.mjs": {
@@ -6061,7 +6061,7 @@
       "executable": false
     },
     "tests/journeys/envelope-information.mjs": {
-      "sha256": "bfaf494955941ee0888d6486cbcc4d6c83840e64edd6a0f7d929305ce12797bf",
+      "sha256": "7b87d489b37b7830991605c66b6becd988570170cd914be139fc59200e3cd02b",
       "executable": false
     },
     "tests/journeys/field-placement.mjs": {

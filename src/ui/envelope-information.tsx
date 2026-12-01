@@ -9,6 +9,7 @@ const statuses: Record<string, string> = {
   sending: 'Sending question',
   sent: 'Question sent · Waiting for reply',
   uncertain: 'Delivery uncertain · Waiting for reply',
+  rejected: 'Email rejected · Review the contact and approve a new question',
   flagged: 'Flagged for review · Agreement unchanged',
 }
 const wrap = { overflowWrap: 'anywhere' } as const
@@ -42,7 +43,7 @@ export function EnvelopeInformation({ envelope, refresh }: { envelope: Envelope;
   }
 
   async function ask(kind: 'title' | 'w9', email: string, fieldId?: string) {
-    await request('/api/inkwell/information', { id: envelope.id, kind, email, fieldId, approveContact: true })
+    await request('/api/inkwell/information', { id: envelope.id, version: envelope.version, kind, email, fieldId, approveContact: true })
     if (kind === 'w9') setW9Email('')
     await refreshInformation()
   }
@@ -58,10 +59,10 @@ export function EnvelopeInformation({ envelope, refresh }: { envelope: Envelope;
     {data && <>
       {envelope.status === 'prepared' && <>
         {!data.draftOpen && <p className="iw-muted">Questions can be sent from an unlocked, unexpired draft.</p>}
-        {data.draftOpen && !data.mailReady && <p className="iw-muted">Configure authenticated inbound and outbound email to send questions and receive replies.</p>}
+        {data.draftOpen && !data.mailReady && <p className="iw-muted">To send questions, configure Resend receiving and use Resend, SendGrid or Cloudflare for outbound mail.</p>}
         {data.missing.length === 0 && <p>No signer titles or W-9 requests outstanding.</p>}
         {data.missing.map(item => {
-          if (data.requests.some(entry => entry.kind === item.kind && entry.fieldId === ('fieldId' in item ? item.fieldId : undefined) && outstanding.includes(entry.state))) return null
+          if (data.requests.some(entry => entry.kind === item.kind && entry.fieldId === ('fieldId' in item ? item.fieldId : undefined) && entry.replyOpen)) return null
           if (item.kind === 'title') {
             const signer = envelope.signers[item.signer]
             if (!signer) return null
@@ -91,7 +92,9 @@ export function EnvelopeInformation({ envelope, refresh }: { envelope: Envelope;
         <h4>Questions and replies</h4>
         {[...data.requests].reverse().map(entry => {
           const reply = entry.answer && replies.get(entry.answer.replyId)
-          const status = entry.state === 'merged' ? entry.kind === 'title' ? 'Title added to draft' : 'W-9 received privately' : statuses[entry.state] ?? entry.state
+          const status = entry.state === 'merged'
+            ? entry.kind === 'title' ? 'Title added to draft' : 'W-9 received privately'
+            : !entry.replyOpen && outstanding.includes(entry.state) ? 'Closed to replies' : statuses[entry.state] ?? entry.state
           return <div className="iw-stack iw-callout" key={entry.id} style={wrap}>
             <p><strong>{entry.kind === 'title' ? 'Signing title' : 'W-9'} · {status}</strong></p>
             <p>Approved contact {entry.recipient} · {dateTime(entry.at)}</p>
