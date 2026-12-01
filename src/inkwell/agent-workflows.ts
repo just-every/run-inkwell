@@ -9,43 +9,64 @@ import { parsePdf } from './pdf'
 import { prepareEnvelope } from './envelopes'
 import { draftDetail } from './drafts'
 import { dispatchMail, noticeWrite, htmlBody } from './mail'
+import type { FollowupReply } from './followup-inbound-types'
 
 type Data = Record<string, any>
 type Capability = {id:string;envelope_id:string|null;kind:string;data:string;state:string}
+const informationQuestions = {
+ title: 'What is your signing title? Reply with only your title.',
+ w9: 'Please reply with the missing W-9 as one PDF attachment.',
+}
+type InformationKind = keyof typeof informationQuestions
+type InformationSource = {replyId:string;providerMessageId:string;from:string;at:string}
+type InformationRequest = {id:string;kind:InformationKind;fieldId?:string;recipient:string;question:string;at:string;state:string;answer?:InformationSource}
+type InformationAttachment = {id:string;label:string;filename:string;sha256:string;bytes:number;pages:number;source:InformationSource}
+type MissingInformation = {kind:'title';fieldId:string;signer:number}|{kind:'w9'}
+export type InformationView = {
+ attachments:InformationAttachment[];missing:MissingInformation[];requests:InformationRequest[];replies:Pick<FollowupReply,'id'|'body'>[]
+ questions:typeof informationQuestions;mailReady:boolean;draftOpen:boolean
+}
 async function capability(env:Env, key:string) {
  const secret=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.SESSION_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign'])
  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',secret,new TextEncoder().encode('inkwell-agent-workflow:'+key))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 }
 const address = async(env:Env,key:string)=>`agent+${await capability(env,key)}@${env.MAIL_INBOUND_DOMAIN}`
-function configured(env:Env) { insist(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM,'Configure authenticated inbound and outbound email first.',409) }
+function informationMailReady(env:Env) { return Boolean(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM) }
+function configured(env:Env) { insist(informationMailReady(env),'Configure authenticated inbound and outbound email first.',409) }
 function person(actor:Actor) { insist(!actor.agentId&&!actor.apiKeyId&&['owner','admin','sender'].includes(actor.role),'A current member must authorize this action.',403) }
-async function attachmentRows(env:Env,eid:string) { return(await env.DB.prepare('SELECT data FROM iw_agent_attachments WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{data:string}>()).results.map(r=>JSON.parse(r.data)) }
-function draft(e:Envelope) { insist(!e.testMode&&!e.imported&&e.status==='prepared'&&e.internalApproval?.state!=='pending'&&Date.parse(e.expiresAt)>Date.now(),'Use an unlocked, unexpired native draft.',409) }
+async function attachmentRows(env:Env,eid:string):Promise<InformationAttachment[]> { return(await env.DB.prepare('SELECT data FROM iw_agent_attachments WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{data:string}>()).results.map(r=>JSON.parse(r.data)) }
+function informationDraftOpen(e:Envelope) { return !e.testMode&&!e.imported&&e.status==='prepared'&&e.internalApproval?.state!=='pending'&&Date.parse(e.expiresAt)>Date.now() }
+function draft(e:Envelope) { insist(informationDraftOpen(e),'Use an unlocked, unexpired native draft.',409) }
 function email(value:unknown) { const result=text(value,'an email address',254).toLowerCase();insist(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(result),'Use one email address.');return result }
 function authority(actor:Actor,e:Envelope):Guard[] { return [roleGuard(actor),{sql:"EXISTS(SELECT 1 FROM iw_envelopes WHERE id=? AND (? IN ('owner','admin') OR json_extract(data,'$.createdBy')=? OR EXISTS(SELECT 1 FROM iw_effective_shares WHERE envelope_id=? AND operator_id=? AND access='edit')))",values:[e.id,actor.role,actor.id,e.id,actor.id]}] }
-async function stored(env:Env,eid:string) { return(await env.DB.prepare('SELECT id,data,state FROM iw_agent_requests WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{id:string;data:string;state:string}>()).results.map(r=>({id:r.id,...JSON.parse(r.data),state:r.state})) }
-export async function informationView(env:Env,actor:Actor,e:Envelope) {
+async function stored(env:Env,eid:string):Promise<InformationRequest[]> { return(await env.DB.prepare('SELECT id,data,state FROM iw_agent_requests WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{id:string;data:string;state:string}>()).results.map(r=>({id:r.id,...JSON.parse(r.data),state:r.state})) }
+export async function informationView(env:Env,actor:Actor,e:Envelope):Promise<InformationView> {
  person(actor);await insistAccess(env,actor,e,'edit')
- const attachments=await attachmentRows(env,e.id)
- return {attachments,missing:[...e.fields.filter(f=>f.type==='title'&&!f.prefill).map(f=>({kind:'title',fieldId:f.id,signer:f.signer})),...(!attachments.some(s=>s.label==='W-9')?[{kind:'w9'}]:[])],requests:await stored(env,e.id),replies:(await env.DB.prepare('SELECT data FROM iw_followup_replies WHERE envelope_id=? ORDER BY rowid').bind(e.id).all<{data:string}>()).results.map(r=>JSON.parse(r.data))}
+ const attachments=await attachmentRows(env,e.id),requests=await stored(env,e.id)
+ const missing:MissingInformation[]=e.fields.filter(f=>f.type==='title'&&!f.prefill).map(f=>({kind:'title',fieldId:f.id,signer:f.signer}))
+ if(!attachments.some(s=>s.label==='W-9'))missing.push({kind:'w9'})
+ const replies=(await env.DB.prepare('SELECT data FROM iw_followup_replies WHERE envelope_id=? ORDER BY rowid').bind(e.id).all<{data:string}>()).results.map(r=>JSON.parse(r.data))
+ return {attachments,missing,requests,replies,questions:informationQuestions,mailReady:informationMailReady(env),draftOpen:informationDraftOpen(e)}
 }
 export async function requestInformation(env:Env,actor:Actor,input:Data) {
  person(actor);configured(env);insist(input.approveContact===true,'Explicitly approve the person to contact.')
  const before=await getEnvelope(env.DB,text(input.id,'an envelope ID'));await insistAccess(env,actor,before,'edit');draft(before)
- const recipient=email(input.email),kind=input.kind;insist(kind==='title'||kind==='w9','Choose a missing signer title or W-9.')
+ const recipient=email(input.email),kind:unknown=input.kind;insist(kind==='title'||kind==='w9','Choose a missing signer title or W-9.')
  const field=kind==='title'?before.fields.find(f=>f.id===input.fieldId&&f.type==='title'&&!f.prefill):undefined
  if(kind==='title')insist(field&&before.signers[field.signer].email===recipient,'Ask the current client signer for their missing title.')
  else insist(!(await attachmentRows(env,before.id)).some(s=>s.label==='W-9'),'The W-9 is already attached.',409)
  insist(!(await stored(env,before.id)).some(r=>r.kind===kind&&r.fieldId===field?.id&&['pending','sending','sent','uncertain'].includes(r.state)),'This question is already outstanding.',409)
- const key=id(),at=now(),question=kind==='title'?'What is your signing title? Reply with only your title.':'Please reply with the missing W-9 as one PDF attachment.',data={kind,recipient,fieldId:field?.id,originalSha256:before.originalSha256,actor:{...actor,sessionId:undefined},at,question},after=structuredClone(before)
+ const key=id(),at=now(),question=informationQuestions[kind],data={kind,recipient,fieldId:field?.id,originalSha256:before.originalSha256,actor:{...actor,sessionId:undefined},at,question},after=structuredClone(before)
  await appendEvent(after,'agent.information_requested',actor.id,{request:key,kind,agent:'deterministic v1'})
  await commitEnvelope(env,before,after,actor,[env.DB.prepare('INSERT INTO iw_agent_requests VALUES(?,?,?,?)').bind(key,before.id,JSON.stringify({...data,actor:undefined}),'pending'),env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,envelope_id,kind,data) VALUES(?,?,?,?,?)').bind(key,await sha256(await capability(env,key)),before.id,'information',JSON.stringify(data))])
  // Durable claim precedes the sole outbound attempt. Uncertain delivery is never retried automatically.
  await atomic(env.DB,[...authority(data.actor,after),{sql:"EXISTS(SELECT 1 FROM iw_agent_work_caps WHERE id=? AND state='active')",values:[key]}],[env.DB.prepare("UPDATE iw_agent_requests SET state='sending' WHERE id=?").bind(key)])
  let state='uncertain'
  try { const result=await operatorMail(env)!.send({deliveryId:key,from:env.MAIL_FROM!,to:[recipient],subject:'Information needed: '+before.title,text:question,html:htmlBody(question,'Reply with information'),...{replyTo:await address(env,key)},headers:{}});if(['accepted','development'].includes(result.status))state='sent' }catch{}
- await env.DB.prepare('UPDATE iw_agent_requests SET state=? WHERE id=?').bind(state,key).run()
- return {id:before.id,requestId:key,state}
+ // A reply can be recorded before the mail provider finishes acknowledging the send.
+ const sent=await env.DB.prepare("UPDATE iw_agent_requests SET state=? WHERE id=? AND state='sending' RETURNING state").bind(state,key).first<{state:string}>()
+ const recorded=sent??await env.DB.prepare('SELECT state FROM iw_agent_requests WHERE id=?').bind(key).first<{state:string}>()
+ return {id:before.id,requestId:key,state:recorded?.state??state}
 }
 export async function configureInbound(env:Env,actor:Actor,input:Data) {
  person(actor);insist(actor.role==='owner','Only the owner grants inbound agreement handling.',403);configured(env)

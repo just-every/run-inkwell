@@ -4,6 +4,8 @@ These native member-session HTTP doors use the installation's configured outboun
 
 ## Missing information
 
+Open the **Missing information** panel on a draft you can edit. Review the question and the signer's address before approving a title request. For a W-9, enter the address of the person who should answer and approve that question separately. Use **Refresh missing information** to check for replies, then expand a reply to see its sender, email reference and text. The panel flags replies that need review and provides an editor-only download for each received W-9.
+
 Read `GET /api/inkwell/envelopes/{id}/information` as a current editor to inspect missing signer-title fields, the W-9 suggestion, outstanding questions, received sources and private attachments. A W-9 suggestion is not a requirement imposed on every agreement: the editor decides whether to authorize that question.
 
 Call `POST /api/inkwell/information` with the envelope `id`, `kind` of `title` or `w9`, the approved person's `email`, and `approveContact: true`. A title request also names `fieldId` and must go to that field's current signer. A W-9 request may go to the sender, an explicitly chosen colleague or a recipient. The operation asks one fixed question and claims one delivery attempt before contacting the mail provider. A duplicate outstanding request is refused. An uncertain provider result stays uncertain and is never retried automatically.

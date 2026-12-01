@@ -14,7 +14,7 @@ import { chromium } from '@playwright/test'
 export async function startInkwellWithMail({ inbound = false, sms = false, smsPrice, turnstile = false, pdfPrint = false, bindings = {}, networkEdge } = {}) {
   const { port, origin, release } = await reserveWorkerPort()
   const setupToken = randomBytes(32).toString('hex'), secret = randomBytes(24)
-  const inboundMessages = new Map(), inboundSecret = Buffer.from('synthetic-inkwell-4').toString('base64')
+  const inboundMessages = new Map(), inboundAttachments = new Map(), inboundSecret = Buffer.from('synthetic-inkwell-4').toString('base64')
   const persist = await mkdtemp(join(tmpdir(), 'inkwell-mail-journey-')), captured = [], smsCaptured = [], logs = []
   // The entry module first; Miniflare loads the emitted chunks it imports from the same folder.
   const modules = (await readdir('dist/server', { recursive: true })).filter(file => /\.m?js$/.test(file)).sort((a, b) => (b === 'index.js') - (a === 'index.js')).map(file => ({ type: 'ESModule', path: 'dist/server/' + file }))
@@ -23,7 +23,24 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     host: '127.0.0.1', port, modules, modulesRoot: 'dist/server', assets: { directory: 'dist/client', binding: 'ASSETS', routerConfig: { has_user_worker: true } },
     compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: { DB: 'inkwell' }, d1Persist: persist,
     bindings: { ...(turnstile?{TURNSTILE_SECRET_KEY:'synthetic-inkwell-6',TURNSTILE_SITE_KEY:'synthetic-inkwell-7'}:{}), AUTH_ORIGIN: origin, AUTH_LOCAL: 'true', OWNER_EMAIL: 'owner@harbour.example', SESSION_SECRET: randomBytes(32).toString('hex'), SETUP_TOKEN: setupToken, MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'journey-mail-edge', MAIL_FROM: 'Inkwell <inkwell@harbour.example>', ...(sms ? { TWILIO_ACCOUNT_SID:'synthetic-inkwell-1', TWILIO_AUTH_TOKEN:'synthetic-inkwell-2', TWILIO_FROM:'+12025550101' } : {}), ...bindings, MAIL_WEBHOOK_KEY: 'whsec_' + secret.toString('base64'), ...(inbound ? { MAIL_INBOUND_DOMAIN: 'replies.harbour.example', MAIL_INBOUND_SECRET: 'whsec_' + inboundSecret, MAIL_INBOUND_API_KEY: 'synthetic-inkwell-5' } : {}) },
-    outboundService: async request => { const extra = await networkEdge?.(request); if(extra) return extra; if(turnstile&&new URL(request.url).hostname==='challenges.cloudflare.com'){const form=new URLSearchParams(await request.text()),token=form.get('response');assert.equal(form.get('secret'),'synthetic-inkwell-6');return Response.json({success:true,hostname:new URL(origin).hostname,action:token?.includes('submit')?'inkwell_form_submit':token?.includes('verify')?'inkwell_form_verify':'inkwell_form_code'})} if (sms && new URL(request.url).hostname === 'api.twilio.com') { const form=new URLSearchParams(await request.text()); smsCaptured.push({to:form.get('To'),body:form.get('Body')}); return Response.json({sid:'synthetic-inkwell-'+(smsCaptured.length+2),status:'queued',...(smsPrice===undefined?{}:{price:smsPrice,price_unit:'USD'})},{status:201}) } if (new URL(request.url).hostname !== 'api.resend.com') throw new Error('Unexpected journey network request'); if (request.method === 'GET') { const message = inboundMessages.get(new URL(request.url).pathname.split('/')[3]); return message ? Response.json(message) : new Response(null, { status: 404 }) } const id = crypto.randomUUID(); captured.push({ ...await request.json(), id }); return Response.json({ id }) },
+    outboundService: async request => {
+      const extra = await networkEdge?.(request); if(extra) return extra
+      const url = new URL(request.url)
+      if(turnstile&&url.hostname==='challenges.cloudflare.com'){const form=new URLSearchParams(await request.text()),token=form.get('response');assert.equal(form.get('secret'),'synthetic-inkwell-6');return Response.json({success:true,hostname:new URL(origin).hostname,action:token?.includes('submit')?'inkwell_form_submit':token?.includes('verify')?'inkwell_form_verify':'inkwell_form_code'})}
+      if (sms && url.hostname === 'api.twilio.com') { const form=new URLSearchParams(await request.text()); smsCaptured.push({to:form.get('To'),body:form.get('Body')}); return Response.json({sid:'synthetic-inkwell-'+(smsCaptured.length+2),status:'queued',...(smsPrice===undefined?{}:{price:smsPrice,price_unit:'USD'})},{status:201}) }
+      if (url.hostname === 'inbound-cdn.resend.com') {
+        const item = inboundAttachments.get(url.pathname.split('/').at(-1))
+        return item ? new Response(item.bytes) : new Response(null, { status: 404 })
+      }
+      if (url.hostname !== 'api.resend.com') throw new Error('Unexpected journey network request')
+      if (request.method === 'GET') {
+        const item = url.pathname.includes('/attachments/')
+          ? inboundAttachments.get(url.pathname.split('/').at(-1))?.metadata
+          : inboundMessages.get(url.pathname.split('/')[3])
+        return item ? Response.json(item) : new Response(null, { status: 404 })
+      }
+      const id = crypto.randomUUID(); captured.push({ ...await request.json(), id }); return Response.json({ id })
+    },
   }))
   let browser
   async function close() { await browser?.close(); await mf.dispose(); await release(); await rm(persist, { recursive: true, force: true }) }
@@ -58,11 +75,18 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     }
     const ownerCookie = () => ({ name: owner.slice(0, owner.indexOf('=')), value: owner.slice(owner.indexOf('=') + 1), url: origin })
     const scheduled = async (at, cron = '17 * * * *') => { const result = await (await mf.getWorker()).scheduled({ scheduledTime: new Date(at), cron }); assert.equal(result.outcome, 'ok') }
-    const reply = async (invitation, from, text, autoSubmitted = '') => {
+    const reply = async (invitation, from, text, { autoSubmitted = '', attachment } = {}) => {
       const messageId = crypto.randomUUID(), eventId = crypto.randomUUID(), timestamp = String(Math.floor(Date.now() / 1000))
-      inboundMessages.set(messageId, { id: messageId, from, to: [invitation.reply_to], subject: 'Re: Signing request', text, headers: { 'Auto-Submitted': autoSubmitted }, attachments: [], message_id: '<' + messageId + '@clients.example>' })
+      const attachments = []
+      if (attachment) {
+        const id = crypto.randomUUID(), descriptor = { id, filename: attachment.filename, content_type: 'application/pdf', size: attachment.bytes.length }
+        attachments.push(descriptor)
+        inboundAttachments.set(id, { bytes: attachment.bytes, metadata: { ...descriptor, expires_at: new Date(Date.now() + 60_000).toISOString(), download_url: `https://inbound-cdn.resend.com/${messageId}/attachments/${id}` } })
+      }
+      inboundMessages.set(messageId, { id: messageId, from, to: [invitation.reply_to], subject: `Re: ${invitation.subject}`, text, headers: { 'Auto-Submitted': autoSubmitted }, attachments, message_id: '<' + messageId + '@clients.example>' })
       const body = JSON.stringify({ type: 'email.received', data: { email_id: messageId } })
-      return call('/api/inkwell/mail/replies', { body, headers: { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + createHmac('sha256', Buffer.from(inboundSecret, 'base64')).update(`${eventId}.${timestamp}.${body}`).digest('base64') } })
+      await call('/api/inkwell/mail/replies', { body, headers: { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + createHmac('sha256', Buffer.from(inboundSecret, 'base64')).update(`${eventId}.${timestamp}.${body}`).digest('base64') } })
+      return messageId
     }
     return { db, logs: () => [...logs], smsMessages:()=>[...smsCaptured], origin, owner, ownerCookie, reply, call, command, mail, sent: () => [...captured], deliver, verify, scheduled, browser, close }
   } catch (error) { await close(); throw error }

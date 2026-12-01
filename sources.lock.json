@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
   },
   "components": [
     {
@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "0b5e7c508c2cfea7661d72a3c3b611908fa31f086bed69c6f23fe0a178366dc3",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "0abf26043107c04bc86768e7e84d8c1ec712dcf9aecdaca98426d11f19155e9d",
       "executable": false
     },
     "DEMO.md": {
@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/agent-workflows.md": {
-      "sha256": "70ede5d34072e0e3abdd6affaec234fcd67ea7fd3e8daa6c7434a72ad167e95e",
+      "sha256": "c1d260dbdd0613ae77e7e6dbdb89d10b3b7bc99383aa33ad8f9e3a71118b8a48",
       "executable": false
     },
     "docs/api.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "9377491cd0608bfb195e657003ee0b4e4771c6176ef21691269c43716c499251",
       "executable": false
     },
     "docs/deploy.md": {
@@ -1869,7 +1869,7 @@
       "executable": false
     },
     "src/inkwell/agent-workflows.ts": {
-      "sha256": "52f969da30d3472309ac21ba07622578891c1c68a6d43e6044df6afd0b379c19",
+      "sha256": "e873648b4a70b2c96f9e39f646ce49b3a97df6fd33e2ea5805591e81d2f6e5e1",
       "executable": false
     },
     "src/inkwell/agents.ts": {
@@ -5453,7 +5453,7 @@
       "executable": false
     },
     "src/site/landing/sections/Prepare.tsx": {
-      "sha256": "8825a7c0cf1e7688f87e9bcc331f691171f6bd3d3401ed337067d6a557b36b5d",
+      "sha256": "54842a48eff47d790ec34ac80ebe164410d62001e00413d0264314f98fdce197",
       "executable": false
     },
     "src/site/landing/sections/Remind.tsx": {
@@ -5597,11 +5597,15 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "67232082c3daa7bed6a6dee5e0bf4e7bd3132026f038a03c4be3792a04871125",
+      "sha256": "02109889d42241e90889bdd9064d2dddee7ca01c078ae2b3ab55711f67457774",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
       "sha256": "7730afa0016b0d418cc9cf0cb1483116cd32954c0adfcb1ec3ca2736b9a5e100",
+      "executable": false
+    },
+    "src/ui/envelope-information.tsx": {
+      "sha256": "f509c6bd7a330e43c81946242cb77e5235298e3c09599a99045b66def8f3bc01",
       "executable": false
     },
     "src/ui/envelope-list.tsx": {
@@ -6053,7 +6057,11 @@
       "executable": false
     },
     "tests/journeys/envelope-detail.mjs": {
-      "sha256": "cf7387b3a21bd3d1a9e1dd08614b3ee65f41f6750eadf1ae0ee05e3a3a2a9976",
+      "sha256": "76c5ce1eb42521b77c025bcca627a37e4a47ae63b64678a36caedbae253a8a9d",
+      "executable": false
+    },
+    "tests/journeys/envelope-information.mjs": {
+      "sha256": "bfaf494955941ee0888d6486cbcc4d6c83840e64edd6a0f7d929305ce12797bf",
       "executable": false
     },
     "tests/journeys/field-placement.mjs": {
@@ -6089,7 +6097,7 @@
       "executable": false
     },
     "tests/journeys/mail-worker.mjs": {
-      "sha256": "0d17524d07c131606c78c9dcf9190a1762d216b5d34fb9981b0ad5cdf06a5305",
+      "sha256": "4e315c723e12e3d530e90abd800c28e160ce61ff9cf5a84915bc9394c1da2899",
       "executable": false
     },
     "tests/journeys/mobile-sending.mjs": {
@@ -6137,7 +6145,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "abc015f7318b984bc1eab863fb626418a83d82a781ae2269e9ee44548a0f815e",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
