@@ -30,6 +30,7 @@
     "deps": "rer install",
     "rer": "rer",
     "test:api": "rer queue test:api -- node tests/run-api.mjs",
+    "test:pdf-seal": "node --test tests/integration/pdf-seal.test.mjs",
     "delivery:spec": "node scripts/build-deployment-spec.mjs",
     "check:deployment-spec": "node scripts/build-deployment-spec.mjs --check"
   },

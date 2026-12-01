@@ -49,6 +49,8 @@ export interface Bindings {
  MAIL_RELAY_URL?: string
  MAIL_FROM?: string
  MAIL_API_KEY?: string
+ PDF_SEAL_URL?: string
+ PDF_SEAL_TOKEN?: string
  HUBSPOT_ACCESS_TOKEN?: string
  HUBSPOT_ACCOUNT_ID?: string
  MICROSOFT_GRAPH_ACCESS_TOKEN?: string

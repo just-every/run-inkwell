@@ -149,6 +149,9 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     </div>}
 
     <div className="iw-detail-records"><h3>Document</h3>
+    {envelope.status === 'completed' && <p>{envelope.pdfSeal
+      ? `Digitally sealed PDF · ${envelope.pdfSeal.profile}`
+      : 'This executed PDF has no digital seal.'}</p>}
     {envelope.tags?.length?<p>Tags: {envelope.tags.join(", ")}</p>:null}
     {envelope.customFields?.length?<section aria-label="Custom envelope fields"><h3>Custom envelope fields</h3><dl>{envelope.customFields.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value||"Not set"}</dd></div>)}</dl></section>:null}
     {envelope.signers.some(s => s.values) && <section aria-label="Entered field values"><h3>Entered fields</h3><dl>{envelope.fields.flatMap(field => { const value = envelope.signers[field.signer]?.values?.[field.id]; return value ? [<div key={field.id}><dt>{field.label}</dt><dd>{displayFieldValue(field, value)}</dd></div>] : [] })}</dl></section>}

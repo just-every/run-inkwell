@@ -36,7 +36,11 @@ export async function certificatePdf(envelope: Envelope, mailed: number[] = [], 
       `No executed PDF exists: the envelope stopped at the ${withdrawn ? 'withdrawal' : 'decline'} and no later signer was invited.`,
     ] : [`Signed SHA-256: ${envelope.signedSha256}`, `Completed: ${stamp(envelope.signers.flatMap(s => s.signedAt || s.completedAt ? [s.signedAt ?? s.completedAt!] : []).sort().at(-1)!)}`]),
     'Evidence: each signer\'s authentication below, routing order and explicit signing consent.',
-    'This certificate records the application audit trail; it is not a digital seal.', '',
+    'This certificate records the application audit trail.',
+    ...(envelope.pdfSeal ? [
+      `The stored executed PDF carries an installation digital seal (${envelope.pdfSeal.profile}).`,
+      `Sealing certificate SHA-256: ${envelope.pdfSeal.signerCertificateSha256}`,
+    ] : []), '',
     ...envelope.signers.flatMap((s, i) => [
       ...(s.group ? groupLines(s.group).map((line, k) => k ? line : `Signer ${i + 1}: ${line}`) : [`${s.role==='approver'?'Approver':s.role==='form_filler'?'Form filler':s.role==='witness'?'Witness':s.role==='specify_recipients'?'Naming agent':s.role==='editor'?'Editor':s.role==='needs_to_view'?'Needs to view':s.role==='certified_delivery'?'Certified delivery':'Signer'} ${i + 1}: ${s.name} <${s.email}>`]), ...(s.witnessFor===undefined?[]:[`Witness for signer ${s.witnessFor+1}: ${party(envelope,s.witnessFor).name} <${party(envelope,s.witnessFor).email}>`]), `Routing order: ${routingOrder(envelope, i)}`, ...(s.viewedDocuments?.map(v=>`Authenticated PDF opening: document ${v.document+1}, ${stamp(v.at)}; SHA-256 ${v.sha256}`)??[]), ...(s.role==='certified_delivery'&&s.completedAt?['Delivery evidence records an authenticated PDF request; human reading is not asserted.']:[]),
       ...(envelope.documents?[`Visible documents: ${envelope.documents.flatMap((d,k)=>(!visible||visible.includes(k))&&(s.witnessFor===undefined?(!d.visibleTo||d.visibleTo.signers.includes(i)):s.witnessDocuments?.includes(k))?[d.filename]:[]).join('; ')||'none'}`]:[]),
