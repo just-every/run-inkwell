@@ -1,5 +1,8 @@
 /** Document definitions are fixed by the prepared/updated event; completion binds all executed fingerprints. */
 export function validDocumentRecord(e,canonical) {
+ const complete=e.events.findLast(event=>event.action==='envelope.completed');
+ if(canonical({seal:e.pdfSeal})!==canonical({seal:complete?.detail.pdfSeal}))return false;
+ if(e.pdfSeal&&(e.status!=='completed'||!Number.isSafeInteger(e.pdfSeal.sourceBytes)||e.pdfSeal.sourceBytes<=0||e.signedSha256!==complete.detail.signedSha256))return false;
  if(!e.documents)return !e.events.some(event=>event.action==='envelope.prepared'&&event.detail.documents);
  const documents=e.documents,last=e.events.findLast(event=>['envelope.prepared','envelope.updated'].includes(event.action));
  let expected=last?.detail.documents;
@@ -17,7 +20,7 @@ export function validDocumentRecord(e,canonical) {
  for(const f of e.fields){const d=documents[f.document];if(!d||d.mode==='view'||(d.visibleTo&&!(e.signers[f.signer]?.witnessFor===undefined?d.visibleTo.signers.includes(f.signer):e.signers[f.signer].witnessDocuments?.includes(f.document)))||f.documentPage!==f.page-d.pageStart||f.documentPage<0||f.documentPage>=d.pages)return false;}
  if(e.status==='completed'){
   if(documents.some(d=>!/^[a-f0-9]{64}$/.test(d.signedSha256??'')))return false;
-  const complete=e.events.findLast(event=>event.action==='envelope.completed');if(canonical(documents.map(({visibleTo,...d})=>d))!==canonical(complete?.detail.documents?.map(({visibleTo,...d})=>d)))return false;
+  if(canonical(documents.map(({visibleTo,...d})=>d))!==canonical(complete?.detail.documents?.map(({visibleTo,...d})=>d)))return false;
  }
  return true;
 }

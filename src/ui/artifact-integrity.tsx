@@ -16,6 +16,7 @@ export function ArtifactIntegrity({ envelope, base }: { envelope: Envelope; base
     <dl className="iw-hashes">
       <dt>Original SHA-256</dt><dd>{short(envelope.originalSha256)}</dd>
       {envelope.signedSha256 && <><dt>Executed PDF SHA-256</dt><dd>{short(envelope.signedSha256)}</dd></>}
+      {envelope.pdfSeal && <><dt>Executed PDF seal</dt><dd>PAdES digital signature</dd></>}
       {envelope.certificateSha256 && <><dt>Certificate SHA-256</dt><dd>{short(envelope.certificateSha256)}</dd></>}
     </dl>
     <button className="iw-fit" disabled={action.busy} onClick={() => void action.run(async () => setResult(await request<Verification>(`${base}/verify`)))}>{action.busy ? 'Checking…' : 'Verify stored artifacts'}</button>

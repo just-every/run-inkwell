@@ -91,66 +91,66 @@ export const signerCookie=(env: Env, token: string, session: string)=>`${cookieN
  * signer at the next order a fresh link together (ROUTE-002). */
 export async function advanceAfterSigning(env: Env, after: Envelope, index: number, mark?: Uint8Array, initialsMark?: Uint8Array) {
   for (const signer of after.signers) requirePaidSignature(signer)
-  const witnessWrites = after.signers[index].signedAt && after.signers[index].witnesses &&
+  const activate = after.signers[index].signedAt && after.signers[index].witnesses &&
     !after.events.some(e => e.action === 'witness.activated' && e.detail.signer === index)
-    ? await activateWitnesses(env, after, index) : []
+  const witnessWrites = activate ? await activateWitnesses(env, after, index) : []
   await resolveRouting(after, now())
   const writes = [...witnessWrites, env.DB.prepare(`UPDATE iw_signers SET progress=NULL,link_sealed=NULL,session_hash=CASE WHEN ? THEN NULL ELSE session_hash END WHERE envelope_id=? AND ${placeRowsSql}`)
-    .bind(Boolean(after.signers[index].inPerson) ? 1 : 0, after.id, ...placeRows(index))]
+    .bind(after.signers[index].inPerson ? 1 : 0, after.id, ...placeRows(index))]
 
-  if (!after.signers.every(routeSettled)) {
-    const next = currentSigners(after)
-    if (next.length && routingOrder(after, next[0]) !== routingOrder(after, index)) {
-      for (const i of next.filter(i => !after.signers[i].inPerson)) {
-        if (after.signers[i].group) {
-          writes.push(...await memberLinkWrites(env, after, i, false, !mailSuppressed(env)))
-          continue
-        }
-        const token = secret()
-        writes.push(env.DB.prepare('UPDATE iw_signers SET token_hash=?,link_sealed=? WHERE envelope_id=? AND signer=?')
-          .bind(await sha256(token), await sealLink(env, after.id, i, token), after.id, i),
-        ...(mailSuppressed(env) ? [] : [invitationWrite(env, after, i, token)]))
-      }
-    }
+  if (after.signers.every(routeSettled)) {
+    const seal = pdfSealer(env)
+    const scans = await Promise.all(after.signers.flatMap((s, i) => s.paper?.status === 'accepted'
+      ? [readBlob(env.DB, after.id, paperKind(i), s.paper.sha256).then(bytes => ({ bytes, mediaType: s.paper!.mediaType }))]
+      : []))
+    const marks = new Map(await Promise.all(after.signers.flatMap((s, i) => s.paper?.status === 'accepted' ? [] : [false, true].flatMap(initials => {
+      const adoption = initials ? s.initialsAdoption : s.adoption
+      if (!adoption || adoption.method === 'typed') return []
+      const current = initials ? initialsMark : mark
+      const kind = markKind(i, initials)
+      const bytes = i === index && current ? Promise.resolve(current) : readBlob(env.DB, after.id, kind, adoption.sha256)
+      return [bytes.then(value => [kind, value] as const)]
+    }))))
+    const rendered = await signedPdf(await readBlob(env.DB, after.id, 'original', after.originalSha256), after, scans, marks)
+    const signed = seal ? await seal(rendered) : rendered
+    if (seal) after.pdfSeal = { sourceBytes: rendered.length }
+    after.signedSha256 = await sha256(signed)
+    after.status = 'completed'
+    writes.push(...await executedDocuments(env, after, rendered, seal))
+    await appendEvent(after, 'envelope.completed', 'inkwell', {
+      signedSha256: after.signedSha256, originalSha256: after.originalSha256, documents: after.documents,
+      ...(after.pdfSeal ? { pdfSeal: after.pdfSeal } : {}),
+    })
+    await resolveCopyRouting(after, now())
+    const mailed = await completedCopyRecipients(env, after)
+    const certificate = await certificatePdf(after, mailed)
+    after.certificateSha256 = await sha256(certificate)
+    await appendEvent(after, 'certificate.created', 'inkwell', { certificateSha256: after.certificateSha256 })
+    writes.push(
+      env.DB.prepare('UPDATE iw_signers SET link_sealed=NULL WHERE envelope_id=?').bind(after.id),
+      ...await stagedBlobWrites(env, after.id, 'signed', signed),
+      ...blobWrites(env.DB, after.id, 'certificate', certificate),
+      ...await completedCopyWrites(env, after, signed.length + certificate.length, mailed),
+      ...await filingWrites(env, after),
+    )
     return writes
   }
 
-  const seal = pdfSealer(env)
-  const scans = await Promise.all(after.signers.flatMap((s, i) => s.paper?.status === 'accepted'
-    ? [readBlob(env.DB, after.id, paperKind(i), s.paper.sha256).then(bytes => ({ bytes, mediaType: s.paper!.mediaType }))]
-    : []))
-  const marks = new Map(await Promise.all(after.signers.flatMap((s, i) => s.paper?.status === 'accepted'
-    ? [] : [false, true].flatMap(initials => {
-      const adoption = initials ? s.initialsAdoption : s.adoption
-      const current = initials ? initialsMark : mark
-      const kind = markKind(i, initials)
-      if (!adoption || adoption.method === 'typed') return []
-      return [(i === index && current ? Promise.resolve(current) : readBlob(env.DB, after.id, kind, adoption.sha256))
-        .then(bytes => [kind, bytes] as const)]
-    }))))
-  const rendered = await signedPdf(await readBlob(env.DB, after.id, 'original', after.originalSha256), after, scans, marks)
-  const sealed = await seal?.(rendered)
-  const signed = sealed?.bytes ?? rendered
-  if (sealed) after.pdfSeal = sealed.seal
-  after.signedSha256 = await sha256(signed)
-  after.status = 'completed'
-  writes.push(...await executedDocuments(env, after, rendered, seal))
-  await appendEvent(after, 'envelope.completed', 'inkwell', {
-    signedSha256: after.signedSha256,
-    originalSha256: after.originalSha256,
-    documents: after.documents,
-    ...(after.pdfSeal ? { pdfSeal: after.pdfSeal } : {}),
-  })
-  await resolveCopyRouting(after, now())
-  const mailed = await completedCopyRecipients(env, after)
-  const certificate = await certificatePdf(after, mailed)
-  after.certificateSha256 = await sha256(certificate)
-  await appendEvent(after, 'certificate.created', 'inkwell', { certificateSha256: after.certificateSha256 })
-  writes.push(env.DB.prepare('UPDATE iw_signers SET link_sealed=NULL WHERE envelope_id=?').bind(after.id),
-    ...await stagedBlobWrites(env, after.id, 'signed', signed),
-    ...blobWrites(env.DB, after.id, 'certificate', certificate),
-    ...await completedCopyWrites(env, after, signed.length + certificate.length, mailed),
-    ...await filingWrites(env, after))
+  const next = currentSigners(after)
+  if (next.length && routingOrder(after, next[0]) !== routingOrder(after, index)) {
+    for (const i of next.filter(i => !after.signers[i].inPerson)) {
+      if (after.signers[i].group) {
+        writes.push(...await memberLinkWrites(env, after, i, false, !mailSuppressed(env)))
+        continue
+      }
+      const token = secret()
+      writes.push(
+        env.DB.prepare('UPDATE iw_signers SET token_hash=?,link_sealed=? WHERE envelope_id=? AND signer=?')
+          .bind(await sha256(token), await sealLink(env, after.id, i, token), after.id, i),
+        ...(mailSuppressed(env) ? [] : [invitationWrite(env, after, i, token)]),
+      )
+    }
+  }
   return writes
 }
 export const paperKind=(signer:number)=>`paper-${signer}`

@@ -49,8 +49,6 @@ export interface Bindings {
  MAIL_RELAY_URL?: string
  MAIL_FROM?: string
  MAIL_API_KEY?: string
- PDF_SEAL_URL?: string
- PDF_SEAL_TOKEN?: string
  HUBSPOT_ACCESS_TOKEN?: string
  HUBSPOT_ACCOUNT_ID?: string
  MICROSOFT_GRAPH_ACCESS_TOKEN?: string
@@ -61,6 +59,8 @@ export interface Bindings {
  GOOGLE_ACCESS_TOKEN?: string
  BOX_ACCESS_TOKEN?: string
  DROPBOX_ACCESS_TOKEN?: string
+ INKWELL_PDF_SEAL_URL?: string
+ INKWELL_PDF_SEAL_TOKEN?: string
  TWILIO_ACCOUNT_SID?: string
  TWILIO_AUTH_TOKEN?: string
  TWILIO_FROM?: string

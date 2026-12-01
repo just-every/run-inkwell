@@ -43,6 +43,16 @@
       "optional": true
     },
     {
+      "binding": "INKWELL_PDF_SEAL_URL",
+      "environment": "INKWELL_PDF_SEAL_URL",
+      "optional": true
+    },
+    {
+      "binding": "INKWELL_PDF_SEAL_TOKEN",
+      "environment": "INKWELL_PDF_SEAL_TOKEN",
+      "optional": true
+    },
+    {
       "binding": "INSTALLATION_KEY",
       "environment": "INSTALLATION_KEY"
     }
