@@ -120,9 +120,17 @@ export function readAcrobatCsv(input: unknown): { source: SourceBundle; mapping:
   const createdAt = isoDate(cells.get('created date')!)
   const event = cells.get('last event date') || cells.get('transaction date') || ''
   const lastEventAt = isoDate(event)
-  if (!identity.test(senderAccount) || !identity.test(agreementId) || !title || title.length > 500 ||
-      !status || status.length > 80 || !validEmail(senderEmail) || !createdAt || (event && !lastEventAt)) {
-   warn('AGREEMENT_ROW_SKIPPED', 'Check the agreement ID, name, status, sender account, sender email and export dates.')
+  const invalid = [
+   !identity.test(senderAccount) && 'Sender account',
+   !identity.test(agreementId) && 'Agreement Id',
+   (!title || title.length > 500) && 'Agreement Name',
+   (!status || status.length > 80) && 'Agreement Status',
+   !validEmail(senderEmail) && 'Sender email',
+   !createdAt && 'Created date',
+   event && !lastEventAt && (cells.get('last event date') ? 'Last Event Date' : 'Transaction date'),
+  ].filter(Boolean)
+  if (invalid.length) {
+   warn('AGREEMENT_ROW_SKIPPED', `Agreement row skipped. Missing or invalid ${invalid.join(', ')}.`)
    continue
   }
   let group = groups.get(agreementId)

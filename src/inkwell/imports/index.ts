@@ -70,6 +70,9 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
   }
   return response({error:'Import route not found.'},404)
  } catch(error) {
+  if(url.pathname===prefix+'acrobat/apply' && error instanceof Error && error.message==='IMPORT_SOURCE_ERASED') {
+   return response({error:'This export contains a permanently erased agreement. Download an export that excludes it.'},409)
+  }
   const message=error instanceof Error?error.message:'Import failed.'
   const status=error instanceof ImportError || error instanceof Refusal?error.status:/CONFLICT|MISMATCH|CHANGED|GUARD|BUSY|SUPERSEDED/.test(message)?409:400
   return response({error:message},status)
