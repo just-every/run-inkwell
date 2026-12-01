@@ -1,27 +1,32 @@
 import { csvRows } from './bulk-sheet'
 import { canonical, insist, Refusal, text } from './model'
+import { missingTerminalTime } from './retention-imported-envelope'
 
 export const DOCUSIGN_REPORT_BYTES = 512_000
 export const DOCUSIGN_REPORT_ROWS = 200
 
 const guid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const email = /^[^\s@]+@[^\s@]+$/
-const columns = [
+const requiredColumns = [
  'Envelope ID', 'Subject', 'Status', 'Sender Name', 'Sender Email', 'Sender Account ID',
  'Recipient ID', 'Recipient Name', 'Recipient Email', 'Routing Order', 'Action',
  'Sent On', 'Completed On',
 ]
+const supportedColumns = new Set([...requiredColumns, 'Completion Time (DD:HH:MM)',
+ 'Recipient Type', 'Sign Date', 'Declined Date', 'Status Changed Date',
+ 'Declined Reason', 'Envelope Voided Reason'])
 const terminalStatuses = ['completed', 'declined', 'voided']
 
 interface ReportRow { number: number; cells: string[] }
 interface ReportRecipient {
  id: string; name: string; email: string; order: number
- action: string; type: string; signedAt?: string; declinedAt?: string
+ action: string; type: string; signedAt?: string; declinedAt?: string; declineReason?: string
 }
 export interface DocusignReportSource {
  provider: 'docusign'; format: 'envelope-recipient-report'; account: string; id: string
  status: string; ownerEmail: string; senderName: string; importedAt: string
- sentAt?: string; terminalAt?: string; basis?: string; reason: string
+ sentAt?: string; completionAt?: string; statusChangedAt?: string; terminalAt?: string
+ completionTime?: string; basis?: string; reason: string; voidReason?: string
  recipients: ReportRecipient[]
 }
 export interface DocusignReportIssue { sourceId: string; reason: string }
@@ -58,12 +63,14 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
  insist(header, 'The CSV is empty.')
  const headers = header.map(name => name.trim())
  insist(new Set(headers).size === headers.length, 'CSV column names must be unique.')
- const missing = columns.filter(name => !headers.includes(name))
+ const missing = requiredColumns.filter(name => !headers.includes(name))
  insist(!missing.length, 'Add these Docusign report columns: ' + missing.join(', ') + '.')
  const data = rows.map((cells, index) => ({ cells, number: index + 2 })).filter(row => row.cells.some(cell => cell.trim()))
  insist(data.length > 0 && data.length <= DOCUSIGN_REPORT_ROWS,
   'Upload a report with 1–200 recipient rows. Use a narrower date range for a larger report.')
  const indexes = new Map(headers.map((name, index) => [name, index]))
+ const omittedColumns = headers.flatMap((name, index) => !supportedColumns.has(name) &&
+  data.some(row => row.cells[index]?.trim()) ? [name || `Unnamed column ${index + 1}`] : [])
  function cell(row: ReportRow, column: string) { return (row.cells[indexes.get(column)!] ?? '').trim() }
  function optionalText(value: string, column: string, max: number) {
   return value && text(value, 'a valid ' + column, max)
@@ -113,24 +120,27 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
      type: optionalText(cell(row, 'Recipient Type'), 'Recipient Type', 100),
      signedAt: reportDate(cell(row, 'Sign Date'), 'Sign Date in record ' + row.number),
      declinedAt: reportDate(cell(row, 'Declined Date'), 'Declined Date in record ' + row.number),
+     declineReason: optionalText(cell(row, 'Declined Reason'), 'Declined Reason', 4000) || undefined,
     }
     const previous = recipients.get(recipientId)
     insist(!previous || canonical(previous) === canonical(recipient), 'Conflicting data for a repeated Recipient ID.')
     if (previous) unmapped.push({ sourceId: 'CSV record ' + row.number, reason: 'Duplicate recipient row skipped.' })
     else recipients.set(recipientId, recipient)
    }
-   const sentAt = common('Sent On', value => reportDate(value, 'Sent On')!)
-   const terminalAt = status === 'completed'
-    ? common('Completed On', value => reportDate(value, 'Completed On')!)
-    : (status === 'declined' ? [...recipients.values()].map(r => r.declinedAt ?? '').sort().find(Boolean) : undefined)
-       || common('Status Changed Date', value => reportDate(value, 'Status Changed Date')!)
-   const reason = status === 'voided' ? common('Envelope Voided Reason') :
-    status === 'declined' ? [...new Set(group.map(row => cell(row, 'Declined Reason')).filter(Boolean))].join(' · ') : ''
+   const sentAt = common('Sent On', value => reportDate(value, 'Sent On')!) || undefined
+   const completionAt = common('Completed On', value => reportDate(value, 'Completed On')!) || undefined
+   const statusChangedAt = common('Status Changed Date', value => reportDate(value, 'Status Changed Date')!) || undefined
+   const declinedAt = [...recipients.values()].flatMap(r => r.declinedAt ? [r.declinedAt] : []).sort()[0]
+   const terminalAt = (status === 'completed' ? completionAt : status === 'declined' ? declinedAt : undefined) ?? statusChangedAt
+   const voidReason = optionalText(common('Envelope Voided Reason'), 'Envelope Voided Reason', 4000) || undefined
+   const reason = status === 'voided' ? voidReason ?? '' : status === 'declined' ?
+    [...new Set([...recipients.values()].flatMap(r => r.declineReason ? [r.declineReason] : []))].join(' · ') : ''
    const source: DocusignReportSource = {
     provider: 'docusign', format: 'envelope-recipient-report', account, id, status, ownerEmail,
     senderName: optionalText(common('Sender Name'), 'Sender Name', 500),
-    importedAt, sentAt: sentAt || undefined, terminalAt: terminalAt || undefined,
-    ...(!terminalAt ? { basis: 'terminal time not in the source' } : {}),
+    importedAt, sentAt, completionAt, statusChangedAt, terminalAt, voidReason,
+    completionTime: optionalText(common('Completion Time (DD:HH:MM)'), 'Completion Time', 80) || undefined,
+    ...(!terminalAt ? { basis: missingTerminalTime } : {}),
     reason: optionalText(reason, 'decline or void reason', 4000),
     recipients: [...recipients.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
    }
@@ -140,5 +150,5 @@ export function readDocusignReport(input: Record<string, unknown>, importedAt: s
    unmapped.push({ sourceId: id, reason: locations + '. ' + error.message })
   }
  }
- return { account, records, unmapped }
+ return { account, records, unmapped, omittedColumns }
 }

@@ -12,13 +12,18 @@
    CSV, enter its **Sender Account ID**, and enter an active owner or
    administrator email for senders who cannot be matched by email.
 3. Choose **Preview Docusign report**. Review the assigned owners, any
-   skipped records, and the fingerprint, then approve the import.
+   skipped records, columns with data that will be skipped, and the fingerprint,
+   then approve the import.
    Open **Envelopes → Imported** to find completed, declined, and voided
-   envelope history with its recipients and source dates. Overlapping reports
-   skip previously imported envelopes. Inkwell sends no invitations.
+   envelope history with its recipients, source dates, and reported completion
+   duration. Overlapping reports skip previously imported envelopes. Inkwell
+   sends no invitations. Records without a source terminal date use the import
+   date for retention.
 
-The report contains metadata. Download signed PDFs and certificates separately
-from Docusign. To try the importer, use
+The importer reads envelope and recipient metadata from the CSV. Keep the signed
+PDFs and certificates you download from Docusign with your other records. The
+CSV import does not transfer templates, account settings, or in-flight envelopes.
+To try the importer, use
 `tests/fixtures/docusign/envelope-recipient-report.csv` with sender account
 ID **842617593**.
 

@@ -123,14 +123,16 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
         <dt>Source status</dt><dd>{report.status}</dd>
         <dt>Sender</dt><dd>{[report.senderName, report.ownerEmail].filter(Boolean).join(' · ') || 'Missing from report'}</dd>
         {report.sentAt && <><dt>Sent</dt><dd>{dateTime(report.sentAt)}</dd></>}
-        <dt>Terminal time</dt><dd>{report.terminalAt ? dateTime(report.terminalAt) : 'Missing from report'}</dd>
+        <dt>Terminal time</dt><dd>{report.terminalAt ? dateTime(report.terminalAt) : 'Missing from report. Retention uses the import time.'}</dd>
+        {report.completionTime && <><dt>Completion duration (days:hours:minutes)</dt><dd>{report.completionTime}</dd></>}
         {report.reason && <><dt>Reason</dt><dd>{report.reason}</dd></>}
       </dl>
       <h3>Docusign recipients</h3>
       <ol className="iw-signers">{report.recipients.map(recipient => <li key={recipient.id}>
         <span className="iw-order" aria-label={`Routing order ${recipient.order}`}>{recipient.order}</span>
         <div><strong>{recipient.name || recipient.email || 'Unnamed recipient'}</strong><span className="iw-signer-email">{recipient.email}</span>
-          <small>{[recipient.type, recipient.action, recipient.signedAt && dateTime(recipient.signedAt), recipient.declinedAt && dateTime(recipient.declinedAt)].filter(Boolean).join(' · ')}</small></div>
+          <small>{[recipient.type, recipient.action, recipient.signedAt && `Signed ${dateTime(recipient.signedAt)}`, recipient.declinedAt && `Declined ${dateTime(recipient.declinedAt)}`].filter(Boolean).join(' · ')}</small>
+          {recipient.declineReason && <small>{recipient.declineReason}</small>}</div>
       </li>)}</ol>
     </section> : <><h3>Signing status</h3>{mayEdit && !envelope.scheduled && turn.filter(index => envelope.signers[index].inPerson && !me(envelope.signers[index].email)).map(index => <HostSigning key={index} id={envelope.id} signer={index} name={envelope.signers[index].name} />)}
     <ol className="iw-signers">{envelope.signers.map((signer, index) => <li key={index} className={signer.removedAt ? 'iw-declined' : signer.declinedAt ? 'iw-declined' : signer.signedAt || signer.completedAt ? 'iw-signed' : turn.includes(index) ? 'iw-turn' : undefined}>

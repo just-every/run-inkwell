@@ -32,8 +32,9 @@ test('Docusign report imports private terminal history with reviewed ownership a
   const preview = (await h.post(previewPath, input)).value
   assert.deepEqual(preview.counts, { agreements: 7, templates: 0 })
   assert.deepEqual(preview.states, { completed: 5, declined: 1, voided: 1 })
+  assert.deepEqual(preview.omittedColumns, ['Recipient Company Name'], 'only omitted columns with source values are reported')
   const issues = preview.unmapped.map(issue => issue.reason).join('\n')
-  for (const expected of [/Duplicate recipient row/, /No matching active sender/, /invalid date or time/,
+  for (const expected of [/Duplicate recipient row/, /No matching active member for .*former@example.test/, /invalid date or time/,
    /Skipped source status sent/, /Skipped source status delivered/, /Conflicting Sender Email/,
    /Missing Sender Account ID/, /Missing or invalid Envelope ID/]) assert.match(issues, expected)
   assert.deepEqual((await h.send(envelopesPath, undefined, h.owner)).value.envelopes, [])
@@ -51,6 +52,9 @@ test('Docusign report imports private terminal history with reviewed ownership a
   assert.equal(a.source.account, input.account)
   assert.equal(a.source.sentAt, '2026-10-05T09:14:00.000Z')
   assert.equal(a.source.terminalAt, '2026-10-06T12:03:52.000Z')
+  assert.equal(a.source.completionTime, '01:02:49')
+  assert.equal(a.source.completionAt, a.source.terminalAt)
+  assert.equal(a.source.statusChangedAt, a.source.terminalAt)
   assert.deepEqual(a.source.recipients.map(r => [r.name, r.email, r.order, r.type]), [
    ['Anaïs Dubois', 'anais@example.test', 1, 'Signer'],
    ['王 小明', '', 1, 'Certified Delivery'],
@@ -58,6 +62,7 @@ test('Docusign report imports private terminal history with reviewed ownership a
   ])
   assert.equal((await read(declined, second)).source.terminalAt, '2026-10-07T15:42:00.000Z')
   assert.equal((await read(declined, second)).source.reason, 'Revise rates, including fuel.')
+  assert.equal((await read(declined, second)).source.recipients[0].declineReason, 'Revise rates, including fuel.')
   assert.equal((await read(voided)).source.terminalAt, '2026-10-08T09:40:00.000Z')
   assert.equal(voided.owner, input.fallbackAdmin)
   assert.equal(blankSender.owner, input.fallbackAdmin)
@@ -76,13 +81,14 @@ test('Docusign report imports private terminal history with reviewed ownership a
   assert.equal(retry.unmapped.filter(v => /Already imported/.test(v.reason)).length, 7)
   assert.equal((await h.send(envelopesPath, undefined, h.owner)).value.envelopes.length, 7)
 
+  const archive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+  assert.ok(!archive.ndjson.includes('Harbour Advisory'))
   const other = await harness()
   try {
    await other.post(applyPath, apply, other.owner, 409)
    assert.equal((await other.send(envelopesPath + '/' + known.id, undefined, other.owner)).status, 404)
-   const archive = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
    await other.post('/api/inkwell/archive/restore', { archive })
-   assert.equal((await other.send(envelopesPath + '/' + known.id, undefined, other.owner)).value.envelope.source.id, a.source.id)
+   assert.deepEqual((await other.send(envelopesPath + '/' + known.id, undefined, other.owner)).value.envelope.source, a.source)
    assert.equal((await other.post(previewPath, input)).value.counts.agreements, 0, 'restore preserves deduplication')
   } finally { await other.close() }
 
@@ -91,5 +97,26 @@ test('Docusign report imports private terminal history with reviewed ownership a
   await h.command('envelope.lift_hold', { id: known.id })
   await h.post('/api/inkwell/erase', { id: known.id, confirmation: 'ERASE' })
   assert.equal((await h.post(previewPath, input)).value.counts.agreements, 0, 're-import cannot recreate erased history')
+
+  const day = 86_400_000
+  const due = Date.parse('2027-10-07T15:42:00.000Z')
+  await h.command('account.retention', { years: 1 })
+  await h.scheduled(due - 30 * day - 1)
+  assert.ok(!(await read(declined)).events.some(e => e.action === 'envelope.retention_warned'))
+  await h.scheduled(due - 30 * day)
+  const warning = (await read(declined)).events.find(e => e.action === 'envelope.retention_warned')
+  assert.equal(warning.detail.endedAt, '2026-10-07T15:42:00.000Z')
+  assert.match((await h.mail(input.fallbackAdmin, 'Freight renewal')).text, /2027-10-07/)
+  await h.scheduled(due)
+  assert.equal((await h.send(envelopesPath + '/' + declined.id, undefined, h.owner)).status, 404)
+  assert.equal((await h.post(previewPath, input)).value.counts.agreements, 0, 're-import cannot recreate purged history')
+  const laterJournal = (await h.send('/api/inkwell/archive', undefined, h.owner)).value
+  const destination = await harness()
+  try {
+   const refused = await destination.post('/api/inkwell/archive/restore', { archive, laterJournal }, destination.owner, 400)
+   assert.match(refused.value.error, /erasure_epoch/)
+   await destination.post('/api/inkwell/archive/restore', { archive: laterJournal })
+   assert.equal((await destination.post(previewPath, input)).value.counts.agreements, 0, 'post-erasure restore preserves re-import fences')
+  } finally { await destination.close() }
  } finally { await h.close() }
 })

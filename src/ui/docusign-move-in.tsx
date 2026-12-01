@@ -5,8 +5,10 @@ import { request } from './types'
 type Preview = {
  previewId: string; fingerprint: string
  counts: { agreements: number }
+ states: Record<string, number>
  items: { id: string; title: string; owner: string }[]
  unmapped: { sourceId: string; reason: string }[]
+ omittedColumns: string[]
 }
 
 export function DocusignMoveIn() {
@@ -26,6 +28,10 @@ export function DocusignMoveIn() {
  return <section className="iw-panel iw-stack" aria-labelledby="docusign-move-in">
   <h2 id="docusign-move-in">Move in from Docusign</h2>
   <p>Upload an English (US), UTC Envelope Recipient Report CSV for one sender account. The report carries envelope and recipient history. Keep your signed PDFs and certificates separately.</p>
+  <details>
+   <summary>Prepare your Docusign report</summary>
+   <p>Keep the default columns and add Sender Account ID, Sender Email, Recipient ID, and Recipient Email. Export up to 200 recipient rows per file.</p>
+  </details>
   <form className="iw-stack" onSubmit={event => {
    event.preventDefault()
    if (!file) return
@@ -44,7 +50,9 @@ export function DocusignMoveIn() {
   {preview && <div className="iw-callout iw-stack">
    <h3>Docusign report preview</h3>
    <p>{preview.counts.agreements} envelopes ready to import.</p>
+   {Object.keys(preview.states).length > 0 && <p>{Object.entries(preview.states).map(([status, count]) => `${count} ${status}`).join(' · ')}</p>}
    {!!preview.items.length && <ul>{preview.items.map(item => <li key={item.id}>{item.title} · Owner: {item.owner}</li>)}</ul>}
+   {!!preview.omittedColumns.length && <details open><summary>Columns with data that will be skipped</summary><ul>{preview.omittedColumns.map(column => <li key={column}>{column}</li>)}</ul></details>}
    {!!preview.unmapped.length && <details open><summary>Review notes ({preview.unmapped.length})</summary><ul>{preview.unmapped.map((issue, index) => <li key={index}>{issue.sourceId} · {issue.reason}</li>)}</ul></details>}
    {!!preview.items.length && <>
     <dl className="iw-hashes"><dt>Reviewed fingerprint</dt><dd>{preview.fingerprint}</dd></dl>
