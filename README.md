@@ -17,18 +17,22 @@ rer dev just-every/run-inkwell
 
 The first line installs `rer` for you alone (with its own Node if you have no Node 22 or later); the second clones,
 installs and starts Inkwell. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-inkwell` does
-both in one line. To start it again later, run `cd run-inkwell && rer dev`. The checkout pins rer **0.2.45**, Node
-**22.20.0** and pnpm **10.12.4**. Rer installs the pinned dependencies and selects
-the pinned tools itself. First launch builds and migrates the local D1 database.
+both in one line. If you already cloned the repository, run `rer dev` from the
+checkout root. If the installer just ran and the command is missing, run
+`~/.local/bin/rer dev` or add `$HOME/.local/bin` to your PATH.
+The checkout's RER, Node and pnpm pins are in `package.json`. RER normally
+selects them automatically. For tool download failures, follow the
+[runtime recovery steps](RUN-LOCALLY.md#recover-pinned-tool-downloads).
+First launch builds and migrates the local D1 database.
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
-No external email is sent in local mode. Stop with `rer dev --stop` (or
-`npx --yes @runeditrun/rer@0.2.45 dev --stop`).
+No external email is sent in local mode. Stop with `rer dev --stop`.
 
-For ordinary email-link sign-in, use `rer dev --login`, open the local outbox
-address it prints, and follow the newest sign-in message. Confirm the link.
-The outbox requires the local browser key granted by RER_OPEN; a public request
-cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-inkwell`, then from the checkout `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev`; use the same saved owner on setup reruns.
+For ordinary email-link sign-in, use `rer dev --login`, open its private
+`RER_OPEN` URL in your browser to unlock the local outbox, and follow the
+newest sign-in message. Confirm the link. To install for a real owner, run
+`rer install`, `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev` from
+the checkout root. Use the same saved owner on setup reruns.
 
 ## Send an agreement
 

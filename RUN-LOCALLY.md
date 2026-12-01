@@ -43,6 +43,25 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover pinned tool downloads
+
+If `rer dev` reports it could not fetch pnpm, follow the printed npm fallback.
+It installs the exact version in a user-owned directory. Keep its `bin`
+directory on PATH when running RER commands and retry `rer dev`.
+
+RER tries the official Node distribution separately. When that download fails
+and your npm registry is reachable, put the exact version from
+`package.json#engines.node` on PATH and retry the original command. For
+example, from the checkout:
+
+```sh
+npm exec --yes --package="node@$(node -p 'require("./package.json").engines.node')" -- rer dev
+```
+
+Run follow-up RER commands with that same Node on PATH until automatic
+downloads work again. Check your registry and network settings if the npm
+fallback fails as well.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
