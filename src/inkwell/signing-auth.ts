@@ -1,3 +1,5 @@
+import { recipientLanguage } from './disclosure'
+import { isSigningLanguage } from './signing-language'
 import { admitSmsUsage } from './usage'
 import { appendEvent, insist, randomCode, Refusal, secret, sha256, text, type Env } from './model'
 import { commitEnvelope } from './storage'
@@ -6,7 +8,7 @@ import { mailSuppressed } from './manual-invitations'
 import { accessGate, liveGuard, recipientOf, signerCookie, turn, type SigningContext } from './signing'
 import { dispatchSms, maskedMobile, smsReady, smsWrite } from './sms'
 
-export async function requestCode(env: Env, context: SigningContext) {
+export async function requestCode(env: Env, context: SigningContext, requestedLanguage?: string) {
   const person = recipientOf(context), sms = person.sms === true
   insist(!person.providerAuth, 'Complete the required provider verification.', 403)
   insist(!person.inPerson, 'The host must open in-person signing.', 403)
@@ -19,11 +21,14 @@ export async function requestCode(env: Env, context: SigningContext) {
   if (sms) await admitSmsUsage(env)
   const code = randomCode(), generation = r.code_generation + 1, hash = await sha256(`${env.SESSION_SECRET}:${r.token_hash}:${generation}:${code}`), after = structuredClone(context.envelope)
   await appendEvent(after, 'signer.code_requested', `signer:${r.signer + 1}`, { signer: r.signer, ...(r.member === undefined ? {} : { member: r.member }), ...(sms ? { method: 'sms', maskedPhone: maskedMobile(person.phone!) } : {}) })
-  const body = `Your Inkwell verification code is ${code}.\n\nIt expires in 10 minutes. Do not share it.\nDocument: ${after.title}`
+  const language = isSigningLanguage(requestedLanguage) ? requestedLanguage : recipientLanguage(person)
+  const body = language === 'es'
+    ? `Su código de verificación de Inkwell es ${code}.\n\nCaduca en 10 minutos. No lo comparta.\nDocumento: ${after.title}`
+    : `Your Inkwell verification code is ${code}.\n\nIt expires in 10 minutes. Do not share it.\nDocument: ${after.title}`
   await commitEnvelope(env, context.envelope, after, null, [
     env.DB.prepare('UPDATE iw_signers SET code_hash=?,code_expires=?,code_attempts=0,code_sent_at=?,code_generation=?,code_channel=? WHERE envelope_id=? AND signer=?')
       .bind(hash, at + 10 * 60_000, at, generation, sms ? 'sms' : 'email', after.id, r.row),
-    sms ? smsWrite(env, after, r.signer, person.phone!, 'code', body) : mailWrite(env.DB, after, r.signer, 'code', body, r.member),
+    sms ? smsWrite(env, after, r.signer, person.phone!, 'code', body) : mailWrite(env.DB, after, r.signer, 'code', body, r.member, language),
   ], [liveGuard(context, !sms), { sql: 'EXISTS(SELECT 1 FROM iw_signers WHERE envelope_id=? AND signer=? AND code_generation=? AND token_hash=?)', values: [after.id, r.row, r.code_generation, r.token_hash] }])
   if (sms) await dispatchSms(env, after.id); else await dispatchMail(env, after.id)
   return { ok: true }

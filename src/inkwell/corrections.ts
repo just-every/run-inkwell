@@ -25,6 +25,7 @@ import { dispatchMail, invitationWrite } from './mail'
 import { mailSuppressed } from './manual-invitations'
 import { validateFields, validatePdfText } from './pdf'
 import { chooseExpiry } from './expiry'
+import { isSigningLanguage } from './signing-language'
 import { chooseCopies } from './completed-copies'
 import type { CommandContext } from './envelopes'
 import { sealLink } from './links'
@@ -65,8 +66,10 @@ function readRecipient(env: Env, value: unknown, place: number, previous?: Signe
   // Moving between hosted and remote signing requires a newly prepared envelope and its approval.
   insist(!previous || s.inPerson === undefined || s.inPerson === Boolean(previous.inPerson), 'A sent recipient’s signing method cannot change. Prepare and approve a new envelope to change between in-person and remote signing.', 409)
   const includeWhen = s.includeWhen === undefined ? previous?.includeWhen : normalizeRoutingRule(s.includeWhen)
+  const language = s.language === undefined ? previous?.language : s.language
+  insist(language === undefined || isSigningLanguage(language), 'Choose English or Spanish for each recipient.')
   const inPerson = previous ? previous.inPerson : s.inPerson === true
-  return { signer: { ...kept, ...provider, ...mobile, ...(previous?.delegates?{delegates:previous.delegates}:{}), ...(role!=='signer'?{role}:{}), ...(witnesses?{witnesses}:{}), ...(includeWhen?{includeWhen}:{}), name, email, order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}), ...(code || previous?.accessCode ? { accessCode: true } : {}) }, code }
+  return { signer: { ...kept, ...(language ? { language } : {}), ...provider, ...mobile, ...(previous?.delegates?{delegates:previous.delegates}:{}), ...(role!=='signer'?{role}:{}), ...(witnesses?{witnesses}:{}), ...(includeWhen?{includeWhen}:{}), name, email, order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}), ...(code || previous?.accessCode ? { accessCode: true } : {}) }, code }
 }
 
 export async function correctEnvelope(env: Env, context: CommandContext, input: Record<string, unknown>) {

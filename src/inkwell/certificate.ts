@@ -1,3 +1,4 @@
+import { localized, type SigningLanguage } from './signing-language'
 import { displayFieldValue } from './business-fields'
 import { supplementStatus } from './supplements'
 import { stampEvidence, type StampEvidence } from './stamp-evidence.mjs'
@@ -16,59 +17,80 @@ import { adoptionOf, describeAdoption } from './marks'
  * lists the party indexes that got a completed-copy email. */
 export async function certificatePdf(envelope: Envelope, mailed: number[] = [], visible?:number[]) {
   if(visible)envelope={...envelope,fields:envelope.fields.filter(f=>visible.includes(f.document??0))}
-  const ruleVisible=(rule:RoutingRule|undefined)=>!visible||Boolean(rule&&envelope.fields.some(f=>f.id===rule.field))
-  const declined = envelope.signers.find(s => s.declinedAt && !s.removedAt), withdrawn = declined?.consentWithdrawn
   const disclosures = [...new Map(envelope.signers.flatMap(s => s.disclosure ? [[s.disclosure.version, s.disclosure.sha256]] : [])).entries()]
   const stamps = await Promise.all(envelope.signers.map((s, i) => s.signedAt ? stampEvidence(envelope.fields.filter(f => f.signer === i), s.values ?? {}) : []))
-  const lines = [
-    withdrawn ? 'Inkwell consent withdrawal certificate' : declined ? 'Inkwell decline certificate' : 'Inkwell completion certificate',
-    envelope.title, `Envelope: ${envelope.id}`, ...(envelope.copiedFrom ? [`Copied from envelope: ${envelope.copiedFrom}`] : []),
-    `Original SHA-256: ${envelope.originalSha256}`,
-    ...(envelope.templates ?? (envelope.template ? [envelope.template] : [])).map(t => `Template: ${t.title}; version ${t.version ?? 1}; ID ${t.id}`),
-    ...(envelope.freeForm ? [`Free-form signing; setting version ${envelope.freeFormSetting?.version}; set by ${envelope.freeFormSetting?.actor} at ${stamp(envelope.freeFormSetting!.at)}`] : []),
-    ...(envelope.documents??[]).flatMap((d,i)=>visible&&!visible.includes(i)?[]:[`Document ${i+1}: ${d.filename}; ${d.mode}; ${d.pages} page(s)`, `Original document SHA-256: ${d.sha256}`, ...(d.signedSha256?[`Executed document SHA-256: ${d.signedSha256}`]:[])]),
-    ...(envelope.supplements ?? []).map(s => `Supplemental document: ${s.label}; ${s.pages} page(s); SHA-256 ${s.sha256}; ${s.requirement === 'acknowledge' ? 'acknowledgment required' : 'view required'}; not signed`),
-    ...(envelope.consumerDisclosure ? [`Additional consumer disclosure (account version ${envelope.consumerDisclosure.version}; set by ${envelope.consumerDisclosure.actor} at ${envelope.consumerDisclosure.at}):`, ...envelope.consumerDisclosure.text.split('\n')] : []),
-    ...disclosures.map(([version, hash]) => `Electronic record and signature disclosure: version ${version} (SHA-256 ${hash})`),
-    ...(declined ? [
-      `${withdrawn ? 'Consent withdrawn' : 'Declined'}: ${stamp(declined.declinedAt!)} by ${party(envelope, envelope.signers.indexOf(declined)).name} <${party(envelope, envelope.signers.indexOf(declined)).email}>${declined.group ? ` for the signing group ${declined.group.name}` : ''}`,
-      `${withdrawn ? 'Withdrawal' : 'Decline'} reason: ${declined.declineReason}`,
-      `No executed PDF exists: the envelope stopped at the ${withdrawn ? 'withdrawal' : 'decline'} and no later signer was invited.`,
-    ] : [`Signed SHA-256: ${envelope.signedSha256}`, `Completed: ${stamp(envelope.signers.flatMap(s => s.signedAt || s.completedAt ? [s.signedAt ?? s.completedAt!] : []).sort().at(-1)!)}`]),
-    'Evidence: each signer\'s authentication below, routing order and explicit signing consent.',
-    'This certificate records the application audit trail; it is not a digital seal.', '',
-    ...envelope.signers.flatMap((s, i) => [
-      ...(s.group ? groupLines(s.group).map((line, k) => k ? line : `Signer ${i + 1}: ${line}`) : [`${s.role==='approver'?'Approver':s.role==='form_filler'?'Form filler':s.role==='witness'?'Witness':s.role==='specify_recipients'?'Naming agent':s.role==='editor'?'Editor':s.role==='needs_to_view'?'Needs to view':s.role==='certified_delivery'?'Certified delivery':'Signer'} ${i + 1}: ${s.name} <${s.email}>`]), ...(s.witnessFor===undefined?[]:[`Witness for signer ${s.witnessFor+1}: ${party(envelope,s.witnessFor).name} <${party(envelope,s.witnessFor).email}>`]), `Routing order: ${routingOrder(envelope, i)}`, ...(s.viewedDocuments?.map(v=>`Authenticated PDF opening: document ${v.document+1}, ${stamp(v.at)}; SHA-256 ${v.sha256}`)??[]), ...(s.role==='certified_delivery'&&s.completedAt?['Delivery evidence records an authenticated PDF request; human reading is not asserted.']:[]),
-      ...(envelope.documents?[`Visible documents: ${envelope.documents.flatMap((d,k)=>(!visible||visible.includes(k))&&(s.witnessFor===undefined?(!d.visibleTo||d.visibleTo.signers.includes(i)):s.witnessDocuments?.includes(k))?[d.filename]:[]).join('; ')||'none'}`]:[]),
-      ...envelope.events.filter(e => e.action === 'signer.reassigned' && e.detail.signer === i).map(e => { const from = e.detail.before as { name: string; email: string }, to = e.detail.after as { name: string; email: string }; return `Reassigned at ${stamp(e.at)}: by ${from.name} <${from.email}> to ${to.name} <${to.email}> · Reason: ${e.detail.reason}${client(e)}` }),
-      ...inPersonLines(envelope, i), ...authLines(envelope, i), ...(s.accessCode ? [accessLine(envelope, i)] : []),
-      ...(s.disclosure ? [`Disclosure ${s.disclosure.version} accepted at: ${stamp(s.disclosure.acceptedAt)}`] : []),
-      ...supplementStatus(envelope, i, s.group?.signedBy ?? s.group?.declinedBy).flatMap(doc => [ ...(doc.viewedAt ? [`Supplement opened: ${doc.label} at ${stamp(doc.viewedAt)}`] : []), ...(doc.acknowledgedAt ? [`Supplement acknowledged: ${doc.label} at ${stamp(doc.acknowledgedAt)}; SHA-256 ${doc.sha256}`] : []) ]),
-      ...(s.part11?[`Signing reason: ${s.part11.reason}`,`${s.part11.identity?'Verified':'Recorded'} printed name: ${s.part11.name}`,...(s.part11.identity?[`Identity component: ${s.part11.identity.component}`,`Identity verified at ${s.part11.identity.verifiedAt} by ${s.part11.identity.verifiedBy}: ${s.part11.identity.method}`]:[]),`Signature re-authenticated at ${stamp(s.part11.reauthenticatedAt)}: ${s.part11.method}`]:[]),
-      ...(s.paymentReceipt?[`Stripe requirement: ${s.payment?.kind}; outcome: ${s.paymentReceipt.outcome}`,`Stripe reference: ${s.paymentReceipt.paymentIntent??s.paymentReceipt.setupIntent??s.paymentReceipt.reference}`]:[]),
-      ...adoptionLines(envelope, i), ...placedLines(envelope, i), ...stamps[i].map(stampLine),
-      ...(s.paper?.status === 'accepted' ? [`Scan SHA-256: ${s.paper.sha256}`, `Scan: ${s.paper.pages} page(s) appended to the executed PDF; accepted at ${stamp(s.paper.reviewedAt!)}`] : []),
-      s.routeResult?.state === 'skipped' ? !ruleVisible(s.includeWhen)?`Skipped at ${stamp(s.routeResult.at)}: rule source is on a hidden document`:`Skipped at ${stamp(s.routeResult.at)}: ${s.includeWhen?.field} ${s.includeWhen?.operator} ${s.includeWhen?.value}; result false (source ${s.routeResult.value})` : s.removedAt ? s.witnessFor===undefined?`Not signed: removed by a correction at ${stamp(s.removedAt)}`:`Witness declined at ${stamp(s.declinedAt!)}; returned to signer ${s.witnessFor+1}; reason: ${s.declineReason}`
-        : s.completedAt ? `${s.role==='approver'?'Approved without signing':s.role==='form_filler'?'Fields completed without signing':s.role==='specify_recipients'?'Later recipients named':s.role==='editor'?'Later recipient edits completed':s.role==='certified_delivery'?'Certified delivery PDF opened':'Required PDF opened'} at: ${stamp(s.completedAt)}${network(envelope,i,['recipient.approved','recipient.filled','recipient.specified','recipient.edited','recipient.viewed','recipient.certified_delivered'])}` : s.signedAt ? `Signed at: ${stamp(s.signedAt)}${network(envelope, i, ['signer.signed', 'signer.paper_uploaded'])}`
-        : s.declinedAt ? `${s.consentWithdrawn ? 'Consent withdrawn' : 'Declined'} at: ${stamp(s.declinedAt)} · Reason: ${s.declineReason}${network(envelope, i, ['signer.declined', 'signer.consent_withdrawn'])}`
-        : routingOrder(envelope, i) === routingOrder(envelope, envelope.signers.indexOf(declined!)) ? `Not signed: invited, but the envelope stopped at the ${withdrawn ? 'withdrawal' : 'decline'}`
-        : `Not signed: never invited after the ${withdrawn ? 'withdrawal' : 'decline'}`,
-      '',
-    ]),
-    ...(envelope.copies??[]).flatMap((c,k)=>envelope.documents?[`Copy recipient ${k+1}: ${c.name} <${c.email}>`,`Visible documents: ${envelope.documents.flatMap((d,i)=>(!visible||visible.includes(i))&&(!d.visibleTo||d.visibleTo.copies.includes(k))?[d.filename]:[]).join('; ')||'none'}`]:[]),
-    ...(envelope.copies ?? []).flatMap((c, k) => c.includeWhen && c.routeResult ? [`Copy recipient ${k + 1}: ${c.name} <${c.email}>`, ruleVisible(c.includeWhen)?copyRouteLine(c.includeWhen, c.routeResult, mailed.includes(envelope.signers.length + k)):`Copy routing: ${c.routeResult.state}; rule source is on a hidden document`, ''] : []),
-    ...envelope.events.flatMap(e => [`${stamp(e.at)} ${e.action}`, `Actor: ${e.actor}`, `Event hash: ${e.hash}`]),
-  ]
+  const languages: SigningLanguage[] = ['en']
+  if (envelope.signers.some(s => s.signingLanguage === 'es' || s.disclosure?.language === 'es') || envelope.copies?.some(c => c.language === 'es')) languages.push('es')
   const document = await PDFDocument.create(), font = await document.embedFont(StandardFonts.Helvetica)
-  let page = document.addPage([595, 842]), y = 790
-  for (const line of lines) {
-    encodable(font, line)
-    for (const part of wrap(line)) { if (y < 50) { page = document.addPage([595, 842]); y = 790 }; page.drawText(part, { x: 40, y, size: 9, font, color: rgb(.08, .12, .2) }); y -= 15 }
+  for (const language of languages) {
+    const lines = certificateLines(envelope, mailed, visible, stamps, disclosures, language)
+    let page = document.addPage([595, 842]), y = 790
+    for (const line of lines) {
+      encodable(font, line)
+      for (const part of wrap(line)) {
+        if (y < 50) { page = document.addPage([595, 842]); y = 790 }
+        page.drawText(part, { x: 40, y, size: 9, font, color: rgb(.08, .12, .2) })
+        y -= 15
+      }
+    }
   }
   return document.save()
 }
 
+type Translation = ReturnType<typeof localized>
+function certificateLines(envelope: Envelope, mailed: number[], visible: number[] | undefined, stamps: StampEvidence[][], disclosures: [string, string][], language: SigningLanguage) {
+  const t = localized(language)
+  const ruleVisible = (rule: RoutingRule | undefined) => !visible || Boolean(rule && envelope.fields.some(f => f.id === rule.field))
+  const declined = envelope.signers.find(s => s.declinedAt && !s.removedAt), withdrawn = declined?.consentWithdrawn
+  return [
+    withdrawn ? t('Inkwell consent withdrawal certificate', 'Certificado de retirada de consentimiento de Inkwell') : declined ? t('Inkwell decline certificate', 'Certificado de rechazo de Inkwell') : t('Inkwell completion certificate', 'Certificado de finalización de Inkwell'),
+    envelope.title, t(`Envelope: ${envelope.id}`, `Sobre: ${envelope.id}`), ...(envelope.copiedFrom ? [t(`Copied from envelope: ${envelope.copiedFrom}`, `Copiado del sobre: ${envelope.copiedFrom}`)] : []),
+    t(`Original SHA-256: ${envelope.originalSha256}`, `SHA-256 original: ${envelope.originalSha256}`),
+    ...(envelope.templates ?? (envelope.template ? [envelope.template] : [])).map(template => t(`Template: ${template.title}; version ${template.version ?? 1}; ID ${template.id}`, `Plantilla: ${template.title}; versión ${template.version ?? 1}; ID ${template.id}`)),
+    ...(envelope.freeForm ? [t(`Free-form signing; setting version ${envelope.freeFormSetting?.version}; set by ${envelope.freeFormSetting?.actor} at ${stamp(envelope.freeFormSetting!.at)}`, `Firma de formato libre; versión ${envelope.freeFormSetting?.version}; configurada por ${envelope.freeFormSetting?.actor} el ${stamp(envelope.freeFormSetting!.at)}`)] : []),
+    ...(envelope.documents??[]).flatMap((d,i)=>visible&&!visible.includes(i)?[]:[t(`Document ${i+1}: ${d.filename}; ${d.mode}; ${d.pages} page(s)`, `Documento ${i+1}: ${d.filename}; ${spanishDocumentMode(d.mode)}; ${d.pages} páginas`), t(`Original document SHA-256: ${d.sha256}`, `SHA-256 del documento original: ${d.sha256}`), ...(d.signedSha256?[t(`Executed document SHA-256: ${d.signedSha256}`, `SHA-256 del documento firmado: ${d.signedSha256}`)]:[])]),
+    ...(envelope.supplements ?? []).map(s => `Supplemental document: ${s.label}; ${s.pages} page(s); SHA-256 ${s.sha256}; ${s.requirement === 'acknowledge' ? t('acknowledgment required', 'confirmación de recepción obligatoria') : t('view required', 'apertura obligatoria')}; not signed`),
+    ...(envelope.consumerDisclosure ? [t(`Additional consumer disclosure (account version ${envelope.consumerDisclosure.version}; set by ${envelope.consumerDisclosure.actor} at ${envelope.consumerDisclosure.at}):`, `Aviso adicional para consumidores (versión ${envelope.consumerDisclosure.version} de la cuenta; configurado por ${envelope.consumerDisclosure.actor} el ${envelope.consumerDisclosure.at}):`), ...envelope.consumerDisclosure.text.split('\n')] : []),
+    ...disclosures.map(([version, hash]) => t(`Electronic record and signature disclosure: version ${version} (SHA-256 ${hash})`, `Aviso sobre registros y firmas electrónicas: versión ${version} (SHA-256 ${hash})`)),
+    ...(declined ? [
+      `${withdrawn ? t('Consent withdrawn', 'Consentimiento retirado') : t('Declined', 'Rechazado')}: ${stamp(declined.declinedAt!)} by ${party(envelope, envelope.signers.indexOf(declined)).name} <${party(envelope, envelope.signers.indexOf(declined)).email}>${declined.group ? t(` for the signing group ${declined.group.name}`, ` para el grupo de firma ${declined.group.name}`) : ''}`,
+      `${withdrawn ? t('Withdrawal', 'Retirada') : t('Decline', 'Rechazo')} reason: ${declined.declineReason}`,
+      `No executed PDF exists: the envelope stopped at the ${withdrawn ? t('withdrawal', 'retirada del consentimiento') : t('decline', 'rechazo')} and no later signer was invited.`,
+    ] : [t(`Signed SHA-256: ${envelope.signedSha256}`, `SHA-256 firmado: ${envelope.signedSha256}`), t(`Completed: ${stamp(envelope.signers.flatMap(s => s.signedAt || s.completedAt ? [s.signedAt ?? s.completedAt!] : []).sort().at(-1)!)}`, `Completado: ${stamp(envelope.signers.flatMap(s => s.signedAt || s.completedAt ? [s.signedAt ?? s.completedAt!] : []).sort().at(-1)!)}`)]),
+    t('Evidence: each signer\'s authentication below, routing order and explicit signing consent.', 'Pruebas: autenticación de cada firmante, orden de firma y consentimiento explícito para firmar.'),
+    t('This certificate records the application audit trail; it is not a digital seal.', 'Este certificado registra el historial de auditoría de la aplicación y carece de sello digital.'), '',
+    ...envelope.signers.flatMap((s, i) => [
+      ...(s.group ? groupLines(s.group, t).map((line, k) => k ? line : t(`Signer ${i + 1}: ${line}`, `Firmante ${i + 1}: ${line}`)) : [`${s.role==='approver'?t('Approver', 'Aprobador'):s.role==='form_filler'?t('Form filler', 'Responsable de completar el formulario'):s.role==='witness'?t('Witness', 'Testigo'):s.role==='specify_recipients'?t('Naming agent', 'Responsable de designar destinatarios'):s.role==='editor'?t('Editor', 'Editor'):s.role==='needs_to_view'?t('Needs to view', 'Responsable de abrir el documento'):s.role==='certified_delivery'?t('Certified delivery', 'Entrega certificada'):t('Signer', 'Firmante')} ${i + 1}: ${s.name} <${s.email}>`]), ...(s.witnessFor===undefined?[]:[t(`Witness for signer ${s.witnessFor+1}: ${party(envelope,s.witnessFor).name} <${party(envelope,s.witnessFor).email}>`, `Testigo del firmante ${s.witnessFor+1}: ${party(envelope,s.witnessFor).name} <${party(envelope,s.witnessFor).email}>`)]), t(`Routing order: ${routingOrder(envelope, i)}`, `Orden de firma: ${routingOrder(envelope, i)}`), ...(s.viewedDocuments?.map(v=>t(`Authenticated PDF opening: document ${v.document+1}, ${stamp(v.at)}; SHA-256 ${v.sha256}`, `Apertura autenticada del PDF: documento ${v.document+1}, ${stamp(v.at)}; SHA-256 ${v.sha256}`))??[]), ...(s.role==='certified_delivery'&&s.completedAt?[t('Delivery evidence records an authenticated PDF request; human reading is not asserted.', 'La prueba de entrega registra una solicitud autenticada del PDF, sin certificar que se haya leído.')]:[]),
+      ...(envelope.documents?[`Visible documents: ${envelope.documents.flatMap((d,k)=>(!visible||visible.includes(k))&&(s.witnessFor===undefined?(!d.visibleTo||d.visibleTo.signers.includes(i)):s.witnessDocuments?.includes(k))?[d.filename]:[]).join('; ')||t('none', 'ninguno')}`]:[]),
+      ...envelope.events.filter(e => e.action === 'signer.reassigned' && e.detail.signer === i).map(e => { const from = e.detail.before as { name: string; email: string }, to = e.detail.after as { name: string; email: string }; return `Reassigned at ${stamp(e.at)}: by ${from.name} <${from.email}> to ${to.name} <${to.email}> · Reason: ${e.detail.reason}${client(e, t)}` }),
+      ...inPersonLines(envelope, i, t), ...authLines(envelope, i, t), ...(s.accessCode ? [accessLine(envelope, i, t)] : []),
+      ...(s.signedAt && s.paper?.status !== 'accepted' ? [
+        t(`Signing language: ${s.signingLanguage === 'es' ? 'Spanish' : 'English'}`, `Idioma de firma: ${s.signingLanguage === 'es' ? 'Español' : 'Inglés'}`),
+      ] : []),
+      ...(s.disclosure ? [t(`Disclosure ${s.disclosure.version} accepted at: ${stamp(s.disclosure.acceptedAt)}`, `Aviso ${s.disclosure.version} aceptado el: ${stamp(s.disclosure.acceptedAt)}`)] : []),
+      ...supplementStatus(envelope, i, s.group?.signedBy ?? s.group?.declinedBy).flatMap(doc => [ ...(doc.viewedAt ? [t(`Supplement opened: ${doc.label} at ${stamp(doc.viewedAt)}`, `Complemento abierto: ${doc.label} el ${stamp(doc.viewedAt)}`)] : []), ...(doc.acknowledgedAt ? [t(`Supplement acknowledged: ${doc.label} at ${stamp(doc.acknowledgedAt)}; SHA-256 ${doc.sha256}`, `Recepción del complemento confirmada: ${doc.label} el ${stamp(doc.acknowledgedAt)}; SHA-256 ${doc.sha256}`)] : []) ]),
+      ...(s.part11?[t(`Signing reason: ${s.part11.reason}`, `Motivo de la firma: ${s.part11.reason}`),`${s.part11.identity?t('Verified', 'Verificado'):t('Recorded', 'Registrado')} printed name: ${s.part11.name}`,...(s.part11.identity?[t(`Identity component: ${s.part11.identity.component}`, `Componente de identidad: ${s.part11.identity.component}`),`Identity verified at ${s.part11.identity.verifiedAt} by ${s.part11.identity.verifiedBy}: ${s.part11.identity.method}`]:[]),`Signature re-authenticated at ${stamp(s.part11.reauthenticatedAt)}: ${s.part11.method}`]:[]),
+      ...(s.paymentReceipt?[t(`Stripe requirement: ${s.payment?.kind}; outcome: ${s.paymentReceipt.outcome}`, `Requisito de Stripe: ${s.payment?.kind}; resultado: ${s.paymentReceipt.outcome}`),t(`Stripe reference: ${s.paymentReceipt.paymentIntent??s.paymentReceipt.setupIntent??s.paymentReceipt.reference}`, `Referencia de Stripe: ${s.paymentReceipt.paymentIntent??s.paymentReceipt.setupIntent??s.paymentReceipt.reference}`)]:[]),
+      ...adoptionLines(envelope, i, t), ...placedLines(envelope, i, t), ...stamps[i].map(evidence => stampLine(evidence, t)),
+      ...(s.paper?.status === 'accepted' ? [t(`Scan SHA-256: ${s.paper.sha256}`, `SHA-256 del escaneo: ${s.paper.sha256}`), t(`Scan: ${s.paper.pages} page(s) appended to the executed PDF; accepted at ${stamp(s.paper.reviewedAt!)}`, `Escaneo: ${s.paper.pages} páginas adjuntas al PDF firmado; aceptado el ${stamp(s.paper.reviewedAt!)}`)] : []),
+      s.routeResult?.state === 'skipped' ? !ruleVisible(s.includeWhen)?`Skipped at ${stamp(s.routeResult.at)}: rule source is on a hidden document`:`Skipped at ${stamp(s.routeResult.at)}: ${s.includeWhen?.field} ${s.includeWhen?.operator} ${s.includeWhen?.value}; result false (source ${s.routeResult.value})` : s.removedAt ? s.witnessFor===undefined?`Not signed: removed by a correction at ${stamp(s.removedAt)}`:`Witness declined at ${stamp(s.declinedAt!)}; returned to signer ${s.witnessFor+1}; reason: ${s.declineReason}`
+        : s.completedAt ? `${s.role==='approver'?t('Approved without signing', 'Aprobado sin firmar'):s.role==='form_filler'?t('Fields completed without signing', 'Campos completados sin firmar'):s.role==='specify_recipients'?t('Later recipients named', 'Destinatarios posteriores designados'):s.role==='editor'?t('Later recipient edits completed', 'Edición de destinatarios posteriores completada'):s.role==='certified_delivery'?t('Certified delivery PDF opened', 'PDF de entrega certificada abierto'):t('Required PDF opened', 'PDF obligatorio abierto')} at: ${stamp(s.completedAt)}${network(envelope,i,['recipient.approved','recipient.filled','recipient.specified','recipient.edited','recipient.viewed','recipient.certified_delivered'], t)}` : s.signedAt ? `${t('Signed at:', 'Firmado el:')} ${stamp(s.signedAt)}${network(envelope, i, ['signer.signed', 'signer.paper_uploaded'], t)}`
+        : s.declinedAt ? `${s.consentWithdrawn ? t('Consent withdrawn', 'Consentimiento retirado') : t('Declined', 'Rechazado')} at: ${stamp(s.declinedAt)} · Reason: ${s.declineReason}${network(envelope, i, ['signer.declined', 'signer.consent_withdrawn'], t)}`
+        : routingOrder(envelope, i) === routingOrder(envelope, envelope.signers.indexOf(declined!)) ? `Not signed: invited, but the envelope stopped at the ${withdrawn ? t('withdrawal', 'retirada del consentimiento') : t('decline', 'rechazo')}`
+        : `Not signed: never invited after the ${withdrawn ? t('withdrawal', 'retirada del consentimiento') : t('decline', 'rechazo')}`,
+      '',
+    ]),
+    ...(envelope.copies??[]).flatMap((c,k)=>envelope.documents?[t(`Copy recipient ${k+1}: ${c.name} <${c.email}>`, `Destinatario de copia ${k+1}: ${c.name} <${c.email}>`),`Visible documents: ${envelope.documents.flatMap((d,i)=>(!visible||visible.includes(i))&&(!d.visibleTo||d.visibleTo.copies.includes(k))?[d.filename]:[]).join('; ')||t('none', 'ninguno')}`]:[]),
+    ...(envelope.copies ?? []).flatMap((c, k) => c.includeWhen && c.routeResult ? [`Copy recipient ${k + 1}: ${c.name} <${c.email}>`, ruleVisible(c.includeWhen)?copyRouteLine(c.includeWhen, c.routeResult, mailed.includes(envelope.signers.length + k), t):`Copy routing: ${c.routeResult.state}; rule source is on a hidden document`, ''] : []),
+    ...envelope.events.flatMap(e => [`${stamp(e.at)} ${e.action}`, t(`Actor: ${e.actor}`, `Autor: ${e.actor}`), t(`Event hash: ${e.hash}`, `Huella del evento: ${e.hash}`)]),
+  ]
+
+}
+
 /** Lines of at most `width` characters, broken between words; only a word longer than a line is cut. */
+const spanishDocumentMode = (mode: 'sign' | 'optional' | 'view') =>
+  ({ sign: 'firma obligatoria', optional: 'firma opcional', view: 'solo lectura' })[mode]
+
 function wrap(line: string, width = 90) {
   const out: string[] = []
   let current = ''
@@ -81,7 +103,7 @@ function wrap(line: string, width = 90) {
   out.push(current)
   return out
 }
-function copyRouteLine(rule: RoutingRule, result: RoutingResult, queued: boolean) {
+function copyRouteLine(rule: RoutingRule, result: RoutingResult, queued: boolean, t: Translation) {
   const text = `${rule.field} ${rule.operator} ${rule.value}`
   if (result.state === 'skipped') return `Copy skipped at ${stamp(result.at)}: ${text}; result false (source ${result.value}); no completed-copy mail or link`
   if (result.state === 'included') return `Copy included at ${stamp(result.at)}: ${text}; result true (source ${result.value})${queued ? '' : '; no completed-copy email was queued'}`
@@ -91,22 +113,22 @@ const stamp = (at: string) => `${at} UTC (${localStamp(at)})`
 /** ROUTE-005: a group's evidence is the acting member's (who signed or declined); until one acts, every member's. */
 const forSigner = (envelope: Envelope, signer: number, actions: string[]) => { const g = envelope.signers[signer].group, m = g?.signedBy ?? g?.declinedBy; return identityEvents(envelope, signer).filter(e => actions.includes(e.action) && e.detail.signer === signer && (m === undefined || e.detail.member === m)) }
 /** ROUTE-005: the group, the member who signed or declined for it, and every member invited. */
-function groupLines(g: SignerGroup) { const acted = g.signedBy ?? g.declinedBy, by = acted === undefined ? undefined : g.members[acted]; return [`Signing group ${g.name}`, ...(by ? [`${g.signedBy !== undefined ? 'Signed' : 'Declined'} for ${g.name} by ${by.name} <${by.email}> (member ${acted! + 1} of ${g.members.length})`] : []), `Group members invited: ${g.members.map(m => `${m.name} <${m.email}>`).join('; ')}`] }
-const client = (event: AuditEvent | undefined) => ` · IP ${(event?.detail.ip as string) || 'not recorded'} · User agent: ${(event?.detail.userAgent as string) || 'not recorded'}`
-const network = (envelope: Envelope, signer: number, actions: string[]) => client(forSigner(envelope, signer, actions).at(-1))
+function groupLines(g: SignerGroup, t: Translation) { const acted = g.signedBy ?? g.declinedBy, by = acted === undefined ? undefined : g.members[acted]; return [`Signing group ${g.name}`, ...(by ? [`${g.signedBy !== undefined ? 'Signed' : t('Declined', 'Rechazado')} for ${g.name} by ${by.name} <${by.email}> (member ${acted! + 1} of ${g.members.length})`] : []), `Group members invited: ${g.members.map(m => `${m.name} <${m.email}>`).join('; ')}`] }
+const client = (event: AuditEvent | undefined, t: Translation) => ` · IP ${(event?.detail.ip as string) || 'not recorded'} · User agent: ${(event?.detail.userAgent as string) || 'not recorded'}`
+const network = (envelope: Envelope, signer: number, actions: string[], t: Translation) => client(forSigner(envelope, signer, actions).at(-1), t)
 /** Each signing session's authentication: an emailed code, a sender-provided code, the link alone (IDV-001) or the
  * member's own Inkwell session (MANAGE-003), with how many incorrect codes came before it. */
-function authLines(envelope: Envelope, signer: number) {
+function authLines(envelope: Envelope, signer: number, t: Translation) {
   const rejected = forSigner(envelope, signer, ['signer.code_rejected']).length
-  return [...forSigner(envelope, signer, ['signer.provider_verified']).map(e => `Authenticated at ${stamp(e.at)}: ${e.detail.method==='identity'?'Stripe Identity government ID and selfie, name matched':e.detail.method==='knowledge'?'Authenticate knowledge questions':'Twilio voice-call code'}, verified; reference ${e.detail.reference}${client(e)}`), ...forSigner(envelope, signer, ['signer.sms_verified', 'signer.email_verified', 'signer.code_verified', 'signer.session_verified', 'signer.link_opened']).map(e => e.action === 'signer.link_opened' ? `Authenticated at ${stamp(e.at)}: link only, no code (IDV-001: anyone holding the signing link), opened` : `Authenticated at ${stamp(e.at)}: ${e.action === 'signer.session_verified' ? `signed-in Inkwell session of member ${e.detail.operator}${e.detail.signIn ? ` (signed in by ${e.detail.signIn})` : ''}` : e.action === 'signer.sms_verified' ? `SMS one-time code to ${e.detail.maskedPhone}` : e.action === 'signer.code_verified' ? 'sender-provided verification code' : 'emailed verification code'}, verified${rejected && e.action !== 'signer.session_verified' ? ` (${rejected} incorrect code${rejected === 1 ? '' : 's'} on record)` : ''}${client(e)}`)]
+  return [...forSigner(envelope, signer, ['signer.provider_verified']).map(e => `Authenticated at ${stamp(e.at)}: ${e.detail.method==='identity'?'Stripe Identity government ID and selfie, name matched':e.detail.method==='knowledge'?'Authenticate knowledge questions':'Twilio voice-call code'}, verified; reference ${e.detail.reference}${client(e, t)}`), ...forSigner(envelope, signer, ['signer.sms_verified', 'signer.email_verified', 'signer.code_verified', 'signer.session_verified', 'signer.link_opened']).map(e => e.action === 'signer.link_opened' ? `Authenticated at ${stamp(e.at)}: link only, no code (IDV-001: anyone holding the signing link), opened` : `Authenticated at ${stamp(e.at)}: ${e.action === 'signer.session_verified' ? `signed-in Inkwell session of member ${e.detail.operator}${e.detail.signIn ? ` (signed in by ${e.detail.signIn})` : ''}` : e.action === 'signer.sms_verified' ? `SMS one-time code to ${e.detail.maskedPhone}` : e.action === 'signer.code_verified' ? 'sender-provided verification code' : 'emailed verification code'}, verified${rejected && e.action !== 'signer.session_verified' ? ` (${rejected} incorrect code${rejected === 1 ? '' : 's'} on record)` : ''}${client(e, t)}`)]
 }
-function accessLine(envelope: Envelope, signer: number) {
+function accessLine(envelope: Envelope, signer: number, t: Translation) {
   const at = forSigner(envelope, signer, ['signer.access_code_verified'])[0]?.at, rejected = forSigner(envelope, signer, ['signer.access_code_rejected']).length
   return `${at ? `Access code: entered at ${stamp(at)}` : 'Access code: required, never entered'}${rejected ? ` (${rejected} incorrect)` : ''}`
 }
 /** SIGNX-002: the adopted signature and how it was made: a typed name in its style, a drawn or uploaded image with its
  * fingerprint, a member's saved mark reused (ROUTE-009), or wet ink on paper (SIGNX-008). */
-function adoptionLines(envelope: Envelope, signer: number) {
+function adoptionLines(envelope: Envelope, signer: number, t: Translation) {
   const s = envelope.signers[signer]
   if (s.paper?.status === 'accepted') return ['Signed on paper (wet ink)', 'Adopted signature: handwritten on the paper scan']
   const signed = forSigner(envelope, signer, ['signer.signed']).at(-1), saved = signed?.detail.saved === true || signed?.detail.adoption === 'saved' ? signed!.detail.operator as string : undefined
@@ -121,21 +143,21 @@ function adoptionLines(envelope: Envelope, signer: number) {
 }
 
 /** ROUTE-007: host attestation is evidence of what the host said, never a provider verification. */
-function inPersonLines(envelope: Envelope, signer: number) {
+function inPersonLines(envelope: Envelope, signer: number, t: Translation) {
   return forSigner(envelope, signer, ['signer.in_person_hosted']).flatMap(e => {
     const host = e.detail.host as { id: string; name: string; email: string }, screen = e.detail.screen as { width: number; height: number }
-    return [`Signed in person, hosted by ${host.name} <${host.email}> (${host.id}); identity attested by the host, not verified by Inkwell`, `Host sign-in: ${e.detail.signIn}; attestation: ${e.detail.method === 'government-photo-id' ? 'government photo ID' : 'personally known to me'} at ${stamp(e.at)}${client(e)}`, `Device (as reported by the browser): ${e.detail.userAgent || 'not recorded'}; screen ${screen.width} x ${screen.height}`]
+    return [`Signed in person, hosted by ${host.name} <${host.email}> (${host.id}); identity attested by the host, not verified by Inkwell`, `Host sign-in: ${e.detail.signIn}; attestation: ${e.detail.method === 'government-photo-id' ? 'government photo ID' : 'personally known to me'} at ${stamp(e.at)}${client(e, t)}`, `Device (as reported by the browser): ${e.detail.userAgent || 'not recorded'}; screen ${screen.width} x ${screen.height}`]
   })
 }
 
 /** PREP-003: source is reported provenance, never a verified seal or provider assertion. */
-function stampLine(evidence: StampEvidence) {
+function stampLine(evidence: StampEvidence, t: Translation) {
   const { supplier } = evidence
   return `Stamp (${evidence.label}): ${evidence.mediaType === 'image/png' ? 'PNG' : 'JPEG'} SHA-256 ${evidence.sha256}, ${supplier.kind}${supplier.kind === 'sender/API prefill' ? ` (source: ${supplier.source}; read-only: ${supplier.readOnly ? 'yes' : 'no'})` : ''}; a supplied image, not a verified seal`
 }
 
 /** PREP-011: every placement is bound to the signing event and reported in page fractions. */
-function placedLines(envelope: Envelope, signer: number) {
+function placedLines(envelope: Envelope, signer: number, t: Translation) {
   const s = envelope.signers[signer]
   if (!envelope.freeForm || !s.signedAt) return []
   return envelope.fields.filter(field => field.signer === signer).map(field => {

@@ -1,9 +1,11 @@
+import { recipientLanguage } from './disclosure'
 import { recipientArtifact, recipientDocuments, remapCopyAudience } from './document-visibility'
 import { party as actingParty, appendEvent, clientEvidence, insist, now, object, randomCode, secret, sha256, text, type Client, type Envelope, type Env } from './model'
 import { atomic, commandWrite, commitEnvelope, getEnvelope, roleGuard, type Guard } from './storage'
 import { mailSuppressed } from './manual-invitations'
 import { insistAccess } from './members'
 import { readBlob } from './blobs'
+import { isSigningLanguage, type SigningLanguage } from './signing-language'
 import { normalizeRoutingRule } from './routing'
 import { envelopeArtifact } from './envelopes'
 import { copyWrite, dispatchMail } from './mail'
@@ -15,10 +17,10 @@ import type { CommandContext } from './envelopes'
  * The completed envelope keeps both files in the sender's account. With mail not set up nothing is sent or recorded. */
 export const copyLimit = 20, attachmentLimit = 10_000_000
 export type Delivery = 'link' | 'attachment'
-export interface Party { name: string; email: string; role: 'signer' | 'copy' }
+export interface Party { name: string; email: string; role: 'signer' | 'copy'; language?: SigningLanguage }
 /** Signers first, in their list order, then copy recipients; a party's index is its place in this list. */
 /** ROUTE-005: a group's copy goes to the member who signed for it, never to the other members. */
-export const parties = (envelope: Envelope): Party[] => [...envelope.signers.map((_, i) => ({ ...actingParty(envelope, i), role: 'signer' as const })), ...(envelope.copies ?? []).map(c => ({ ...c, role: 'copy' as const }))]
+export const parties = (envelope: Envelope): Party[] => [...envelope.signers.map((signer, i) => ({ ...actingParty(envelope, i), language: recipientLanguage(signer), role: 'signer' as const })), ...(envelope.copies ?? []).map(c => ({ ...c, role: 'copy' as const }))]
 
 /** ROUTE-001's "receives a copy" role: 0–20 people with no action link, each email distinct from every signer's.
  * ROUTE-003: before completion each may carry an include rule (validated against the fields by validateCopyRouting). */
@@ -29,7 +31,9 @@ export function chooseCopies(value: unknown, signers: { email: string }[], rules
     const c = object(item), email = text(c.email, 'the copy recipient email', 254).toLowerCase(), includeWhen = normalizeRoutingRule(c.includeWhen)
     insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Provide a valid copy recipient email.')
     insist(rules || !includeWhen, 'A completed copy sent after completion has no routing rule.')
-    return { name: text(c.name, 'the copy recipient name', 100), email, ...(includeWhen ? { includeWhen } : {}) }
+    const language = c.language
+    insist(language === undefined || isSigningLanguage(language), 'Choose English or Spanish for each copy recipient.')
+    return { ...(language ? { language } : {}), name: text(c.name, 'the copy recipient name', 100), email, ...(includeWhen ? { includeWhen } : {}) }
   })
   const emails = [...signers.map(s => s.email), ...copies.map(c => c.email)]
   insist(new Set(emails).size === emails.length, 'Each signer and copy recipient must use a different email.')
@@ -122,7 +126,7 @@ export async function copyContext(env: Env, token: string, request: Request): Pr
 }
 export function copyView(context: CopyContext) {
   const party = parties(context.envelope)[context.link.party]
-  return { title: context.envelope.title, completedAt: context.envelope.events.find(e => e.action === 'envelope.completed')?.at, recipient: { name: party.name, email: party.email, role: party.role }, verified: context.verified, ...(context.verified&&context.envelope.documents?{documents:recipientDocuments(context.envelope,context.link.party)}:{}) }
+  return { title: context.envelope.title, language: party.language ?? 'en', completedAt: context.envelope.events.find(e => e.action === 'envelope.completed')?.at, recipient: { name: party.name, email: party.email, role: party.role }, verified: context.verified, ...(context.verified&&context.envelope.documents?{documents:recipientDocuments(context.envelope,context.link.party)}:{}) }
 }
 const linkGuard = (context: CopyContext, extra: string, values: unknown[]): Guard => ({ sql: `EXISTS(SELECT 1 FROM iw_copy_links WHERE token_hash=? AND ${extra})`, values: [context.link.token_hash, ...values] })
 /** A six-digit code to the recipient's own mailbox: one a minute, ten per link, each valid for 10 minutes. */
