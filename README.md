@@ -165,19 +165,22 @@ provider delivery is claimed by this first seed round.
 
 ```sh
 rer install
-pnpm run test:api
-pnpm run typecheck
+rer run test:api
+rer run typecheck
 rer verify
 ```
 
 Stop dev before builds or verification. `rer verify` runs all partitions in
 [verification.json](verification.json), including the production Worker build,
-typecheck, API tests, runtime tests and Chromium journeys. Install the test
-browser with `pnpm exec playwright install chromium`, or set
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a compatible installed Chromium.
+typecheck, API tests, runtime tests and Chromium journeys. It then checks
+hosted output and hydration. The runner downloads Playwright's headless
+Chromium when needed. Install full Chromium with `pnpm exec playwright install chromium`
+for journeys that exercise the browser's print support. For a standalone journey, set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use a compatible installed Chromium.
 For a quick configuration check, run `rer check --profile first-party`.
 For a focused API test, run `node --test --test-name-pattern 'MANAGE-002' tests/api.test.mjs`
-with the pinned tools on PATH.
+with the pinned tools on PATH. Some cases share fixtures prepared by earlier
+tests in the same file. Include those cases in the filter or run the full file.
 See [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the CI partitions and test budget.
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see

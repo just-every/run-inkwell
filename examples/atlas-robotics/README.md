@@ -7,8 +7,8 @@ acceptance request from staying open across later commissioning visits.
 
 ## Run the example
 
-Use a fresh checkout for a separate local database and owner. From its root
-copy the example's public branding file into place, then start the seed:
+Use a fresh checkout for a separate local database and owner. Run these
+commands from its root to copy the example's branding and start the seed.
 
 ```sh
 cp examples/atlas-robotics/branding.json src/branding.json
@@ -17,16 +17,17 @@ rer dev
 
 Open the private `RER_OPEN` link on the same machine and finish setup. The
 installer uses the name and colour from the file and keeps its signing label.
-The workspace and sign-in show Atlas Robotics in blue. The recipient's
+The workspace and recipient header show Atlas Robotics in blue. The recipient's
 signing page says **Warehouse robot commissioning**.
 
-Configure the workspace with the values in [workspace.json](workspace.json):
+Configure the workspace with the values in [workspace.json](workspace.json).
 
 1. Open **Settings → Envelope defaults**. Set **Default expiry (days)** to
    **14** and save. Do this before creating the template.
 2. Open **Templates → New template**. Enter the sample template title and
-   upload a dummy commissioning PDF. Name the first role **Site lead** and
-   place a signature field for it. Under **Custom envelope fields**, add
+   upload a dummy commissioning PDF. Name the first role **Site lead**,
+   remove the second role and place a signature field for the site lead.
+   Under **Custom envelope fields**, add
    **Deployment site ID**, leave the value blank, and check **Required before
    preparing an envelope**. Fill **Email subject** and **Message to everyone**
    from the example and save the template.
@@ -45,7 +46,8 @@ database.
 
 ## Rehearse with a synthetic record
 
-With the example branding in place and dev stopped, run:
+With the example branding in place and dev stopped, build the Worker and run
+the rehearsal.
 
 ```sh
 rer build

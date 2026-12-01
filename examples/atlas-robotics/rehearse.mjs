@@ -55,8 +55,7 @@ try {
 
   await app.command('template.save', { ...document, ...template, roles: [{ role: 'Site lead', order: 1 }] })
   await page.getByRole('button', { name: 'Templates', exact: true }).click()
-  const templateRow = page.getByRole('listitem').filter({ hasText: template.title })
-  await templateRow.getByRole('button', { name: 'Use', exact: true }).click()
+  await page.getByRole('button', { name: `Use ${template.title}`, exact: true }).click()
   await page.getByLabel('Site lead name').fill(siteLead.name)
   await page.getByLabel('Site lead email').fill(siteLead.email)
   const [siteField] = template.customFields

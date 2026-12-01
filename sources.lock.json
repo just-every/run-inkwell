@@ -221,7 +221,7 @@
       "executable": false
     },
     "docs/adapt-inkwell.md": {
-      "sha256": "3c86459e27708668f31f05d1fb1a40f504797d82d9be7862f7abc4435b2ca0c9",
+      "sha256": "efe5727f18142490e2c43a2d5e1250c3fe8550cf2358dd88e7cceeea8a368986",
       "executable": false
     },
     "docs/agent-commands.md": {
@@ -337,11 +337,11 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "d9b53ea8b10a42d28dd5f8162957935b2ae6acb82adaf87f756689a5abebc3f0",
+      "sha256": "282e859beb4fed62c499cbb108f36f264f6281ccf09f60d5d01d266953add541",
       "executable": false
     },
     "examples/atlas-robotics/rehearse.mjs": {
-      "sha256": "e7d92e43b44b2852784229bb786b295e886ed5fa3b7b7ae25ad5bd2ba51099b8",
+      "sha256": "8a30046938dc8132ffb172228e2b88ef6381d571753a8bd6095b95f1d3118959",
       "executable": false
     },
     "examples/atlas-robotics/workspace.json": {
@@ -749,7 +749,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "1838433ce4543421546d5c335c40d25517a375c7baba154f03ca3eba871d0fea",
+      "sha256": "409bc5b2055604aadc23c87ea2ce7739c383cb03c6ecf2667155652e9d634ebd",
       "executable": false
     },
     "package.json": {
@@ -789,7 +789,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "429873202f46e777dc90150ee896a40ed7e34fe094ad8a68a23de20b21a8f701",
+      "sha256": "54edd71c0d0c9b26b79b8375859c98f3e926cd016aa7fcb66749f796304f0bb4",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -913,7 +913,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8214145b98c3235538de26d5f0ad7d664bd77a740c763da8332647b0b8ee2bb8",
+      "sha256": "bde2fc8ddacf2772c8c2ffdfde1c65397274160d480bd62d7effa70c8b190852",
       "executable": false
     },
     "RELEASE.json": {
@@ -929,7 +929,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7021637f4ecdd52ef6f662bfdd50c03415706caccb836a781c71ee462ac83446",
+      "sha256": "ecc9542b85cb211564f917d239c84fa483b17d06f1d6e949e2cf94b780ce40f6",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {

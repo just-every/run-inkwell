@@ -45,8 +45,8 @@ with exit 3 and a message naming the field.
 
 ## Recover a pinned tool download
 
-If rer cannot fetch pnpm but npm can reach its configured registry, install
-the same pin in a user-owned directory and put that binary on PATH:
+If rer cannot fetch pnpm but npm can reach its configured registry, use these
+commands to install the same pin in a user-owned directory and put it on PATH.
 
 ```sh
 npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
@@ -54,8 +54,8 @@ export PATH="$HOME/.local/bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$
 rer dev
 ```
 
-If rer also cannot retrieve the exact Node release, use npm to put the
-checkout's Node pin on PATH for the same command:
+If rer also cannot retrieve the exact Node release, run the same command
+with the checkout's Node pin from npm.
 
 ```sh
 npm exec --yes --package=node@22.20.0 -- rer dev
@@ -70,7 +70,8 @@ If setup reaches **Your application is running locally** and then reports
 that the same step failed, check for unreaped `workerd` or `esbuild` processes
 with `ps -eo ppid,state,comm`. A minimal container whose PID 1 does not reap
 exited children can make RER time out while stopping the temporary setup server.
-Start Docker containers with `--init`, or use Tini in an existing container:
+Start Docker containers with `--init` or use the following Tini command in an
+existing container.
 
 ```sh
 tini -s -- rer dev --foreground
@@ -132,15 +133,15 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when the machine's job slots are full or available memory is at or
+below 2 GiB. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
 the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and `rer preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and
+`rer preview` use their own server admission rules. The install and setup that
+`rer dev` runs for a fresh checkout still wait for a job slot.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
