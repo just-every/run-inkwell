@@ -58,12 +58,24 @@ test('Inbound agreements: authenticated forward selects the granted business-rol
   const config={approve:true,role:'Procurement signer',memberId:me.id,forwarder:'owner@harbour.example',returnTo:'vendor@clients.example',allowReturn:false}
   await h.post('/api/inkwell/inbound-grant',config,signer,403)
   let grant=(await h.post('/api/inkwell/inbound-grant',config)).value
+  await h.post('/api/inkwell/inbound-grant',undefined,'',401)
+  await h.post('/api/inkwell/inbound-grant',undefined,signer,403)
+  const bearer=(await h.command('agent.issue')).result.token
+  await h.post('/api/inkwell/inbound-grant',undefined,h.owner,403,{authorization:'Bearer '+bearer})
+  const savedGrant=(await h.post('/api/inkwell/inbound-grant',undefined)).value.grant
+  assert.ok(savedGrant.address===grant.address,'the owner can retrieve the existing forwarding address')
+  assert.equal(savedGrant.returnTo,undefined,'intake-only grants omit the return recipient')
   await h.post('/api/inkwell/mail/replies',{type:'email.received'},'',401)
   await receive(h,grant.address,'unknown@clients.example','Forwarded NDA',{attachment:bytes,status:403})
   const received=await receive(h,grant.address,'owner@harbour.example','Forwarded NDA',{attachment:bytes})
   await receive(h,grant.address,'owner@harbour.example','Forwarded NDA',{attachment:bytes,eventId:received.eventId,status:409})
   const list=(await h.post('/api/inkwell/envelopes',undefined,signer)).value.envelopes;assert.equal(list.length,1);const id=list[0].id,e=await envelope(h,id,signer)
   assert.equal(e.status,'prepared');assert.deepEqual(e.signers.map(s=>s.email),['procurement@harbour.example']);assert.equal(e.originalSha256,digest(bytes));assert.equal(e.events.find(e=>e.action==='agent.inbound_prepared').detail.role,'Procurement signer');assert.equal(await h.mail('procurement@harbour.example','Please sign:'),undefined);assert.equal(await h.mail('vendor@clients.example'),undefined)
+  const viewer=await h.invite('inbound-reader@harbour.example','member')
+  assert.equal((await envelope(h,id,viewer)).inboundAgreement,undefined)
+  const { receivedAt, ...origin } = e.inboundAgreement
+  assert.deepEqual(origin,{role:config.role,from:config.forwarder})
+  assert.ok(Number.isFinite(Date.parse(receivedAt)))
   await h.post('/api/inkwell/inbound-return',{id},h.owner,409)
   await h.command('envelope.approve',{id,eligible:true},signer)
   const opened=await h.post('/api/inkwell/commands',{command:'envelope.open_signing',input:{id},commandId:crypto.randomUUID()},signer),path='/api'+new URL(opened.value.result.signing.url).pathname;await h.agree(path,opened.cookie);await h.post(path+'/sign',{values:{'internal-signature':'procurement'},consent:true,commandId:crypto.randomUUID()},opened.cookie)

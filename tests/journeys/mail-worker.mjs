@@ -58,12 +58,16 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     }
     const ownerCookie = () => ({ name: owner.slice(0, owner.indexOf('=')), value: owner.slice(owner.indexOf('=') + 1), url: origin })
     const scheduled = async (at, cron = '17 * * * *') => { const result = await (await mf.getWorker()).scheduled({ scheduledTime: new Date(at), cron }); assert.equal(result.outcome, 'ok') }
-    const reply = async (invitation, from, text, autoSubmitted = '') => {
-      const messageId = crypto.randomUUID(), eventId = crypto.randomUUID(), timestamp = String(Math.floor(Date.now() / 1000))
-      inboundMessages.set(messageId, { id: messageId, from, to: [invitation.reply_to], subject: 'Re: Signing request', text, headers: { 'Auto-Submitted': autoSubmitted }, attachments: [], message_id: '<' + messageId + '@clients.example>' })
-      const body = JSON.stringify({ type: 'email.received', data: { email_id: messageId } })
-      return call('/api/inkwell/mail/replies', { body, headers: { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + createHmac('sha256', Buffer.from(inboundSecret, 'base64')).update(`${eventId}.${timestamp}.${body}`).digest('base64') } })
+    const receiveInbound = async (message, { eventId = crypto.randomUUID(), status = 200 } = {}) => {
+      const timestamp = String(Math.floor(Date.now() / 1000))
+      inboundMessages.set(message.id, message)
+      const body = JSON.stringify({ type: 'email.received', data: { email_id: message.id } })
+      return call('/api/inkwell/mail/replies', { body, status, headers: { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + createHmac('sha256', Buffer.from(inboundSecret, 'base64')).update(`${eventId}.${timestamp}.${body}`).digest('base64') } })
     }
-    return { db, logs: () => [...logs], smsMessages:()=>[...smsCaptured], origin, owner, ownerCookie, reply, call, command, mail, sent: () => [...captured], deliver, verify, scheduled, browser, close }
+    const reply = (invitation, from, text, autoSubmitted = '') => {
+      const id = crypto.randomUUID()
+      return receiveInbound({ id, from, to: [invitation.reply_to], subject: 'Re: Signing request', text, headers: { 'Auto-Submitted': autoSubmitted }, attachments: [], message_id: '<' + id + '@clients.example>' })
+    }
+    return { db, logs: () => [...logs], smsMessages:()=>[...smsCaptured], origin, owner, ownerCookie, reply, receiveInbound, call, command, mail, sent: () => [...captured], deliver, verify, scheduled, browser, close }
   } catch (error) { await close(); throw error }
 }

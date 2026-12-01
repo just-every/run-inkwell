@@ -9,7 +9,7 @@ import { prepareHubspotEnvelope } from './hubspot-envelope'
 import { getHubspotWriteback, retryHubspotWriteback } from './hubspot-writeback'
 import { hubspotSyncConfig, hubspotSyncProgress, hubspotSyncOperation } from './hubspot-sync'
 import { remoteImportJob } from './remote-import-jobs'
-import { configureInbound, informationView, requestInformation, returnInbound, informationArtifact } from './agent-workflows'
+import { configureInbound, inboundAgreementView, inboundGrantView, informationView, requestInformation, returnInbound, informationArtifact } from './agent-workflows'
 import { microsoftSource, microsoftReply } from './microsoft'
 import { previewRemoteImport, applyRemoteImport } from './remote-import'
 import { receiveGoogleReplies } from './google-replies'
@@ -221,7 +221,15 @@ api.get('/api/inkwell/envelopes',async c=>{const actor=await requireActor(c.req.
 // MANAGE-004: the envelope report over whole days in the account's zone, as JSON or as the same numbers in CSV.
 api.get('/api/inkwell/reports/envelopes',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json(await envelopeReport(c.env,actor,new URL(c.req.url).searchParams))})
 api.get('/api/inkwell/reports/envelopes.csv',async c=>{const actor=await requireActor(c.req.raw,c.env),report=await envelopeReport(c.env,actor,new URL(c.req.url).searchParams);return new Response(reportCsv(report),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="inkwell-envelopes-${report.from}-to-${report.to}.csv"`}})})
-api.get('/api/inkwell/envelopes/:id',async c=>{const actor=await requireActor(c.req.raw,c.env),envelope=await getEnvelope(c.env.DB,c.req.param('id')),access=await insistAccess(c.env,actor,envelope,'view'),timeline=await envelopeTimeline(c.env,envelope);return c.json({envelope:{...presentEnvelope(c.env,actor,envelope,access),...(mayShare(actor,envelope)?{shares:await listShares(c.env,envelope.id)}:{}),...timeline,messages:[...timeline.messages,...await smsMessages(c.env,envelope.id)]}})})
+api.get('/api/inkwell/envelopes/:id', async c => {
+ const actor = await requireActor(c.req.raw, c.env), envelope = await getEnvelope(c.env.DB, c.req.param('id'))
+ const access = await insistAccess(c.env, actor, envelope, 'view'), timeline = await envelopeTimeline(c.env, envelope)
+ const inboundAgreement = access === 'edit' ? await inboundAgreementView(c.env, actor, envelope) : undefined
+ return c.json({ envelope: { ...presentEnvelope(c.env, actor, envelope, access),
+  ...(mayShare(actor, envelope) ? { shares: await listShares(c.env, envelope.id) } : {}),
+  ...timeline, messages: [...timeline.messages, ...await smsMessages(c.env, envelope.id)], inboundAgreement,
+ } })
+})
 // TMPL-001: the templates this person may use (their own; owners and admins see all).
 // TMPL-002: with folders and shares, searched by name or tag (`q`) and by folder.
 api.get('/api/inkwell/templates',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await listTemplates(c.env,actor,new URL(c.req.url).searchParams))})
@@ -291,6 +299,7 @@ api.get('/api/inkwell/envelopes/:id/information/attachments/:attachment',async c
 api.get('/api/inkwell/envelopes/:id/information',async c=>c.json(await informationView(c.env,await requireActor(c.req.raw,c.env),await getEnvelope(c.env.DB,c.req.param('id')))))
 api.post('/api/inkwell/information',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await requestInformation(c.env,await requireActor(c.req.raw,c.env),await readJson(c.req.raw,4096)))})
 api.post('/api/inkwell/inbound-return',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await returnInbound(c.env,await requireActor(c.req.raw,c.env,['owner']),await readJson(c.req.raw,4096)))})
+api.get('/api/inkwell/inbound-grant', async c => c.json(await inboundGrantView(c.env, await requireActor(c.req.raw, c.env, ['owner']))))
 api.post('/api/inkwell/inbound-grant',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await configureInbound(c.env,await requireActor(c.req.raw,c.env,['owner']),await readJson(c.req.raw,4096)))})
 api.post('/api/inkwell/mail/replies',async c=>receiveFollowupReply(c.env,c.req.raw))
 api.post('/api/verify',async c=>c.json(await publicVerification(c.env,c.req.raw)))

@@ -2,7 +2,7 @@ import { mailbox, htmlText, authFailed } from './inbound-content'
 import { normalizeInbound, createResendAttachmentFetcher } from '../mail-inbound.server.mjs'
 import { operatorMail } from '../mail.server.mjs'
 import { appendEvent, id, insist, now, sha256, text, type Actor, type Env, type Envelope } from './model'
-import { atomic, commitEnvelope, getEnvelope, roleGuard, type Guard } from './storage'
+import { atomic, commitEnvelope, getEnvelope, memberRoleSql, roleGuard, type Guard } from './storage'
 import { insistAccess } from './members'
 import { blobWrites, readBlob, download } from './blobs'
 import { parsePdf } from './pdf'
@@ -12,13 +12,38 @@ import { dispatchMail, noticeWrite, htmlBody } from './mail'
 
 type Data = Record<string, any>
 type Capability = {id:string;envelope_id:string|null;kind:string;data:string;state:string}
+type InboundGrant = {
+ actor: Actor
+ role: string
+ member: { id: string; display_name: string; email: string; version: number }
+ forwarder: string
+ returnTo?: string
+ allowReturn: boolean
+ at: string
+}
+type InboundRecord = {
+ grant: string
+ role: string
+ source: string
+ providerMessageId: string
+ returnTo?: string
+ allowReturn: boolean
+ returned?: 'sending' | 'sent' | 'uncertain'
+ deliveryId?: string
+}
 async function capability(env:Env, key:string) {
  const secret=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.SESSION_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign'])
  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',secret,new TextEncoder().encode('inkwell-agent-workflow:'+key))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 }
 const address = async(env:Env,key:string)=>`agent+${await capability(env,key)}@${env.MAIL_INBOUND_DOMAIN}`
-function configured(env:Env) { insist(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM,'Configure authenticated inbound and outbound email first.',409) }
+const mailSetup = 'Configure authenticated inbound and outbound email first.'
+function inboundMailReady(env: Env) {
+ if (!env.MAIL_INBOUND_DOMAIN || !env.MAIL_INBOUND_SECRET || !env.MAIL_INBOUND_API_KEY || !env.MAIL_FROM || env.MAIL_PROVIDER === 'none') return false
+ try { return Boolean(operatorMail(env)) } catch { return false }
+}
+function configured(env:Env) { insist(env.MAIL_INBOUND_DOMAIN&&env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY&&operatorMail(env)&&env.MAIL_FROM,mailSetup,409) }
 function person(actor:Actor) { insist(!actor.agentId&&!actor.apiKeyId&&['owner','admin','sender'].includes(actor.role),'A current member must authorize this action.',403) }
+function inboundOwner(actor: Actor, message: string) { person(actor); insist(actor.role === 'owner', message, 403) }
 async function attachmentRows(env:Env,eid:string) { return(await env.DB.prepare('SELECT data FROM iw_agent_attachments WHERE envelope_id=? ORDER BY rowid').bind(eid).all<{data:string}>()).results.map(r=>JSON.parse(r.data)) }
 function draft(e:Envelope) { insist(!e.testMode&&!e.imported&&e.status==='prepared'&&e.internalApproval?.state!=='pending'&&Date.parse(e.expiresAt)>Date.now(),'Use an unlocked, unexpired native draft.',409) }
 function email(value:unknown) { const result=text(value,'an email address',254).toLowerCase();insist(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(result),'Use one email address.');return result }
@@ -47,14 +72,48 @@ export async function requestInformation(env:Env,actor:Actor,input:Data) {
  await env.DB.prepare('UPDATE iw_agent_requests SET state=? WHERE id=?').bind(state,key).run()
  return {id:before.id,requestId:key,state}
 }
+const eligibleSigner = `(o.role IN ('owner','admin') OR (o.role='member' AND ${memberRoleSql('o.id')}='sender'))`
+function signerGuard(member: InboundGrant['member']): Guard {
+ return { sql: `EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.version=? AND o.status='active' AND ${eligibleSigner})`, values: [member.id, member.version] }
+}
+
+export async function inboundGrantView(env: Env, actor: Actor) {
+ inboundOwner(actor, 'Only the owner can view the inbound agreement grant.')
+ const mailReady = inboundMailReady(env)
+ const cap = await env.DB.prepare("SELECT id,data,token_hash FROM iw_agent_work_caps WHERE kind='inbound' AND state='active'").first<{ id: string; data: string; token_hash: string }>()
+ if (!cap) return { mailReady, grant: null }
+ const grant: InboundGrant = JSON.parse(cap.data)
+ const token = mailReady ? await capability(env, cap.id) : null
+ return {
+  mailReady,
+  grant: {
+   address: token && await sha256(token) === cap.token_hash ? `agent+${token}@${env.MAIL_INBOUND_DOMAIN}` : null,
+   role: grant.role,
+   signer: grant.member.display_name,
+   signerEmail: grant.member.email,
+   forwarder: grant.forwarder,
+   returnTo: grant.allowReturn ? grant.returnTo : undefined,
+  },
+ }
+}
 export async function configureInbound(env:Env,actor:Actor,input:Data) {
- person(actor);insist(actor.role==='owner','Only the owner grants inbound agreement handling.',403);configured(env)
- if(input.revoke){await atomic(env.DB,[roleGuard(actor,['owner'])],[env.DB.prepare("UPDATE iw_agent_work_caps SET state='revoked' WHERE kind='inbound'")]);return{revoked:true}}
- insist(input.approve===true,'Explicitly grant inbound preparation.');const role=text(input.role,'a business signing role',100),memberId=text(input.memberId,'an internal signer'),forwarder=email(input.forwarder),returnTo=email(input.returnTo)
- const member=await env.DB.prepare("SELECT id,display_name,email,version FROM oa_operators o WHERE id=? AND status='active' AND (role IN ('owner','admin') OR (role='member' AND COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=o.id),'viewer')='sender'))").bind(memberId).first<Data>();insist(member,'Choose an active internal signer with sender authority.')
- const key=id(),data={actor:{...actor,sessionId:undefined},role,member,forwarder,returnTo,allowReturn:input.allowReturn===true,at:now()}
- await atomic(env.DB,[roleGuard(actor,['owner'])],[env.DB.prepare("UPDATE iw_agent_work_caps SET state='revoked' WHERE kind='inbound'"),env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,kind,data) VALUES(?,?,?,?)').bind(key,await sha256(await capability(env,key)),'inbound',JSON.stringify(data))])
- return {grantId:key,address:await address(env,key),role,memberId,allowReturn:data.allowReturn}
+ inboundOwner(actor, 'Only the owner grants inbound agreement handling.')
+ const revoke = env.DB.prepare("UPDATE iw_agent_work_caps SET state='revoked' WHERE kind='inbound' AND state='active'")
+ const owner = roleGuard(actor, ['owner'])
+ if (input.revoke === true) {
+  await atomic(env.DB, [owner], [revoke])
+  return { revoked: true }
+ }
+ insist(inboundMailReady(env), mailSetup, 409)
+ insist(input.approve === true, 'Explicitly grant inbound preparation.')
+ const role = text(input.role, 'a business signing role', 100), memberId = text(input.memberId, 'an internal signer')
+ const forwarder = email(input.forwarder), allowReturn = input.allowReturn === true
+ const returnTo = allowReturn || input.returnTo !== undefined ? email(input.returnTo) : undefined
+ const member = await env.DB.prepare(`SELECT id,display_name,email,version FROM oa_operators o WHERE id=? AND status='active' AND ${eligibleSigner}`).bind(memberId).first<InboundGrant['member']>()
+ insist(member, 'Choose an active internal signer with sender authority.')
+ const key = id(), data: InboundGrant = { actor: { ...actor, sessionId: undefined }, role, member, forwarder, returnTo, allowReturn, at: now() }
+ await atomic(env.DB, [owner, signerGuard(member)], [revoke, env.DB.prepare('INSERT INTO iw_agent_work_caps(id,token_hash,kind,data) VALUES(?,?,?,?)').bind(key, await sha256(await capability(env,key)), 'inbound', JSON.stringify(data))])
+ return { grantId: key, address: await address(env, key), role, memberId, allowReturn }
 }
 export async function receiveAgentMessage(env:Env,eventId:string,emailId:string,message:Data):Promise<boolean> {
  const addresses=(message.to??[]) as string[],tokens=addresses.map(a=>mailbox(a,true)?.match(/^agent\+([A-Za-z0-9_-]{43})@(.+)$/)).filter(Boolean)
@@ -95,9 +154,11 @@ export async function receiveAgentMessage(env:Env,eventId:string,emailId:string,
  }else{
   const guard=roleGuard(actor,['owner']);insist(await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first(),'The inbound owner no longer has authority.',403)
   insist(attachments.length===1&&attachments[0].type==='application/pdf','Forward one PDF agreement.',400)
-  const member=data.member,live=await env.DB.prepare("SELECT 1 FROM oa_operators o WHERE id=? AND version=? AND status='active' AND (role IN ('owner','admin') OR (role='member' AND COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=o.id),'viewer')='sender'))").bind(member.id,member.version).first();insist(live,'The configured business-role signer is no longer eligible.',403)
+  const member: InboundGrant['member'] = data.member
+  const signer = signerGuard(member)
+  insist(await env.DB.prepare(`SELECT 1 WHERE ${signer.sql}`).bind(...signer.values).first(), 'The configured business-role signer is no longer eligible.', 403)
   // A separate human reviews placement and eligibility through the ordinary native send door.
-  const result=await prepareEnvelope(env,{actor,commandId:'inbound:'+eventId,fingerprint:await sha256(emailId),guards:[capGuard,{sql:"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND status='active')",values:[member.id,member.version]}],preparedWrites:async envelope=>{
+  const result=await prepareEnvelope(env,{actor,commandId:'inbound:'+eventId,fingerprint:await sha256(emailId),guards:[capGuard,signer],preparedWrites:async envelope=>{
    await appendEvent(envelope,'agent.inbound_prepared','agent:inbound',{role:data.role,signer:member.id,source:replyId,originalSha256:envelope.originalSha256})
    return [receipt,messageReceipt,env.DB.prepare('INSERT INTO iw_followup_replies VALUES(?,?,?,?)').bind(replyId,envelope.id,0,JSON.stringify(reply)),env.DB.prepare('INSERT INTO iw_agent_inbound VALUES(?,?)').bind(envelope.id,JSON.stringify({grant:cap.id,role:data.role,source:replyId,providerMessageId:emailId,returnTo:data.returnTo,allowReturn:data.allowReturn})),env.DB.prepare('INSERT INTO iw_shares(envelope_id,operator_id,access,granted_by,granted_at) VALUES(?,?,?,?,?)').bind(envelope.id,member.id,'edit',actor.id,at),noticeWrite(env.DB,envelope,0,member.email,'Inbound agreement prepared','An agreement is ready for human review in Inkwell. No invitation has been sent.')]
   }}, {title:scrub(String(message.subject??'Inbound agreement').slice(0,100))||'Inbound agreement',filename:'inbound-agreement.pdf',pdfBase64:btoa(Array.from(normalized.attachments[0].content,b=>String.fromCharCode(b)).join('')),signers:[{name:member.display_name,email:member.email}],fields:[{id:'internal-signature',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.8,width:.4,height:.06}]})
@@ -106,18 +167,58 @@ export async function receiveAgentMessage(env:Env,eventId:string,emailId:string,
  return true
 }
 
+async function inboundRecord(env: Env, envelopeId: string) {
+ const row = await env.DB.prepare('SELECT data FROM iw_agent_inbound WHERE envelope_id=?').bind(envelopeId).first<{ data: string }>()
+ return row ? JSON.parse(row.data) as InboundRecord : undefined
+}
+
+async function returnGrant(env: Env, record: InboundRecord) {
+ const cap = await env.DB.prepare("SELECT data FROM iw_agent_work_caps WHERE id=? AND kind='inbound' AND state='active'").bind(record.grant).first<{ data: string }>()
+ const grant: InboundGrant | undefined = cap ? JSON.parse(cap.data) : undefined
+ return grant?.allowReturn === true && record.returnTo && grant.returnTo === record.returnTo ? grant : undefined
+}
+
+type ReturnState = 'waiting' | 'not_allowed' | 'inactive' | 'mail_unavailable' | 'ready' | NonNullable<InboundRecord['returned']>
+export type InboundAgreement = {
+ role: string
+ from?: string
+ receivedAt?: string
+ executedReturn?: { state: ReturnState; to?: string }
+}
+
+/** Envelope detail discloses only origin metadata to current editors and return details to the owner. */
+export async function inboundAgreementView(env: Env, actor: Actor, envelope: Envelope): Promise<InboundAgreement | undefined> {
+ const record = await inboundRecord(env, envelope.id)
+ if (!record) return
+ const reply = await env.DB.prepare("SELECT json_extract(data,'$.headers.from') AS sender,json_extract(data,'$.receivedAt') AS received_at FROM iw_followup_replies WHERE id=? AND envelope_id=?").bind(record.source, envelope.id).first<{ sender: string; received_at: string }>()
+ const origin = { role: record.role, from: reply?.sender, receivedAt: reply?.received_at }
+ if (actor.role !== 'owner') return origin
+ let state: ReturnState
+ if (record.returned) state = record.returned
+ else if (!record.allowReturn) state = 'not_allowed'
+ else if (!await returnGrant(env, record)) state = 'inactive'
+ else if (envelope.status !== 'completed') state = 'waiting'
+ else state = inboundMailReady(env) ? 'ready' : 'mail_unavailable'
+ return { ...origin, executedReturn: { state, to: record.allowReturn ? record.returnTo : undefined } }
+}
+
 /** Explicit owner action under a still-live grant; claim once before contacting the provider. */
 export async function returnInbound(env:Env,actor:Actor,input:Data) {
- person(actor);insist(actor.role==='owner','Only the owner may return an inbound executed record.',403)
- configured(env);const before=await getEnvelope(env.DB,text(input.id,'an envelope ID'));insist(before.status==='completed','Complete the agreement before returning it.',409)
- const row=await env.DB.prepare('SELECT data FROM iw_agent_inbound WHERE envelope_id=?').bind(before.id).first<{data:string}>();insist(row,'This is not an inbound agreement.',404)
- const record:Data=JSON.parse(row.data);insist(record.allowReturn===true,'The grant does not allow returning an executed copy.',403);insist(!record.returned,'The return was already claimed; inspect delivery before taking further action.',409)
- const cap=await env.DB.prepare("SELECT data FROM iw_agent_work_caps WHERE id=? AND state='active'").bind(record.grant).first<{data:string}>();insist(cap,'The return grant is revoked or was not restored.',403)
- const grant=JSON.parse(cap.data),after=structuredClone(before);insist(grant.allowReturn===true&&grant.returnTo===record.returnTo,'The return grant changed.',403)
+ inboundOwner(actor, 'Only the owner may return an inbound executed record.')
+ insist(inboundMailReady(env), mailSetup, 409)
+ const before = await getEnvelope(env.DB, text(input.id, 'an envelope ID'))
+ insist(before.status === 'completed', 'Complete the agreement before returning it.', 409)
+ const record = await inboundRecord(env, before.id)
+ insist(record, 'This is not an inbound agreement.', 404)
+ insist(record.allowReturn === true, 'The grant does not allow returning an executed copy.', 403)
+ insist(!record.returned, 'The return was already claimed; inspect delivery before taking further action.', 409)
+ const grant = await returnGrant(env, record)
+ insist(grant?.returnTo, 'The return grant is inactive or was not restored.', 403)
+ const after = structuredClone(before)
  const signed=await readBlob(env.DB,before.id,'signed',before.signedSha256),certificate=await readBlob(env.DB,before.id,'certificate',before.certificateSha256),deliveryId=id()
  await appendEvent(after,'agent.inbound_return_claimed',actor.id,{grant:record.grant,delivery:deliveryId,agent:'deterministic v1'})
  await commitEnvelope(env,before,after,actor,[env.DB.prepare('UPDATE iw_agent_inbound SET data=? WHERE envelope_id=?').bind(JSON.stringify({...record,returned:'sending',deliveryId}),before.id)],[roleGuard(grant.actor,['owner']),{sql:"EXISTS(SELECT 1 FROM iw_agent_work_caps WHERE id=? AND state='active')",values:[record.grant]}])
- let outcome='uncertain';try{const result=await operatorMail(env)!.send({deliveryId,from:env.MAIL_FROM!,to:[record.returnTo],subject:'Executed agreement: '+before.title,text:'The executed agreement and certificate are attached.',html:'<p>The executed agreement and certificate are attached.</p>',headers:{},...{attachments:[{filename:'executed-agreement.pdf',contentType:'application/pdf',content:signed},{filename:'certificate.pdf',contentType:'application/pdf',content:certificate}]}});if(['accepted','development'].includes(result.status))outcome='sent'}catch{}
+ let outcome='uncertain';try{const result=await operatorMail(env)!.send({deliveryId,from:env.MAIL_FROM!,to:[grant.returnTo],subject:'Executed agreement: '+before.title,text:'The executed agreement and certificate are attached.',html:'<p>The executed agreement and certificate are attached.</p>',headers:{},...{attachments:[{filename:'executed-agreement.pdf',contentType:'application/pdf',content:signed},{filename:'certificate.pdf',contentType:'application/pdf',content:certificate}]}});if(['accepted','development'].includes(result.status))outcome='sent'}catch{}
  await env.DB.prepare('UPDATE iw_agent_inbound SET data=? WHERE envelope_id=?').bind(JSON.stringify({...record,returned:outcome,deliveryId}),before.id).run()
  return{id:before.id,outcome}
 }
