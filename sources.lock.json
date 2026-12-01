@@ -361,7 +361,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3649f3461fbf1bc3cb2ca5362683739f17411a9414822ae4e7847bbdd7618794",
+      "sha256": "38b052ac1f63f44398ccef6c38306de30d3b1acb94495198ca728a99b7086c4f",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -2245,7 +2245,7 @@
       "executable": false
     },
     "src/inkwell/imports/auth.ts": {
-      "sha256": "a9bb931411ec040f6d10675fc1183044c2e4702745af4c0ea422286b5f5f22cb",
+      "sha256": "df621ed1086aab4ca5db2d7a0f2abfb70bff8c9412a8476234d104181213a5e8",
       "executable": false
     },
     "src/inkwell/imports/index.ts": {
@@ -6049,7 +6049,7 @@
       "executable": false
     },
     "tests/import-retention.test.mjs": {
-      "sha256": "fa683a71ba4711221fa863c95e0824d718923634ca7bc177d94e3a5f75f195cd",
+      "sha256": "5a3df0e8dd5e13d767a4a842ba1f1f938aaf5e343e3f6e7bbabe0d80a5fa6e47",
       "executable": false
     },
     "tests/in-person.test.mjs": {
