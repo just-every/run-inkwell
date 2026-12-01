@@ -17,7 +17,8 @@ export const journeyGroups = [[
  "tests/journeys/sms.mjs",
  "tests/journeys/chest.mjs",
  "tests/journeys/deal-draft.mjs",
- "tests/journeys/approved-revision.mjs"
+ "tests/journeys/approved-revision.mjs",
+ "tests/journeys/oauth.mjs"
 ], [
  "tests/journeys/accessible-signing.mjs",
  "tests/journeys/mobile-sending.mjs",

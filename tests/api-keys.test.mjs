@@ -75,7 +75,8 @@ keyLifecycle('API-001: fresh owners/admins mint bound expiring keys once; secret
   } finally { await h.close() }
 })
 
-test('API-001: scopes and live record access constrain HTTP clients; draft preparation is idempotent per key and never sends, even with a browser cookie', async () => {
+const keyOperations = testVariants(test, 'API-001: API key scopes, live record access and sending')
+keyOperations('API-001: scopes and live record access constrain HTTP clients; draft preparation is idempotent per key and never sends, even with a browser cookie', async () => {
   const h = await harness()
   try {
     const sam = await sender(h, 'sam.client@harbour.example'), other = await sender(h, 'other.client@harbour.example')
@@ -223,7 +224,7 @@ keyLifecycle('API-001: scope changes and revokes apply to the next call; rotatio
 })
 
 
-test('API-001 and SEND-001: OpenAPI clients send only with explicit key scope and autonomous policy, with atomic creation, live deferred fences and fresh human recovery',async()=>{
+keyOperations('API-001 and SEND-001: OpenAPI clients send only with explicit key scope and autonomous policy, with atomic creation, live deferred fences and fresh human recovery',async()=>{
  const h=await harness()
  try {
   const owner=await actor(h),sam=await sender(h,'send.api@harbour.example'),key=await mint(h,sam.id,['envelopes:read','artifacts:read','envelopes:prepare','envelopes:send','envelopes:manage'])
@@ -334,7 +335,7 @@ keyLifecycle('API-001: hourly 30/7-day warnings name only key metadata and retai
 })
 
 
-test('API-001: template clients preserve pinned fields and prefill, enforce live use access and hold stale template revisions',async()=>{
+keyOperations('API-001: template clients preserve pinned fields and prefill, enforce live use access and hold stale template revisions',async()=>{
  const h=await harness()
  try {
   const sam=await sender(h,'template.api@harbour.example'),other=await sender(h,'other.template.api@harbour.example'),definition=await draft('Pinned API template')

@@ -51,6 +51,13 @@ import { commentView, memberCommentParticipant, signerCommentParticipant, writeC
 import { setFollowup, resumeFollowup, followupView } from './followup-store'
 import { receiveFollowupReply } from './followup-inbound'
 import { apiOpenApi } from './api-openapi'
+import { apiCredentialLabel } from './api-command'
+import {
+  authenticateOAuthAccess, beginOAuthConsent, disableOAuthClient, disconnectOAuthGrant, finishOAuthConsent,
+  oauthAppsPath, oauthAuthorization, oauthAuthorizePath, oauthConnections, oauthRevoke, oauthRevokePath,
+  oauthRoles, oauthSignInReturnTo, oauthToken, oauthTokenPath, readOAuthForm, registerOAuthClient,
+} from './oauth'
+import { oauthAppsPage, oauthConsentPage, oauthPageError } from './oauth-pages'
 import { apiCommandActor, apiKeyContext, authenticateApiKey, changeApiKey, listApiKeys, type ApiScope } from './api-keys'
 import { admitApiRequest, ApiRateLimit } from './api-limits'
 import { saveSendPolicyScope, sendPolicyScopes, encodedScope, principalScopes, senderPermissions } from './send-policy-scopes'
@@ -120,19 +127,30 @@ api.use('*',async(c,next)=>{
   const session=memberRoute?await operatorAuth(native).getSession(c.req.raw):null
   c.env={...native,DB:withAuditDatabase(native.DB,session?.operator.id??{kind:'system',id:'authentication'})}
  }
- await next();c.header('cache-control','no-store');c.header('referrer-policy','no-referrer');c.header('x-content-type-options','nosniff')
+ await next()
+ c.header('cache-control','no-store')
+ if (!c.res.headers.has('referrer-policy')) c.header('referrer-policy','no-referrer')
+ c.header('x-content-type-options','nosniff')
 })
-// COMPLY-002: a successful API-key request counts for its bound member; failed requests do not.
+// COMPLY-002: only successful client requests count for the bound member.
 // The outer compliance dispatcher retains fixed-schema logs without credentials, URLs or document content.
 api.use('/api/v1/*', async (c, next) => {
-  if(new URL(c.req.url).pathname!=='/api/v1/openapi.json'){const actor=await authenticateApiKey(c.req.raw,c.env);c.env={...c.env,DB:withAuditDatabase(runtimeBindings(c.env).DB,`api-key:${actor.apiKeyId}`)};await admitApiRequest(c.env,actor.apiKeyId!)}
+  if (c.req.path !== '/api/v1/openapi.json') {
+    const actor = await authenticateApiClient(c.req.raw, c.env)
+    c.env = { ...c.env, DB: withAuditDatabase(runtimeBindings(c.env).DB, apiCredentialLabel(actor)!) }
+    await admitApiRequest(c.env, actor.oauth?.grantId ?? actor.apiKeyId!)
+  }
   await next()
   const principal = c.get('apiPrincipal')
   if (principal && c.res.status < 400) await c.env.DB.prepare(`INSERT INTO iw_member_access(operator_id,last_access_at) VALUES(?,?)
     ON CONFLICT(operator_id) DO UPDATE SET last_access_at=MAX(iw_member_access.last_access_at,excluded.last_access_at)`).bind(principal, new Date().toISOString()).run()
 })
+function authenticateApiClient(request: Request, env: Bindings, scope?: ApiScope) {
+  const header = request.headers.get('authorization') ?? ''
+  return header.startsWith('Bearer iwa_') ? authenticateOAuthAccess(header, env, scope) : authenticateApiKey(request, env, scope)
+}
 async function apiClient(c: Context<ApiContext>, scope: ApiScope) {
-  const actor = await authenticateApiKey(c.req.raw, c.env, scope)
+  const actor = await authenticateApiClient(c.req.raw, c.env, scope)
   c.set('apiPrincipal', actor.id); return actor
 }
 api.use('/api/embed/*',async(c,next)=>{const response=await embedResponse(c.req.raw,c.env,async(request,scope)=>await api.fetch(request,scope,c.executionCtx));if(response)return response;await next()})
@@ -392,6 +410,74 @@ api.post('/api/inkwell/bulk/:id/correct-row',async c=>{
   return c.json(await correctBulkRow(c.env,actor,c.req.param('id'),await readJson(c.req.raw,262144)))
 })
 for(const step of ['approve','process','save-list'] as const)api.post(`/api/inkwell/bulk/:id/${step}`,async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']),body=await readJson(c.req.raw,4096),key=c.req.param('id');return c.json(await(step==='approve'?approveBulk(c.env,actor,key,body.eligible,body.revision):step==='process'?processBulk(c.env,actor,key):saveBulkList(c.env,actor,key,body.name)))})
+// OAuth uses native member sessions for browser decisions and no ambient authority for token requests.
+function oauthSignIn(c: Context<ApiContext>, returnTo: string) {
+  return c.redirect('/signin?' + new URLSearchParams({ returnTo }), 303)
+}
+
+async function oauthBrowserPage(c: Context<ApiContext>, title: string, run: () => Promise<Response>) {
+  try {
+    insist(new URL(c.req.url).origin === new URL(c.env.AUTH_ORIGIN).origin, 'Use this installation’s own address.', 403)
+    return await run()
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    if (error.status === 401 && c.req.method === 'GET') {
+      const url = new URL(c.req.url)
+      return oauthSignIn(c, url.pathname + url.search)
+    }
+    return oauthPageError(title, error.message, error.status)
+  }
+}
+
+api.get(oauthAuthorizePath, c => oauthBrowserPage(c, 'Connect an app', async () => {
+  const url = new URL(c.req.url)
+  insist((url.pathname + url.search).length <= 2048, 'This authorization request is too long.')
+  const authorization = await oauthAuthorization(c.env, url.searchParams)
+  const actor = await requireActor(c.req.raw, c.env, oauthRoles).catch(error => {
+    if (error instanceof Refusal && error.status === 401) return null
+    throw error
+  })
+  if (!actor) return oauthSignIn(c, oauthSignInReturnTo(authorization))
+  const consentId = await beginOAuthConsent(c.env, actor, authorization)
+  return oauthConsentPage(actor, authorization, consentId)
+}))
+api.post(oauthAuthorizePath, c => oauthBrowserPage(c, 'Connect an app', async () => {
+  sameOrigin(c.req.raw, c.env)
+  const actor = await requireActor(c.req.raw, c.env, oauthRoles)
+  const location = await finishOAuthConsent(c.env, actor, await readOAuthForm(c.req.raw))
+  return c.redirect(location, 303)
+}))
+api.get(oauthAppsPath, c => oauthBrowserPage(c, 'Connected apps', async () => {
+  const actor = await requireActor(c.req.raw, c.env)
+  return oauthAppsPage(await oauthConnections(c.env, actor))
+}))
+api.post(oauthAppsPath, c => oauthBrowserPage(c, 'Connected apps', async () => {
+  sameOrigin(c.req.raw, c.env)
+  const actor = await requireActor(c.req.raw, c.env)
+  const form = await readOAuthForm(c.req.raw), target = form.get('id') ?? ''
+  switch (form.get('action')) {
+    case 'register': await registerOAuthClient(c.env, actor, form); break
+    case 'disable': await disableOAuthClient(c.env, actor, target); break
+    case 'disconnect': await disconnectOAuthGrant(c.env, actor, target); break
+    default: throw new Refusal('Choose a connected-app action.')
+  }
+  return c.redirect(oauthAppsPath, 303)
+}))
+
+async function oauthProtocol(c: Context<ApiContext>, run: () => Promise<Response>) {
+  c.header('pragma', 'no-cache')
+  try { return await run() }
+  catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    return c.json({ error: error.code ?? 'invalid_request', error_description: error.message }, error.status === 413 ? 413 : 400)
+  }
+}
+api.post(oauthTokenPath, c => oauthProtocol(c, async () => c.json(await oauthToken(c.req.raw, c.env))))
+api.post(oauthRevokePath, c => oauthProtocol(c, async () => {
+  await oauthRevoke(c.req.raw, c.env)
+  return c.body(null, 200)
+}))
+
 api.get('/api/v1/openapi.json', c => c.json(apiOpenApi))
 // API-001: key management is a member-session door; bearer credentials never borrow a browser session.
 async function keyManager(request: Request, env: Bindings) {
@@ -411,8 +497,8 @@ for (const action of ['rotate', 'scopes', 'revoke'] as const) api.post(`/api/ink
   const actor = await keyManager(c.req.raw, c.env), body = await readJson(c.req.raw, 8192)
   return c.json(await changeApiKey(c.env, await apiKeyContext(c.req.raw, actor, body), action, { ...body, id: c.req.param('id') }))
 })
-api.use('/api/v1/envelopes/:id/*',async(c,next)=>{apiMode(await authenticateApiKey(c.req.raw,c.env),await getEnvelope(c.env.DB,c.req.param('id')));await next()})
-api.use('/api/v1/envelopes/:id',async(c,next)=>{apiMode(await authenticateApiKey(c.req.raw,c.env),await getEnvelope(c.env.DB,c.req.param('id')));await next()})
+api.use('/api/v1/envelopes/:id/*',async(c,next)=>{apiMode(await authenticateApiClient(c.req.raw,c.env),await getEnvelope(c.env.DB,c.req.param('id')));await next()})
+api.use('/api/v1/envelopes/:id',async(c,next)=>{apiMode(await authenticateApiClient(c.req.raw,c.env),await getEnvelope(c.env.DB,c.req.param('id')));await next()})
 // Public API credentials use only Authorization: Bearer, with no cookie fallback or ambient browser authority.
 api.get('/api/v1/envelopes', async c => c.json(await searchEnvelopes(c.env, await apiClient(c, 'envelopes:read'), new URL(c.req.url).searchParams)))
 api.get('/api/v1/envelopes/:id', async c => {

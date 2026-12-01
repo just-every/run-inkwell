@@ -1,8 +1,9 @@
 import { encodedScope, principalScopes, senderPermissions, sendingRole, sendPolicyScopes, templatesOnlyRefusal } from './send-policy-scopes'
-import { canonical, insist, now, Refusal, sha256, text, type Env, type Envelope } from './model'
+import { canonical, insist, now, Refusal, sha256, text, type Env, type Envelope, type SendCredential } from './model'
 import { atomic, commandWrite, roleGuard, memberRoleSql, type Guard } from './storage'
 import { usesOnlyTemplates } from './template-record.mjs'
 import type { CommandContext } from './envelopes'
+import { oauthSendCredential } from './oauth-authority'
 
 /** ADMIN-004 / SEND-001: per-source, versioned send policies at the account scope. A policy says whether a source may send
  * (`off`, `person` = with the sending person's eligibility confirmation, `autonomous` = with no per-envelope human
@@ -15,7 +16,7 @@ export type SendMode = 'off' | 'person' | 'autonomous'
 export interface SendPolicy { scope: 'account' | 'group' | 'profile'; scopeId?: string; source: SendSource; mode: SendMode; templates: string[] | null; requireInternalApproval: boolean; deferredRelease: boolean; version: number; actor: string | null; at: string | null; reason: string | null }
 export interface SendPolicyVersion extends SendPolicy { before: Pick<SendPolicy, 'mode' | 'templates' | 'requireInternalApproval' | 'deferredRelease' | 'version'> }
 /** What an envelope records about the policy that allowed it: the source, who the send is for, and each contributing policy version. */
-export interface SendPolicyRecord { source: SendSource; mode: SendMode; principal: string; credential: { kind: 'api_key' | 'web_form' | 'hubspot' | 'salesforce'; id: string; version: number; memberVersion: number } | null; policies: { scope: 'account' | 'group' | 'profile'; scopeId?: string; version: number }[]; templates: string[] | null; requireInternalApproval: boolean; deferredRelease: boolean; fingerprint: string }
+export interface SendPolicyRecord { source: SendSource; mode: SendMode; principal: string; credential: (SendCredential & { version: number; memberVersion: number }) | null; policies: { scope: 'account' | 'group' | 'profile'; scopeId?: string; version: number }[]; templates: string[] | null; requireInternalApproval: boolean; deferredRelease: boolean; fingerprint: string }
 export interface SendDecision { allowed: boolean; code?: string; reason?: string; requiresApproval: boolean; record: SendPolicyRecord; fence: Guard; versionFence: Guard }
 export const sourceLabel: Record<SendSource, string> = { ad_hoc: 'ad hoc', template: 'template', bulk: 'bulk', web_form: 'web form', api: 'API', integration: 'HubSpot integration', microsoft: 'Microsoft 365', salesforce: 'Salesforce integration' }
 /** Opt-in defaults: the person-based sources start with the person's confirmation, every other source starts off. */
@@ -98,6 +99,7 @@ async function sendCredential(env: Env, envelope: Envelope, principal: string) {
  if(!origin)return {record:null,active:true,guard:{sql:'1=1',values:[]} as Guard}
  if(origin.credential.kind==='salesforce'){const {salesforceSendCredential}=await import('./salesforce-envelope-authority');return salesforceSendCredential(env,origin.credential.id,principal)}
  if(origin.credential.kind==='hubspot'){const {hubspotSendCredential}=await import('./hubspot-envelope-authority');return hubspotSendCredential(env,origin.credential.id,principal)}
+ if(origin.credential.kind==='oauth_grant')return oauthSendCredential(env,origin.credential.id,principal)
  if(origin.credential.kind==='web_form'){const {formCredential}=await import('./web-forms');return formCredential(env,origin.credential.id,principal)}
  const row=await env.DB.prepare('SELECT id,version,member_version FROM iw_api_keys WHERE id=?').bind(origin.credential.id).first<{id:string;version:number;member_version:number}>()
  const guard:Guard={sql:`EXISTS(SELECT 1 FROM iw_api_keys k JOIN oa_operators o ON o.id=k.member_id AND o.version=k.member_version WHERE k.id=? AND k.version=? AND k.member_id=? AND o.status='active' AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND k.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND CASE WHEN o.role='member' THEN ${memberRoleSql('o.id')} ELSE o.role END=k.member_role AND k.member_role IN ('owner','admin','sender') AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='envelopes:send')) AND ?=?`,values:[origin.credential.id,row?.version??-1,principal,now(),origin.principal,principal]}

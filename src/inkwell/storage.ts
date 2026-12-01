@@ -4,6 +4,7 @@ import { insist, Refusal, id, type Actor, type Env, type Envelope } from './mode
 import { noticeWrites } from './notices'
 import { admittedFactorSql } from '../modules/operator-auth-two-factor/store.mjs'
 import { agreementEventWrite } from './door/agreement-events'
+import { oauthAccessGuard } from './oauth-authority'
 export interface Guard { sql: string; values: unknown[] }
 /** A Base member's Inkwell role (ACCESS-001): sender or viewer, viewer when none was chosen. */
 export const memberRoleSql = (operator: string) => `COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=${operator}),'viewer')`
@@ -12,7 +13,8 @@ export function roleGuard(actor: Actor, roles = ['owner', 'admin', 'sender']): G
  const base = roles.filter(r => r === 'owner' || r === 'admin'), member = roles.filter(r => r === 'sender' || r === 'viewer')
  const sql = `EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.version=? AND o.status='active' AND (o.role IN (${base.map(() => '?').join(',') || "''"})${member.length ? ` OR (o.role='member' AND ${memberRoleSql('o.id')} IN (${member.map(() => '?').join(',')}))` : ''}))`
  const values: unknown[] = [actor.id, actor.version, ...base, ...member]
- if (actor.apiKeyId) return { sql: sql + " AND EXISTS(SELECT 1 FROM iw_api_keys k WHERE k.id=? AND k.member_id=? AND k.member_version=? AND k.member_role=? AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND k.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?))", values: [...values, actor.apiKeyId, actor.id, actor.version, actor.role, new Date().toISOString(), actor.apiKeyScope] }
+ if (actor.apiKeyId) return { sql: sql + " AND EXISTS(SELECT 1 FROM iw_api_keys k WHERE k.id=? AND k.member_id=? AND k.member_version=? AND k.member_role=? AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND k.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?))", values: [...values, actor.apiKeyId, actor.id, actor.version, actor.role, new Date().toISOString(), actor.apiScope] }
+ if (actor.oauth) { const grant = oauthAccessGuard(actor, actor.oauth); return { sql: sql + ' AND ' + grant.sql, values: [...values, ...grant.values] } }
  if (actor.agentId) return { sql: sql + ' AND EXISTS(SELECT 1 FROM iw_agents WHERE id=? AND owner_id=? AND owner_version=? AND revoked_at IS NULL)', values: [...values, actor.agentId, actor.id, actor.version] }
  if (actor.sessionId) return { sql: sql + ` AND EXISTS(SELECT 1 FROM oa_sessions s WHERE s.id=? AND s.operator_id=? AND s.operator_version=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.second_factor IS ? AND ${admittedFactorSql('s')})`, values: [...values, actor.sessionId, actor.id, actor.version, Date.now(), actor.sessionSecondFactor ?? null] }
  return { sql, values }
@@ -46,4 +48,4 @@ export async function commitEnvelope(env: Env, before: Envelope, after: Envelope
  ])
 }
 export function commandWrite(db: D1Database, actor: string, commandId: string, fingerprint: string, result: unknown) { return db.prepare('INSERT INTO iw_commands(actor,command_id,fingerprint,result,created_at) VALUES(?,?,?,?,?)').bind(actor,commandId,fingerprint,JSON.stringify(result),Date.now()) }
-export async function previousCommand(db: D1Database, actor: string, commandId: string, fingerprint: string) { if(actor.startsWith('api-key:'))await db.prepare('DELETE FROM iw_commands WHERE actor=? AND command_id=? AND created_at<=?').bind(actor,commandId,Date.now()-24*60*60_000).run(); const row = await db.prepare('SELECT fingerprint,result FROM iw_commands WHERE actor=? AND command_id=?').bind(actor,commandId).first<{fingerprint:string;result:string}>(); if (!row) return undefined; insist(row.fingerprint === fingerprint, 'This command ID was already used for different input.',409); return JSON.parse(row.result) }
+export async function previousCommand(db: D1Database, actor: string, commandId: string, fingerprint: string) { if(actor.startsWith('api-key:')||actor.startsWith('oauth-grant:'))await db.prepare('DELETE FROM iw_commands WHERE actor=? AND command_id=? AND created_at<=?').bind(actor,commandId,Date.now()-24*60*60_000).run(); const row = await db.prepare('SELECT fingerprint,result FROM iw_commands WHERE actor=? AND command_id=?').bind(actor,commandId).first<{fingerprint:string;result:string}>(); if (!row) return undefined; insist(row.fingerprint === fingerprint, 'This command ID was already used for different input.',409); return JSON.parse(row.result) }

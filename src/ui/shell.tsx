@@ -56,5 +56,6 @@ export function AccountSettings({ actor }: { actor: Actor }) {
     <a className="iw-button iw-fit" href="/auth/settings/identity">Sign-in settings</a>
     <a className="iw-button iw-fit" href="/auth/two-factor">Two-factor sign-in</a>
     {actor.role === 'owner' && <a className="iw-button iw-fit" href="/setup/mail">Mail readiness</a>}
+    <a className="iw-button iw-fit" href="/api/inkwell/oauth/apps">Connected apps</a>
   </section>
 }

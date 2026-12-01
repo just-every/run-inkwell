@@ -12,7 +12,7 @@ function originalSigner(envelope: Pick<Envelope, 'events'>) {
 
 export function canApproveInbound(actor: Actor, envelope: Envelope) {
   const preparation = inboundPreparation(envelope)
-  return !preparation || (!actor.agentId && !actor.apiKeyId
+  return !preparation || (Boolean(actor.sessionId) && !actor.agentId && !actor.apiKeyId && !actor.oauth
     && actor.id === preparation.detail.signer && actor.email.toLowerCase() === originalSigner(envelope)?.email)
 }
 

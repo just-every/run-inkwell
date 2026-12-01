@@ -56,7 +56,7 @@ export async function saveSendPolicyScope(env: Env, context: CommandContext, inp
     env.DB.prepare('INSERT INTO iw_send_policy_scopes(id,kind,name,version,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,version=excluded.version,data=excluded.data').bind(scopeId,after.kind,after.name,after.version,JSON.stringify(after)),
     env.DB.prepare('INSERT INTO iw_send_policy_scope_versions(id,version,actor,at,before_value,after_value) VALUES(?,?,?,?,?,?)').bind(scopeId,after.version,actor.id,after.at,before?JSON.stringify(before):null,JSON.stringify(after)),
     holdUnsentBulkRows(env,after,before),
-    suspendNarrowedKeys(env,after,before),
+    ...suspendNarrowedCredentials(env,after,before),
     commandWrite(env.DB,actor.id,context.commandId,context.fingerprint,result),
   ])
   return result
@@ -94,14 +94,18 @@ function holdUnsentBulkRows(env: Env, after: SendPolicyScope, before?: SendPolic
     ))`).bind(...previousScopeValues(after,before))
 }
 
-function suspendNarrowedKeys(env: Env, after: SendPolicyScope, before?: SendPolicyScope) {
-  return env.DB.prepare(`${previousScopes}
-  UPDATE iw_api_keys AS k SET suspended_at=?,version=version+1
-  WHERE k.member_role='sender' AND k.suspended_at IS NULL AND k.revoked_at IS NULL
+function suspendNarrowedCredentials(env: Env, after: SendPolicyScope, before?: SendPolicyScope) {
+  const narrowedSender = `WHERE k.member_role='sender' AND k.suspended_at IS NULL AND k.revoked_at IS NULL
     AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value IN ('envelopes:prepare','envelopes:send'))
     AND ${profilePermission('templatesOnly','k.member_id')}
-    AND NOT ${profilePermission('templatesOnly','k.member_id','previous_scopes')}`)
-    .bind(...previousScopeValues(after,before),after.at)
+    AND NOT ${profilePermission('templatesOnly','k.member_id','previous_scopes')}`
+  const values = previousScopeValues(after,before)
+  return [
+    env.DB.prepare(`${previousScopes} UPDATE iw_api_keys AS k SET suspended_at=?,version=version+1 ${narrowedSender}`)
+      .bind(...values,after.at),
+    env.DB.prepare(`${previousScopes} UPDATE iw_oauth_grants AS k SET suspended_at=? ${narrowedSender}`)
+      .bind(...values,Date.parse(after.at)),
+  ]
 }
 
 /** Match the complete current membership set, including a scope assigned concurrently with a release. */
