@@ -38,6 +38,8 @@ export function RevisionVerification({ envelope, editable, refresh }: {
     setConfirmed(false)
   }
 
+  if (!pin && !canPin) return null
+
   return <section className="iw-stack" aria-label="Revision verification">
     {pin && <div className="iw-callout">
       <h3>Approved revision and signers</h3>
