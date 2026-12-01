@@ -12,7 +12,7 @@ import { validDocumentRecord } from './document-record.mjs'
 import { verifyDocumentArtifacts, consumedUploadWrites, documentKind, documentWrites, copiedDocumentWrites, stagedBlobWrites } from './documents'
 import { validCommentRecords } from './comment-record.mjs'
 import { commentRows, commentCustody } from './comments'
-import { apiCommandActor } from './api-command'
+import { apiCommandActor, apiCredentialLabel } from './api-command'
 import { templateConfirmation, confirmedTemplateGuard } from './template-confirmation'
 import { envelopeDefaults } from './envelope-defaults'
 import { verifyFreeFormRecord } from './freeform-fields'
@@ -51,7 +51,7 @@ export async function prepareEnvelope(env: Env, context: CommandContext, input: 
  if(microsoft){insist(input.documents===undefined||Array.isArray(input.documents)&&input.documents.length===1&&input.documents[0]?.uploadId===microsoftUploadId,'Keep the Microsoft source fixed; start another draft to combine documents.');insist(input.pdfBase64===undefined||input.pdfBase64===microsoft.pdfBase64,'The displayed PDF differs from the Microsoft source.',409);input={...input,documents:undefined,pdfBase64:undefined,filename:microsoft.filename}}
  const createdAt=now(),{draft,bytes,accessCodes,originals}=await readDraft(env,input,createdAt,undefined,context.actor,undefined,undefined,undefined,undefined,microsoft?.bytes)
  const envelope:Envelope={...(context.actor.testMode?{testMode:true as const}:{}),id:env.embedAllocation??id(),version:1,status:'prepared',createdAt,createdBy:context.actor.id,...draft,...(microsoft?{microsoftSource:microsoft.source,...(microsoft.template?{template:microsoft.template,...(microsoft.approvalRule?{approvalRule:microsoft.approvalRule}:{})}:{})}:{}),events:[]}
- await appendEvent(envelope,'envelope.prepared',context.preparedBy?.label??(context.actor.apiKeyId?`api-key:${context.actor.apiKeyId}`:context.actor.agentId?`agent:${context.actor.agentId}`:context.actor.id),{...(context.preparedBy?{preparedBy:context.preparedBy}:{}),...draftDetail(draft),...(microsoft?{microsoftSource:microsoft.source,...(microsoft.template?{template:microsoft.template,approvalRule:microsoft.approvalRule??null}:{})}:{}),...(context.actor.testMode?{testMode:true}:{}),...(env.embedProvenance?{embedding:env.embedProvenance}:{})})
+ await appendEvent(envelope,'envelope.prepared',context.preparedBy?.label??apiCredentialLabel(context.actor)??(context.actor.agentId?`agent:${context.actor.agentId}`:context.actor.id),{...(context.preparedBy?{preparedBy:context.preparedBy}:{}),...draftDetail(draft),...(microsoft?{microsoftSource:microsoft.source,...(microsoft.template?{template:microsoft.template,approvalRule:microsoft.approvalRule??null}:{})}:{}),...(context.actor.testMode?{testMode:true}:{}),...(env.embedProvenance?{embedding:env.embedProvenance}:{})})
  const writes=[...(microsoft?[env.DB.prepare('DELETE FROM iw_pdf_upload_parts WHERE upload_id=?').bind(microsoftUploadId),env.DB.prepare('DELETE FROM iw_pdf_uploads WHERE id=?').bind(microsoftUploadId),env.DB.prepare('DELETE FROM iw_microsoft_uploads WHERE upload_id=?').bind(microsoftUploadId)]:[]),...await stagedBlobWrites(env,envelope.id,'original',bytes),...await documentWrites(env,envelope.id,originals),...consumedUploadWrites(env,input),...await accessCodeWrites(env,envelope.id,accessCodes),...await context.preparedWrites?.(envelope)??[]]
  if(release)return approvePreparedEnvelope(env,context,{...input,id:envelope.id},envelope,writes)
  const result={id:envelope.id}
@@ -65,7 +65,14 @@ export async function approvePreparedEnvelope(env:Env,context:CommandContext,inp
  if(before.formSubmission&&!context.form){const {formReviewGuard}=await import('./web-forms');context={...context,guards:[...(context.guards??[]),await formReviewGuard(env,before.formSubmission,context.actor)]}}
  if(context.crm?.origin){before.sendOrigin=context.crm.origin;insist(!mailSuppressed(env),'Autonomous integration sending requires configured email delivery.',409)}
  else if(context.form?.origin){before.sendOrigin=context.form.origin;insist(!mailSuppressed(env),'Autonomous forms require configured email delivery.',409)}
- else if(context.actor.apiKeyId){insist(context.actor.apiKeyScope==='envelopes:send','This API key needs the envelopes:send scope.',403);insist(!mailSuppressed(env),'Autonomous sending requires configured email delivery.',409);before.sendOrigin={source:'api',principal:context.actor.id,credential:{kind:'api_key',id:context.actor.apiKeyId}}}
+ else if(context.actor.apiKeyId||context.actor.oauth){
+  const actor=context.actor
+  insist(actor.apiScope==='envelopes:send','This API credential needs the envelopes:send scope.',403)
+  insist(!mailSuppressed(env),'Autonomous sending requires configured email delivery.',409)
+  before.sendOrigin={source:'api',principal:actor.id,credential:actor.oauth
+    ? {kind:'oauth_grant',id:actor.oauth.grantId,clientId:actor.oauth.clientId}
+    : {kind:'api_key',id:actor.apiKeyId!}}
+ }
  else {insist(input.eligible===true,'Confirm this document is eligible and that you consent to sending it for electronic signature.');delete before.sendOrigin}
  insist(!before.imported&&before.status==='prepared','Only a prepared native envelope can be approved.',409); insist(before.internalApproval?.state!=='pending','This envelope is waiting for internal approval.',409); if(before.freeForm)insist((await freeFormPolicy(env)).enabled,'Free-form signing is disabled. Ask an owner or admin to enable it before sending.',409); if(before.part11)insist(!mailSuppressed(env),'This profile requires email delivery for fresh signature codes.',409); sendable(env,before); const schedule=chooseSchedule(input.sendAt,before.expiresAt); insist(!schedule||!mailSuppressed(env),'Set up mail before scheduling a send.',409); if(!creating){await readBlob(env.DB,before.id,'original',before.originalSha256);await verifyDocumentArtifacts(env,before);} const decision=await evaluateSendPolicy(env,before,context.actor.id,{deferred:Boolean(schedule),approved:false,stage:'request'}); insistAllowed(decision); const steps=await approvalSteps(env,before,before.sendOrigin?{id:''}:context.actor,decision.requiresApproval); if(steps.some(s=>!s.decision))return requestApproval(env,context,before,steps,schedule,decision,creating); const after=structuredClone(before); if(steps.length)after.internalApproval={state:'approved',requestedAt:now(),requestedBy:{id:context.actor.id,name:context.actor.name,email:context.actor.email.toLowerCase()},steps};else delete after.internalApproval; return sendEnvelope(env,context,before,after,schedule,undefined,creating) }
 /** ROUTE-004: the last named approver's approval sends the envelope under its confirming person's authority. */

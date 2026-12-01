@@ -4,7 +4,7 @@ import { atomic, commandWrite, memberRoleSql, previousCommand, roleGuard, type G
 import type { CommandContext } from './envelopes'
 
 /** API-001 scope-review-65: preparation agents, API keys and OAuth grants are separate credentials.
- * Live keys cover read, artifact, template, prepare, send and manage doors. OAuth remains unshipped. */
+ * Live keys cover read, artifact, template, prepare, send and manage doors. */
 export const apiScopes = ['envelopes:read', 'artifacts:read', 'templates:read', 'envelopes:prepare', 'envelopes:send', 'envelopes:manage'] as const
 export type ApiScope = typeof apiScopes[number]
 const day = 86_400_000
@@ -118,7 +118,7 @@ export async function authenticateApiKey(request: Request, env: Env, scope?: Api
     .bind(await sha256(match[1]), now()).first<{ key_id: string; scopes: string; id: string; display_name: string; email: string; version: number; role: Role }>()
   insist(row, 'This API key is invalid, expired, revoked or suspended.', 401)
   insist(scope === undefined || JSON.parse(row.scopes).includes(scope), `This API key needs the ${scope} scope.`, 403)
-  return { id: row.id, name: row.display_name, email: row.email, role: row.role, version: row.version, apiKeyId: row.key_id, apiKeyScope: scope, ...(match[1].startsWith('iwk_test_')?{testMode:true}:{}) }
+  return { id: row.id, name: row.display_name, email: row.email, role: row.role, version: row.version, apiKeyId: row.key_id, apiScope: scope, ...(match[1].startsWith('iwk_test_')?{testMode:true}:{}) }
 }
 export { apiCommandActor } from './api-command'
 export async function apiKeyContext(request: Request, actor: Actor, body: Record<string, unknown>): Promise<CommandContext> {
