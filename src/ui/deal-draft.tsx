@@ -65,13 +65,11 @@ export function StageApproval({ templates, onChange }: { templates: Template[]; 
   </details>
 }
 
-export const contextOf = (envelope: Envelope) => envelope.events.find(event => event.action === 'agent.context_prepared')?.detail as DraftContext | undefined
-
 export function DealDraftReview({ envelope }: { envelope: Envelope }) {
-  const context = contextOf(envelope)
+  const context = envelope.events.find(event => event.action === 'agent.context_prepared')?.detail as DraftContext | undefined
   if (!context) return null
   const fields = envelope.fields.filter(field => field.prefill)
-  return <section className="iw-stack" aria-label="Deal and email sources">
+  return <section className="iw-stack iw-context-sources" aria-label="Deal and email sources">
     <h3>Deal stage {context.stage}</h3>
     {envelope.template && <p>{envelope.template.title} · version {envelope.template.version}</p>}
     <p>Confirm the sender-supplied values and each recipient’s signing authority before approving.</p>

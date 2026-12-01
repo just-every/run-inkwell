@@ -74,6 +74,11 @@ test('AGENT-001: a mapped deal and email prepare a sourced draft that only a hum
   assert.ok(!JSON.stringify(draft).includes('Unrelated private excerpt'))
   assert.ok(!JSON.stringify(h.logs()).includes('Medical Director'))
   assert.equal(await h.mail(recipient, 'Please sign:'), undefined)
+  await h.command('account.send_policy', { source: 'api', expectedVersion: 0, mode: 'autonomous' })
+  const sendKey = (await h.post('/api/inkwell/api-keys', { memberId: senderId, scopes: ['envelopes:send'], name: 'Synthetic sender integration', commandId: crypto.randomUUID() })).value
+  const rejectedSend = await h.post(`/api/v1/envelopes/${id}/send`, { eligible: true, commandId: crypto.randomUUID() }, '', 403, { authorization: `Bearer ${sendKey.token}` })
+  assert.match(rejectedSend.value.error, /A signed-in sender must approve/)
+  assert.equal(await h.mail(recipient, 'Please sign:'), undefined)
   const fields = draft.fields.map(field => field.id === 'title' ? { ...field, prefill: { ...field.prefill, value: 'Clinical Director' } } : field)
   await h.command('envelope.update', { id, title: draft.title, filename: draft.filename, pdfBase64: definition.pdfBase64, signers: draft.signers, fields }, sender)
   const saved = await envelope(h, id, sender)

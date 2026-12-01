@@ -1,6 +1,6 @@
-# Draft information and inbound agreements
+# Agreement agent workflows
 
-These native member-session HTTP doors use the installation's configured outbound mail and authenticated Resend receiving connection. Preparation credentials and API keys cannot use them. Configure the inbound domain, receiving API key and Svix verification secret through the installation's private settings. No language model or live mailbox qualification is claimed.
+These workflows use native member sessions. Missing-information requests and inbound agreements use the installation's configured outbound mail and authenticated Resend receiving connection. Configure the inbound domain, receiving API key and Svix verification secret through the installation's private settings for those workflows.
 
 ## Draft from deal and email
 
@@ -8,7 +8,7 @@ In **Templates**, an owner or admin opens **Approve a template for a deal stage*
 
 Choose **Draft from deal and email** in **Templates**. Supply a deal reference and the relevant deal data. Add an email reference and relevant excerpts when available. Enter facts as `Label: value`, one per line. For a template role named Client, use `Client name` and `Client email`, with optional `Client title` and `Client entity`. To prefill a field, use its unique label or `field.<id>`. Title and company fields can also use the recipient's proposed title and entity. Conflicting values are ignored and a missing required recipient must be resolved before preparing. Template defaults and locked values are preserved when no supplied value applies.
 
-Review the proposals and their sender-supplied sources in the envelope, then use **Edit draft** to update them. Changing a prefilled value records a sender edit when its source label was retained. Invitations wait for the usual human approval. Use the standard template action for templates that require access codes.
+Review the proposals and their sender-supplied sources in the envelope, then use **Edit draft** to update them. Changing a prefilled value records a sender edit when its source label was retained. Invitations require human approval even when the installation allows autonomous API sending. Use the standard template action for templates that require access codes.
 
 Both actions use `POST /api/inkwell/commands` with a member session and a `commandId`. The `template.approve_stage` input accepts `stage`, template `id` and `version`, or `stage` and `revoke: true`. The `template.draft_from_context` input accepts `stage`, `deal` and optional `email`. Each context object contains a `reference` and an `excerpt`. The draft keeps the selected facts and references in envelope custody.
 

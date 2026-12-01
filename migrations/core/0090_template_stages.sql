@@ -7,3 +7,4 @@ CREATE TABLE iw_template_stages (
   approved_by TEXT NOT NULL,
   approved_at TEXT NOT NULL
 );
+CREATE INDEX iw_template_stages_by_template ON iw_template_stages(template_id, template_version);
