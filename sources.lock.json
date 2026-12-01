@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "c78a826dc6510c638adcbde9aac75152ce05634b5efa5cfe52ff7107baa37168",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "d508c105c1cf720dbe952c9c6785ece30a5fdd7c1c93014efec9e0a63c02e7ce",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "7cd7f4b446cc88d34a6454a9995c1b1deb8a55af903477d761430b0035f3e32f",
       "executable": false
     },
     "docs/deploy.md": {
@@ -2180,6 +2180,10 @@
       "sha256": "5226326c0aa2eb37b96be58f3f86c4303d6ca35e4dacd7ef75cd77da3af9e40f",
       "executable": false
     },
+    "src/inkwell/form-roles.ts": {
+      "sha256": "fcffd7f8945bc7a26298563514cf148fcbd8323f6ab450013848ba58842cb2ef",
+      "executable": false
+    },
     "src/inkwell/form-submissions.ts": {
       "sha256": "cbfe9ed7f89d0ea21d4546f9b07f4235e2d97596573bcb9fbe40caab4f11697c",
       "executable": false
@@ -2697,7 +2701,7 @@
       "executable": false
     },
     "src/inkwell/web-forms.ts": {
-      "sha256": "5f28b1e6db60b93e844216d6f28e0a2b45b4be494da3bec00be00b24b409eb12",
+      "sha256": "e635aeab2bb73f354cb54159a9f4e4e065923056c63cd0d6f01dee3eb7602bba",
       "executable": false
     },
     "src/inkwell/witnesses.ts": {
@@ -5840,6 +5844,10 @@
       "sha256": "f11a67e2e21cb6dd6278b61910ab0d62b21f8c4c88889297ac48b55fbeed8415",
       "executable": false
     },
+    "src/ui/template-forms.tsx": {
+      "sha256": "c866cdc221977cda61a65b3ea1638de24419e167352479db8c865efbf41430e2",
+      "executable": false
+    },
     "src/ui/template-maintenance.tsx": {
       "sha256": "d36fcee4954effa266fd4696e633da7e956180439494d03e641fc4d27ecb263d",
       "executable": false
@@ -5853,7 +5861,7 @@
       "executable": false
     },
     "src/ui/templates.tsx": {
-      "sha256": "efe9eadad324ceedb29763ebd0b46c48574571b519028e102829a53466cd6a22",
+      "sha256": "752266aa646d92c30c5d5c9d5e5ada4abe0224612837611f18994b48254b25d4",
       "executable": false
     },
     "src/ui/tooltip-button.tsx": {
@@ -5861,7 +5869,7 @@
       "executable": false
     },
     "src/ui/types.ts": {
-      "sha256": "f8458cbdbce2320b4fbb1515a746e1483825c75ed143506385e2742f67b64cf6",
+      "sha256": "38aef2289430bb2a6093f774288e3a033c7078f51877bca210b6e2ca491d5dc6",
       "executable": false
     },
     "src/ui/usage.tsx": {
@@ -6065,7 +6073,7 @@
       "executable": false
     },
     "tests/journeys/forms.mjs": {
-      "sha256": "c9ecef50e168e8d9b582e00d95632f5b581f30d451ac184a45a1625fdfe1802f",
+      "sha256": "3dc613a54abc0fd5937b6739d1359cade047be2e4a71d9045cb7700c26a71aaf",
       "executable": false
     },
     "tests/journeys/freeform.mjs": {

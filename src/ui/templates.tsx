@@ -7,13 +7,14 @@ import { CustomEnvelopeFields } from './envelope-metadata'
 import { TemplateComposition } from './template-composition'
 import { TemplateMaintenance } from './template-maintenance'
 import { useEffect, useState, type FormEvent } from 'react'
-import { command, request, type ApprovalRule, type Field, type SigningGroup } from './types'
+import { command, request, RequestError, type ApprovalRule, type Field, type SigningGroup } from './types'
 import { GroupChoice, groupSummary, useSigningGroups } from './signing-groups'
 import type { RoutingRule } from '../inkwell/model'
 import { RoutingPreview } from './routing-rules'
 import { ErrorNotice, useAction } from './feedback'
 import { PrepareEnvelope } from './prepare-envelope'
 import { SharePanel, type TemplateFolder, type TemplateShare } from './template-sharing'
+import { PublishSigningForm, PublishedSigningForms, type SigningForm } from './template-forms'
 
 // TMPL-001: the templates this person may use, a new one from the prepare screen, and a send that asks only for each
 // role's person (and the access code a role needs); the new envelope opens for approval like any other draft.
@@ -33,15 +34,33 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
   // TMPL-003: a template being edited; saving it makes its next version.
   const [editing, setEditing] = useState<Template>()
   const [using, setUsing] = useState<Template>()
+  const [publishing, setPublishing] = useState<Template>()
+  const [forms, setForms] = useState<SigningForm[]>()
+  const [publishedId, setPublishedId] = useState<string>()
   const [selected, setSelected] = useState<Template[]>([])
   const [combining, setCombining] = useState(false)
-  const action = useAction()
+  const action = useAction(), formsAction = useAction()
   const load = async (q = query, f = folder) => { const params = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(f ? { folder: f } : {}) }), result = await request<{ templates: Template[]; folders: TemplateFolder[] }>(`/api/inkwell/templates?${params}`); setTemplates(result.templates); setFolders(result.folders); setSelected(previous => previous.map(selected => result.templates.find(template => template.id === selected.id) ?? selected)) }
   useEffect(() => { void action.run(load) }, [])
+  useEffect(() => {
+    void formsAction.run(async () => {
+      try {
+        const result = await request<{ forms: SigningForm[] }>('/api/inkwell/forms')
+        setForms(result.forms.reverse())
+      } catch (error) {
+        if (!(error instanceof RequestError && error.status === 403)) throw error
+      }
+    })
+  }, [])
   const shownFolder = folders.find(f => f.id === folder)
   if (creating || editing) return <PrepareEnvelope asTemplate template={editing} folders={folders.filter(f => f.access !== 'use')} defaultFolder={shownFolder && shownFolder.access !== 'use' ? shownFolder.id : ''} onCancel={() => { setCreating(false); setEditing(undefined) }} onSaved={async () => { await load(); setCreating(false); setEditing(undefined) }} />
   if (combining) return <TemplateComposition templates={selected} onCancel={() => setCombining(false)} onSent={onSent} />
   if (using) return <SendFromTemplate template={using} onCancel={() => setUsing(undefined)} onSent={onSent} />
+  if (publishing) return <PublishSigningForm template={publishing} onCancel={() => setPublishing(undefined)} onPublished={form => {
+    setForms(current => [form, ...(current ?? []).filter(item => item.id !== form.id)])
+    setPublishedId(form.id)
+    setPublishing(undefined)
+  }} />
   return <><BulkSend templates={templates??[]} onOpen={id=>void onSent(id)} /><section className="iw-panel iw-stack">
     <div className="iw-section-head"><div><h2>Your templates</h2><p className="iw-muted">A template keeps the PDF, roles, fields, messages, reminders and expiry. Sending asks only who fills each role.</p></div><button className="iw-primary iw-fit" type="button" onClick={() => setCreating(true)}>New template</button></div>
     <div className="iw-actions"><label>Search templates<input type="search" placeholder="Name or tag" value={query} onChange={event => { setQuery(event.target.value); void action.run(() => load(event.target.value)) }} /></label><label>Folder<select aria-label="Folder" value={folder} onChange={event => { setFolder(event.target.value); setSharing(undefined); void action.run(() => load(query, event.target.value)) }}><option value="">All folders</option><option value="personal">My templates</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
@@ -49,8 +68,13 @@ export function Templates({ onSent }: { onSent: (id: string) => Promise<void> })
     <div className="iw-stack" aria-label="Template combination"><div className="iw-actions"><button type="button" className="iw-fit" disabled={action.busy || selected.length < 2} onClick={() => setCombining(true)}>Combine selected templates</button>{selected.length > 0 && <button type="button" disabled={action.busy} onClick={() => setSelected([])}>Clear selection</button>}<span role="status">{selected.length} templates selected</span></div>{selected.length > 0 && <p className="iw-muted" style={{ overflowWrap: 'anywhere' }}>Selected in order: {selected.map(template => template.title).join(' · ')}. You can reorder them before preparing.</p>}</div>
     {shownFolder?.access === 'manage' && <SharePanel subject={{ folderId: shownFolder.id }} label={`the folder ${shownFolder.name}`} shares={shownFolder.shares ?? []} onChanged={() => load()} />}
     <ErrorNotice error={action.error} />
-    {templates && (templates.length === 0 ? <p className="iw-muted">{query.trim() || folder ? 'No templates match.' : 'No templates yet.'}</p> : <ul className="iw-contact-results" aria-label="Templates">{templates.map(template => <li key={template.id} style={{ flexWrap: 'wrap' }}><span><strong>{template.title}</strong><small className="iw-muted">{template.folder ? template.folder.name : 'My templates'}{template.tags?.length ? ` · tags ${template.tags.join(', ')}` : ''}{template.access && template.access !== 'manage' ? ` · shared with you to ${template.access}` : ''}</small><small className="iw-muted">Version {template.version ?? 1} · {template.roles.map(r => `${r.order}. ${r.role}`).join(' · ')} · {template.fields.length} fields · expires after {template.expiryDays} days{template.reminders ? ` · reminders after ${template.reminders.afterDays}, then every ${template.reminders.everyDays} business days` : ''}</small></span><span className="iw-actions"><label className="iw-check"><input type="checkbox" aria-label={`Select ${template.title} for combination`} disabled={action.busy} checked={selected.some(item => item.id === template.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, template] : previous.filter(item => item.id !== template.id))} />Combine</label><button type="button" className="iw-primary" aria-label={`Use ${template.title}`} onClick={() => setUsing(template)}>Use</button>{template.access !== 'use' && <button type="button" aria-label={`Edit ${template.title}`} onClick={() => setEditing(template)}>Edit</button>}{template.access === 'manage' && <><button type="button" aria-expanded={sharing === template.id} aria-label={`Share ${template.title}`} onClick={() => setSharing(sharing === template.id ? undefined : template.id)}>Share</button><button type="button" disabled={action.busy} aria-label={`Delete ${template.title}`} onClick={() => void action.run(async () => { await command('template.remove', { id: template.id }); setSelected(previous => previous.filter(item => item.id !== template.id)); await load() })}>Delete</button></>}</span>{template.maintenanceAvailable && <TemplateMaintenance templateId={template.id} onPublished={() => load()} />}{sharing === template.id && <SharePanel subject={{ id: template.id }} label={template.title} shares={template.shares ?? []} onChanged={() => load()} />}</li>)}</ul>)}
-  </section></>
+    {templates && (templates.length === 0 ? <p className="iw-muted">{query.trim() || folder ? 'No templates match.' : 'No templates yet.'}</p> : <ul className="iw-contact-results" aria-label="Templates">{templates.map(template => <li key={template.id} style={{ flexWrap: 'wrap' }}><span><strong>{template.title}</strong><small className="iw-muted">{template.folder ? template.folder.name : 'My templates'}{template.tags?.length ? ` · tags ${template.tags.join(', ')}` : ''}{template.access && template.access !== 'manage' ? ` · shared with you to ${template.access}` : ''}</small><small className="iw-muted">Version {template.version ?? 1} · {template.roles.map(r => `${r.order}. ${r.role}`).join(' · ')} · {template.fields.length} fields · expires after {template.expiryDays} days{template.reminders ? ` · reminders after ${template.reminders.afterDays}, then every ${template.reminders.everyDays} business days` : ''}</small></span><span className="iw-actions"><label className="iw-check"><input type="checkbox" aria-label={`Select ${template.title} for combination`} disabled={action.busy} checked={selected.some(item => item.id === template.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, template] : previous.filter(item => item.id !== template.id))} />Combine</label><button type="button" className="iw-primary" aria-label={`Use ${template.title}`} onClick={() => setUsing(template)}>Use</button>{forms && <button type="button" aria-label={`Publish signing form from ${template.title}`} onClick={() => { setPublishedId(undefined); setPublishing(template) }}>Publish signing form</button>}{template.access !== 'use' && <button type="button" aria-label={`Edit ${template.title}`} onClick={() => setEditing(template)}>Edit</button>}{template.access === 'manage' && <><button type="button" aria-expanded={sharing === template.id} aria-label={`Share ${template.title}`} onClick={() => setSharing(sharing === template.id ? undefined : template.id)}>Share</button><button type="button" disabled={action.busy} aria-label={`Delete ${template.title}`} onClick={() => void action.run(async () => { await command('template.remove', { id: template.id }); setSelected(previous => previous.filter(item => item.id !== template.id)); await load() })}>Delete</button></>}</span>{template.maintenanceAvailable && <TemplateMaintenance templateId={template.id} onPublished={() => load()} />}{sharing === template.id && <SharePanel subject={{ id: template.id }} label={template.title} shares={template.shares ?? []} onChanged={() => load()} />}</li>)}</ul>)}
+  </section>
+  <ErrorNotice error={formsAction.error} />
+  {forms && <PublishedSigningForms forms={forms} publishedId={publishedId} onDisabled={id => {
+    const disabledAt = new Date().toISOString()
+    setForms(current => current?.map(form => form.id === id ? { ...form, disabledAt } : form))
+  }} />}</>
 }
 
 function SendFromTemplate({ template, onCancel, onSent }: { template: Template; onCancel: () => void; onSent: (id: string) => Promise<void> }) {

@@ -6,6 +6,7 @@ import { canonical, id, insist, now, object, randomCode, Refusal, secret, sha256
 import { atomic, commandWrite, memberRoleSql, previousCommand, roleGuard, type Guard } from './storage'
 import { loadTemplate } from './templates'
 import { visibleSql } from './template-shares'
+import { isPublicFormRole } from './form-roles'
 import type { CommandContext } from './envelopes'
 
 const minute=60_000, hour=60*minute, day=24*hour
@@ -54,7 +55,7 @@ export async function publishForm(env:Env,context:CommandContext,input:Record<st
  insist(input.templateVersion===(template.version??1),'Choose the current pinned template version.',409)
  insist(Number.isInteger(input.publicRole)&&Number(input.publicRole)>=0&&Number(input.publicRole)<template.roles.length,'Choose one public template role.')
  const publicRole=Number(input.publicRole),role=template.roles[publicRole]
- insist(!role.action&&!role.sms&&!role.accessCode&&!role.witnesses&&!role.unresolvedIdentity&&!role.delegates&&!role.includeWhen,'The public role must be a named email-verified signer without delegated actions or conditional routing.')
+ insist(isPublicFormRole(role),'The public role must be a named email-verified signer without delegated actions or conditional routing.')
  insist(Array.isArray(input.fixedRecipients)&&input.fixedRecipients.length===template.roles.length,'Fix every other template role to one recipient.')
  const fixedRecipients=input.fixedRecipients.map((value,i)=>{
   if(i===publicRole){insist(value===null,'The public role is filled only by the verified submitter.');return null}
@@ -69,10 +70,10 @@ export async function publishForm(env:Env,context:CommandContext,input:Record<st
  return result
 }
 export async function disableForm(env:Env,context:CommandContext,formId:string){
- const {actor}=context;await publisherGuard(env,actor)
+ const {actor}=context,permissions=await publisherGuard(env,actor)
  const row=await env.DB.prepare('SELECT * FROM iw_forms WHERE id=?').bind(formId).first<FormRow>()
  insist(row&&(row.owner_id===actor.id||['owner','admin'].includes(actor.role)),'Web form not found.',404)
- await atomic(env.DB,[roleGuard(actor)],[env.DB.prepare('UPDATE iw_forms SET disabled_at=COALESCE(disabled_at,?) WHERE id=?').bind(now(),formId)])
+ await atomic(env.DB,[roleGuard(actor),...permissions],[env.DB.prepare('UPDATE iw_forms SET disabled_at=COALESCE(disabled_at,?) WHERE id=?').bind(now(),formId)])
  return {disabled:formId}
 }
 /** Recheck owner, permission, template version and use access; no public door exposes fixed recipients. */

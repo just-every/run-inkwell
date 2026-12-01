@@ -30,6 +30,9 @@ export type Page = { envelopes: (Envelope & { bucket: Bucket })[]; counts: Recor
 export type Retention = { rule: { years: number; updatedAt: string; updatedBy: string } | null; warningDays: number; purged: { envelopeId: string; ended: string; years: number; endedAt: string; warnedAt: string; purgedAt: string }[] }
 export type EnvelopeDefaults = { disclosureText?: string; adoptionMethods?: import('../inkwell/model').AdoptionMethod[]; authentication?: 'email' | 'link'; allowReassignment?: boolean; hideDocumentsWithoutFields?:boolean; expiryDays: number; reminders: { afterDays: number; everyDays: number } | null; version: number; actor: string | null; at: string | null }
 export type Workspace = { actor: Actor; people?: Person[]; signingGroups?: SigningGroup[]; settings?: { envelopeDefaults: EnvelopeDefaults; sendPolicies: SendPolicy[]; sendPolicyHistory: SendPolicyVersion[]; freeForm: FreeFormPolicy; freeFormHistory: FreeFormChange[]; healthcare: boolean; completedCopies: 'link' | 'attachment'; retention: Retention; internalApproval: ApprovalRule | null }; agents?: { id: string; createdAt?: string; revokedAt?: string; label?: string }[] }
+export class RequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
 export async function request<T>(url: string, body?: unknown): Promise<T> {
   const response = await embedFetch(url, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const parsed: unknown = await response.json().catch(() => null)
@@ -37,7 +40,7 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
   if (!response.ok || payload?.ok === false) {
     const detail = payload?.error && typeof payload.error === 'object' ? payload.error as Record<string, unknown> : undefined
     const message = typeof payload?.error === 'string' ? payload.error : typeof detail?.message === 'string' ? detail.message : typeof payload?.message === 'string' ? payload.message : `Request failed (${response.status})`
-    throw new Error(message)
+    throw new RequestError(message, response.status)
   }
   return parsed as T
 }
