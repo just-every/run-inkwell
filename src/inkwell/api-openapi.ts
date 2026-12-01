@@ -1,10 +1,25 @@
-/** API-001: only shipped public envelope doors; session-only key management is documented in docs/api.md. */
+import { oauthAuthorizePath, oauthRevokePath, oauthScopeLabels, oauthTokenPath } from './oauth'
+
+const oauthError = {
+  description: 'OAuth request refused.',
+  content: { 'application/json': { schema: {
+    type: 'object', required: ['error'], properties: {
+      error: { type: 'string' }, error_description: { type: 'string' },
+    },
+  } } },
+}
+const oauthForm = (schema: object) => ({ required: true, content: { 'application/x-www-form-urlencoded': { schema } } })
+const query = (name: string, schema: object, description?: string) =>
+  ({ name, in: 'query', required: true, schema, ...(description ? { description } : {}) })
+const string = { type: 'string' }
+
+/** API-001: public OAuth and envelope doors. See docs/api.md for member-only administration. */
 export const apiOpenApi = {
   "openapi": "3.1.0",
   "info": {
     "title": "Inkwell envelope API",
     "version": "0.1.0",
-    "description": "Scoped live and test keys support draft preparation, autonomous policy-authorized creation and sending, reads, artifacts, corrections, invitation resends and voiding. API-001 remains partial: OAuth with PKCE, webhook management and account audit integration remain unshipped."
+    "description": "Scoped live and test keys and OAuth authorization-code grants with S256 PKCE authorize envelope and template operations. OAuth grants use live data and are limited to the consenting member’s current access and the installation’s API sending policy."
   },
   "servers": [
     {
@@ -12,10 +27,87 @@ export const apiOpenApi = {
     }
   ],
   "paths": {
+    [oauthAuthorizePath]: {
+      get: {
+        operationId: 'authorizeApp',
+        description: 'Open this URL in the member’s browser. Inkwell signs the member in and asks for consent. The registered callback receives a single-use code or access_denied, with the original state. Compare state with the initiating request before exchanging a code.',
+        security: [],
+        parameters: [
+          query('response_type', { ...string, const: 'code' }),
+          query('client_id', string, 'The public ID from Settings → Connected apps.'),
+          query('redirect_uri', { ...string, format: 'uri' }, 'Match the registered HTTPS or loopback HTTP callback exactly.'),
+          query('code_challenge', { ...string, pattern: '^[A-Za-z0-9_-]{43}$' }, 'Base64url-encoded SHA-256 of the verifier, without padding.'),
+          query('code_challenge_method', { ...string, const: 'S256' }),
+          query('scope', string, 'Space-separated scopes allowed by the app registration.'),
+          query('state', { ...string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9._~-]+$' }, 'An opaque value generated and verified by the client for each new consent request.'),
+        ],
+        responses: {
+          '200': { description: 'Member consent screen.', content: { 'text/html': { schema: string } } },
+          '303': { description: 'Sign-in redirect when a member session is needed.' },
+          '400': { description: 'Invalid request or unregistered callback. Inkwell displays the error locally.' },
+          '403': { description: 'The member cannot authorize apps.' },
+        },
+      },
+    },
+    [oauthTokenPath]: {
+      post: {
+        operationId: 'exchangeOAuthToken',
+        description: 'Exchange a five-minute, single-use code with its original S256 verifier and callback, or rotate a refresh token. Send the registered public client ID. Refresh expires after 30 days of inactivity and keeps the original scopes. Serialize refresh requests, because replay of a rotated refresh token revokes the entire grant.',
+        security: [],
+        requestBody: oauthForm({
+          oneOf: [
+            {
+              type: 'object',
+              required: ['grant_type', 'client_id', 'code', 'code_verifier', 'redirect_uri'],
+              properties: {
+                grant_type: { ...string, const: 'authorization_code' }, client_id: string, code: string,
+                code_verifier: { ...string, pattern: '^[A-Za-z0-9._~-]{43,128}$' },
+                redirect_uri: { ...string, format: 'uri' },
+              },
+            },
+            {
+              type: 'object', required: ['grant_type', 'client_id', 'refresh_token'],
+              properties: {
+                grant_type: { ...string, const: 'refresh_token' }, client_id: string, refresh_token: string,
+                scope: { ...string, description: 'Omit this field or send the original consented scope set.' },
+              },
+            },
+          ],
+        }),
+        responses: {
+          '200': {
+            description: 'One-hour access token and a new rotating refresh token. Keep both private and replace the stored refresh token after each successful refresh.',
+            content: { 'application/json': { schema: {
+              type: 'object', required: ['access_token', 'token_type', 'expires_in', 'refresh_token', 'scope'],
+              properties: {
+                access_token: string, token_type: { ...string, const: 'Bearer' },
+                expires_in: { type: 'integer', const: 3600 }, refresh_token: string, scope: string,
+              },
+            } } },
+          },
+          '400': oauthError,
+        },
+      },
+    },
+    [oauthRevokePath]: {
+      post: {
+        operationId: 'revokeOAuthGrant',
+        description: 'Revoke the grant for a client’s access or refresh token, immediately invalidating all its tokens. Members can also disconnect the app in Settings → Connected apps.',
+        security: [],
+        requestBody: oauthForm({
+          type: 'object', required: ['client_id', 'token'],
+          properties: { client_id: string, token: string },
+        }),
+        responses: {
+          '200': { description: 'Revoked, already invalid or unknown to this client.' },
+          '400': oauthError,
+        },
+      },
+    },
     "/api/v1/openapi.json": {
       "get": {
         "operationId": "describeApi",
-        "description": "The shipped envelope API, including scopes, autonomous policy gates and rolling rate limits.",
+        "description": "The envelope API, including OAuth, scopes, autonomous policy gates and rolling rate limits.",
         "security": [],
         "responses": {
           "200": {
@@ -53,6 +145,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:read"]
           }
         ],
         "responses": {
@@ -198,10 +293,16 @@ export const apiOpenApi = {
       },
       "post": {
         "operationId": "prepareEnvelope",
-        "description": "Drafts require envelopes:prepare and work with API policy off. status=sent requires envelopes:send and an autonomous effective API policy; it creates and releases in one atomic batch (or waits for required internal approval). Off/person/refused policy creates no envelope. commandId retries are scoped to the key for 24 hours; changed input is refused. Every invitation rechecks live policy, principal, credential and frozen definition. Limits: 600 requests/minute, 60 sends/minute per key and 3,000 policy sends/hour per account, rolling windows; 429 supplies Retry-After and queues nothing silently. A templateId with one recipient per role and optional prefill uses the template’s frozen content, fields, settings and approval rule. Its current use access and definition are fenced at creation. An API source allowlist applies even when content came from a template.",
+        "description": "Drafts require envelopes:prepare and work with API policy off. status=sent requires envelopes:send and an autonomous effective API policy; it creates and releases in one atomic batch (or waits for required internal approval). Off/person/refused policy creates no envelope. commandId retries are scoped to the key or OAuth grant for 24 hours; changed input is refused. Every invitation rechecks live policy, principal, credential and frozen definition. Limits: 600 requests/minute, 60 sends/minute per key or OAuth grant and 3,000 policy sends/hour per account, rolling windows; 429 supplies Retry-After and queues nothing silently. A templateId with one recipient per role and optional prefill uses the template’s frozen content, fields, settings and approval rule. Its current use access and definition are fenced at creation. An API source allowlist applies even when content came from a template.",
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:prepare"]
+          },
+          {
+            "OAuth": ["envelopes:send"]
           }
         ],
         "responses": {
@@ -264,6 +365,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:read"]
           }
         ],
         "responses": {
@@ -318,6 +422,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["artifacts:read"]
           }
         ],
         "responses": {
@@ -381,6 +488,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["templates:read"]
           }
         ],
         "responses": {
@@ -434,6 +544,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:send"]
           }
         ],
         "parameters": [
@@ -537,6 +650,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:manage"]
           }
         ],
         "parameters": [
@@ -633,6 +749,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:manage"]
           }
         ],
         "parameters": [
@@ -772,6 +891,9 @@ export const apiOpenApi = {
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "OAuth": ["envelopes:manage"]
           }
         ],
         "parameters": [
@@ -879,6 +1001,18 @@ export const apiOpenApi = {
   },
   "components": {
     "securitySchemes": {
+      "OAuth": {
+        type: 'oauth2',
+        description: 'Public clients use S256 PKCE. An owner or admin registers each app’s callback and allowed scopes in Connected apps. Use an access token in the Bearer header.',
+        flows: {
+          authorizationCode: {
+            authorizationUrl: oauthAuthorizePath,
+            tokenUrl: oauthTokenPath,
+            refreshUrl: oauthTokenPath,
+            scopes: oauthScopeLabels,
+          },
+        },
+      },
       "ApiKey": {
         "type": "http",
         "scheme": "bearer",

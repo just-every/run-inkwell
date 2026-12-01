@@ -17,6 +17,9 @@ async function page(title: string, body: string, status = 200, callbackScheme = 
     status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
+      // A no-referrer document sends a null Origin on Chromium form submissions.
+      // Same-origin retains the Origin check and suppresses referrers to callbacks.
+      'referrer-policy': 'same-origin',
       'content-security-policy': `default-src 'none'; base-uri 'none'; form-action 'self'${callbackScheme}; frame-ancestors 'none'; ${frame.policy}`,
       'x-robots-tag': 'noindex, nofollow',
     },

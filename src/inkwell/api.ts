@@ -121,7 +121,10 @@ api.use('*',async(c,next)=>{
   const session=memberRoute?await operatorAuth(native).getSession(c.req.raw):null
   c.env={...native,DB:withAuditDatabase(native.DB,session?.operator.id??{kind:'system',id:'authentication'})}
  }
- await next();c.header('cache-control','no-store');c.header('referrer-policy','no-referrer');c.header('x-content-type-options','nosniff')
+ await next()
+ c.header('cache-control','no-store')
+ if (!c.res.headers.has('referrer-policy')) c.header('referrer-policy','no-referrer')
+ c.header('x-content-type-options','nosniff')
 })
 // COMPLY-002: only successful client requests count for the bound member.
 // The outer compliance dispatcher retains fixed-schema logs without credentials, URLs or document content.
