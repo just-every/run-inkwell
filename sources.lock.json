@@ -269,7 +269,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "97054b465f9d235499e491d898e5d9b0e4a83c1c63f24f2775480dfe70f62432",
+      "sha256": "2e37f3399a154254fa00c513c6ee3cf0319e0deca9d3cefeeefa08812c0dda5e",
       "executable": false
     },
     "docs/overview.md": {
@@ -2133,7 +2133,7 @@
       "executable": false
     },
     "src/inkwell/exit-export.ts": {
-      "sha256": "773c6cce9c9bf7a6cb93fb9ad0b4d7684b6c47eeef14527650f0834bc1ca2c4c",
+      "sha256": "5dd4d7920ba7c9e2491fa40417b40126699f437d4216e9326a458224c6ae34c8",
       "executable": false
     },
     "src/inkwell/exit-snapshots.ts": {
@@ -2244,16 +2244,20 @@
       "sha256": "236a645fa74d0be06dbe138d9a0dcdc3e65dcf5a3d4f295e7e7da2fbe906324f",
       "executable": false
     },
+    "src/inkwell/imports/acrobat-csv.ts": {
+      "sha256": "48d68ed4d150b59e7b7d2502d878f7f49020b5072938b5ee79ed8ee2c22e7d1b",
+      "executable": false
+    },
     "src/inkwell/imports/auth.ts": {
       "sha256": "34c275312e6f8c7039c2836ae1108fa7ac2ea4b2946ad67a87e184e8ce5f81df",
       "executable": false
     },
     "src/inkwell/imports/index.ts": {
-      "sha256": "bc34d011bdfac8c84098838c7825a4e8a1d1ccdd923235742a580b2345af0741",
+      "sha256": "89f61721cf0d9459ee169b8655259139c7713737006b3905c4b79426c6cb03f8",
       "executable": false
     },
     "src/inkwell/imports/library.ts": {
-      "sha256": "44c96ea00fc0193c306ada836551413f9ecca2e12ec39f218622de802ac7f745",
+      "sha256": "6b8bd0db64faf50ba240c4e828fb8e0eabb66a97ffa9392ed262a223e8d73242",
       "executable": false
     },
     "src/inkwell/imports/pandadoc-csv.ts": {
@@ -2261,7 +2265,7 @@
       "executable": false
     },
     "src/inkwell/imports/providers.ts": {
-      "sha256": "2bb361d523ab7d9e73411f249541973c61f595cf67a4dde5d90a0552abaed92d",
+      "sha256": "e8d1e224ec9c473ed47741033bf1623b31d6fb5addf11a511003027387490a09",
       "executable": false
     },
     "src/inkwell/imports/retention-actions.ts": {
@@ -2273,11 +2277,11 @@
       "executable": false
     },
     "src/inkwell/imports/retention-groups.ts": {
-      "sha256": "0221ebb5e99604b03d91a8335d3d0d9fdd54fdcf70988332a6f02ed217eb8d2e",
+      "sha256": "cac54b90f2c329791eb9ec8bedd0e68d8258f3329c0f92aa44b87740f7580aa8",
       "executable": false
     },
     "src/inkwell/imports/retention-holds.ts": {
-      "sha256": "554ff2061f0b8706d8a9b52fa8128c71b5e7377c2f90149e2c8f7862d013b793",
+      "sha256": "f209d14800d42735008150c35d754e824d362ae6bfda1ecea1e887f2c58a1c98",
       "executable": false
     },
     "src/inkwell/imports/retention-mail-erasure.ts": {
@@ -2293,7 +2297,7 @@
       "executable": false
     },
     "src/inkwell/imports/retention.ts": {
-      "sha256": "dcbec5e3c2e1c8a05b66a463f5f0d939cd1ecc27bde5df38884fb6d61b6604ff",
+      "sha256": "ec785ebda3ad864788a27067045ec321aed6356a980634ac8dd40bbfc270d876",
       "executable": false
     },
     "src/inkwell/imports/source.ts": {
@@ -5556,6 +5560,10 @@
       "sha256": "edec54b92f512c3daa5180b76d25cfd7a29de08676f7b3120e4bbe9db1e5e9f5",
       "executable": false
     },
+    "src/ui/acrobat-csv-move-in.tsx": {
+      "sha256": "ad00ef42a16d598b098a9871330be319519080101e028aa0ee49bd3cfd7ee0c6",
+      "executable": false
+    },
     "src/ui/activity.tsx": {
       "sha256": "66b935a4922e8421a39b30dee3f46b8a31c8083703571809216981e39fcf7401",
       "executable": false
@@ -5729,7 +5737,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "c75e051d23993d7b464ac20b90077d31871b1bf9e485b4c1b9116b3a7941df77",
+      "sha256": "c5e690a7b40bccf12f2557fe1c75e69559f6a458c619589cf58b34a73763ea8c",
       "executable": false
     },
     "src/ui/operator-app.tsx": {
@@ -5904,6 +5912,10 @@
       "sha256": "f01ab13d7a381aa0a3a9bc9226cd104416cd588899799dbab2a6aac097ae0e17",
       "executable": false
     },
+    "tests/acrobat-csv.test.mjs": {
+      "sha256": "9691066745886ba23d2a03b1204c4dcae4f9362760e55c5425dee023b26fb2cb",
+      "executable": false
+    },
     "tests/agent-door-fixtures.mjs": {
       "sha256": "463b63a2e2ffb8612b14a8876ae8ed53359cbe26e2784328a9cfd6ccbd99c730",
       "executable": false
@@ -5958,6 +5970,10 @@
     },
     "tests/filing-edge.mjs": {
       "sha256": "56c9905048c89b7f238637673cb1d3b01e8619bc3eae0624d807613c7ab17cbd",
+      "executable": false
+    },
+    "tests/fixtures/acrobat-sign/agreements.csv": {
+      "sha256": "bf56b65d2404e8a0453bafa647d64d6885ae16c9a3619941790cccb736736bb3",
       "executable": false
     },
     "tests/fixtures/business-pdf.mjs": {
@@ -6117,7 +6133,7 @@
       "executable": false
     },
     "tests/journeys/import-retention.mjs": {
-      "sha256": "a86a95d723537c652e5b47d7241649cf367423a7428fc0df0be07796139d3ced",
+      "sha256": "633a887e15e6f4b5d4c85c3c6312e066df92dcfe056221e14d2018867d4b0f6a",
       "executable": false
     },
     "tests/journeys/in-person.mjs": {

@@ -9,25 +9,37 @@ import { confirmOwner, importContext, ImportError } from './auth'
 import type { ArchiveValue } from './source'
 import type { PandaDocArchive } from './pandadoc-csv'
 import { archiveNamespace } from './providers'
+import { ACROBAT_CSV_PROVIDER, type AcrobatArchiveValue } from './acrobat-csv'
 import { unheldArchive } from './retention-holds'
-import { archiveClocks, archiveGroups } from './retention-groups'
+import { archiveClocks, archiveGroups, groupRecords } from './retention-groups'
+import { missingTerminalTime } from '../retention-imported-envelope'
 
 export async function archiveLibrary(env:Bindings,session:Session) {
  const {results}=await env.DB.prepare('SELECT id,value FROM iw_imported_archives ORDER BY id').all<{id:string;value:string}>()
  const holds=(await env.DB.prepare('SELECT record_id,reason,actor,placed_at FROM iw_import_holds').all<{record_id:string;reason:string;actor:string;placed_at:string}>()).results
  const groups=archiveGroups(await archiveClocks(env))
+ const groupsByRecord=new Map(groups.flatMap(group=>groupRecords(group).map(ending=>[ending.id,{group,ending}] as const)))
+ const mailByJob=new Map<string,ReturnType<typeof archiveRetentionMessages>>()
  const history=(await env.DB.prepare('SELECT record_id,action,reason,actor,at FROM iw_import_hold_events ORDER BY at,id').all<{record_id:string;action:string;reason:string;actor:string;at:string}>()).results
  const records=await Promise.all(results.map(async r=>{
-  const group=groups.find(g=>g.some(c=>(JSON.parse(c.records) as {id:string}[]).some(v=>v.id===r.id)))
+  const {group,ending}=groupsByRecord.get(r.id)??{}
   const clock=group?.find(g=>g.purge_at)
-  const value=JSON.parse(r.value) as ArchiveValue | PandaDocArchive
-  const messages=(await Promise.all((group??[]).map(g=>archiveRetentionMessages(env,g.job_id)))).flat()
-  const record={id:r.id,messages:[...new Map(messages.map(m=>[m.id,m])).values()],legalHold:holds.find(h=>h.record_id===r.id),holdHistory:history.filter(e=>e.record_id===r.id),retention:clock?{due:clock.due,warnedAt:clock.warned_at,purgeAt:clock.purge_at}:null,title:value.title,provider:value.provider,completedAt:value.completedAt}
-  if(value.provider==='pandadoc') {
-   const { report: _report, ...pandadoc } = value.metadata
-   return {...record,sourceId:pandadoc.documentId,pandadoc,signers:[],artifacts:[]}
+  const value=JSON.parse(r.value) as ArchiveValue | AcrobatArchiveValue | PandaDocArchive
+  const messages=(await Promise.all((group??[]).map(g=>{
+   if(!mailByJob.has(g.job_id))mailByJob.set(g.job_id,archiveRetentionMessages(env,g.job_id))
+   return mailByJob.get(g.job_id)!
+  }))).flat()
+  const record={id:r.id,messages:[...new Map(messages.map(m=>[m.id,m])).values()],legalHold:holds.find(h=>h.record_id===r.id),holdHistory:history.filter(e=>e.record_id===r.id),retention:clock?{due:clock.due,warnedAt:clock.warned_at,purgeAt:clock.purge_at}:null,title:value.title,provider:value.provider}
+  if (value.provider===ACROBAT_CSV_PROVIDER) {
+   return {...record,sourceId:value.metadata.agreementId,agreement:value.metadata,
+    retentionBasis:ending?{at:ending.at,label:ending.basis??missingTerminalTime}:null,
+    signers:value.metadata.recipients,artifacts:[]}
   }
-  return {...record,sourceId:value.sourceId,signers:value.metadata.submitters.map((s:any)=>({name:s.name,email:s.email,role:s.role,completedAt:s.completed_at})),artifacts:value.files.map((f,i)=>({role:f.role,name:f.name,sha256:f.sha256,size:f.size,url:`/api/inkwell/import/records/${r.id}/artifacts/${f.role}?index=${i}`}))}
+  if (value.provider==='pandadoc') {
+   const { report: _report, ...pandadoc } = value.metadata
+   return {...record,sourceId:pandadoc.documentId,completedAt:value.completedAt,pandadoc,signers:[],artifacts:[]}
+  }
+  return {...record,sourceId:value.sourceId,completedAt:value.completedAt,signers:value.metadata.submitters.map((s:any)=>({name:s.name,email:s.email,role:s.role,completedAt:s.completed_at})),artifacts:value.files.map((f,i)=>({role:f.role,name:f.name,sha256:f.sha256,size:f.size,url:`/api/inkwell/import/records/${r.id}/artifacts/${f.role}?index=${i}`}))}
  }))
  await confirmOwner(env,session)
  return {records}
