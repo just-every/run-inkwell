@@ -168,7 +168,7 @@ export async function twoFactorJourney() {
     assert.equal((await devtools.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length, 1)
     await signOut(passkey)
     await signIn(passkey, passkeyEmail)
-    await json(passkey, factor + '/recovery', { code: recovery[1] }, 400)
+    assert.equal((await json(passkey, factor + '/recovery', { code: recovery[1] }, 403)).error, 'invalid_factor')
     await passkey.getByRole('button', { name: 'Verify with your passkey' }).click()
     await expect(passkey).toHaveURL(/\/app$/)
     const session = await json(passkey, '/auth/session')

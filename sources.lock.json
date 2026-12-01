@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/journeys/two-factor.mjs": {
-      "sha256": "9cdf7e30fafaad3db2e97b83bdc37b62abde2dc785a5cce7d0cd599db446e40c",
+      "sha256": "8ad324a7b94ff12f6095ec8750482301907c4251af18149b95d745a722590119",
       "executable": false
     },
     "tests/journeys/worker.mjs": {
