@@ -32,7 +32,8 @@ export const journeyGroups = [[
  "tests/journeys/field-placement.mjs",
  "tests/journeys/filing.mjs",
  "tests/journeys/signing-brands.mjs",
- "tests/journeys/member-transfer.mjs"
+ "tests/journeys/member-transfer.mjs",
+ "tests/journeys/sender-profiles.mjs"
 ]]
 if (import.meta.main) {
  const selector = process.env.INKWELL_JOURNEY_SHARD

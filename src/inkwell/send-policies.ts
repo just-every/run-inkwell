@@ -1,6 +1,7 @@
-import { encodedScope, principalScopes, sendPolicyScopes } from './send-policy-scopes'
+import { encodedScope, principalScopes, senderPermissions, sendingRole, sendPolicyScopes, templatesOnlyRefusal } from './send-policy-scopes'
 import { canonical, insist, now, Refusal, sha256, text, type Env, type Envelope } from './model'
 import { atomic, commandWrite, roleGuard, memberRoleSql, type Guard } from './storage'
+import { usesOnlyTemplates } from './template-record.mjs'
 import type { CommandContext } from './envelopes'
 
 /** ADMIN-004 / SEND-001: per-source, versioned send policies at the account scope. A policy says whether a source may send
@@ -115,9 +116,30 @@ export async function evaluateSendPolicy(env: Env, envelope: Envelope, principal
   else if (options.stage === 'release' && policy.requireInternalApproval && !options.approved) [code, reason] = ['send_policy_approval', `The effective send policy for ${label} sends now requires an internal approval first.`]
   if (!credential.active) [code,reason]=['send_credential','The sending credential is no longer active or its bound member no longer has sending authority. A current editor must confirm again.']
   else if(envelope.sendOrigin && policy.mode === 'person') [code,reason]=['send_policy_person','The effective source policy requires a person to confirm each send. Prepare a draft for an editor instead.']
+  const permissionFences: Guard[] = []
+  const templateOnly = usesOnlyTemplates(envelope)
+  if (envelope.bulkBatch || !templateOnly) {
+    const {role,fence} = await sendingRole(env,principal)
+    const permissions = senderPermissions(role,memberships.list)
+    permissionFences.push(fence)
+    if (envelope.bulkBatch && !permissions.bulkSend) {
+      [code,reason] = ['bulk_permission','Bulk sending requires a grant from an owner or admin.']
+    } else if (!templateOnly && permissions.templatesOnly) {
+      const refusal = templatesOnlyRefusal()
+      code = refusal.code
+      reason = refusal.message
+    }
+  }
+  if (envelope.bulkBatch) {
+    const heldSql = "EXISTS(SELECT 1 FROM iw_bulk_batches WHERE id=? AND state='held')"
+    const batchId = envelope.bulkBatch.id
+    const held = await env.DB.prepare(`SELECT ${heldSql} AS held`).bind(batchId).first<number>('held')
+    permissionFences.push({sql:`${heldSql}=?`,values:[batchId,held]})
+    if (held) [code,reason] = ['bulk_held','This batch is held. Create and approve a new preview to send the remaining rows.']
+  }
   const effective = { source, mode: policy.mode, principal, credential: credential.record, policies: policies.map(p=>({...scopeParts(p.scope==='account'?'account':`${p.scope}:${p.scopeId}`),version:p.version})), templates: policy.templates, requireInternalApproval: policy.requireInternalApproval, deferredRelease: policy.deferredRelease }
   const record: SendPolicyRecord = { ...effective, fingerprint: await sha256(canonical(effective)) }
-  const guards = [credential.guard,memberships.fence,...policies.map(p=>versionGuard(source,p.version,p.scope==='account'?'account':`${p.scope}:${p.scopeId}`))]
+  const guards = [credential.guard,memberships.fence,...permissionFences,...policies.map(p=>versionGuard(source,p.version,p.scope==='account'?'account':`${p.scope}:${p.scopeId}`))]
   const fence: Guard = {sql:guards.map(g=>`(${g.sql})`).join(' AND '),values:guards.flatMap(g=>g.values)}
   return { allowed: !code, ...(code ? { code, reason } : {}), requiresApproval: policy.requireInternalApproval, record, versionFence: fence, fence: { sql: `${fence.sql} AND ?=1`, values: [...fence.values, code ? 0 : 1] } }
 }

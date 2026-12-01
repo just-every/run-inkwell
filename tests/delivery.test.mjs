@@ -1442,6 +1442,17 @@ microsoft365('Microsoft 365: OneDrive and SharePoint sources bind their PDF, enf
   await h.command('envelope.prepare',{title:'Mixed Microsoft source',documents:[{uploadId:mixed.uploadId},{pdfBase64:source.pdfBase64,filename:source.filename}],signers:[{name:'Mara Quinn',email:'mixed@clients.example'}],fields:source.fields},h.owner,400)
   await h.command('envelope.update',{id,title:'Injected source',filename:mixed.filename,documents:[{uploadId:mixed.uploadId}],signers:[{name:'Mara Quinn',email:'mara@clients.example'}],fields:mixed.fields},h.owner,409)
   await h.command('account.send_policy',{source:'microsoft',mode:'person',expectedVersion:0})
+  const fieldSenderEmail='microsoft-field@harbour.example',fieldSender=await h.invite(fieldSenderEmail,'member')
+  const {id:fieldSenderId}=(await h.send('/api/inkwell',undefined,fieldSender)).value.actor
+  await h.command('member.role',{operatorId:fieldSenderId,role:'sender'})
+  await h.post('/api/inkwell/send-policy-scopes',{
+    commandId:crypto.randomUUID(),kind:'profile',name:'Templates only',expectedVersion:0,
+    members:[fieldSenderId],permissions:{templatesOnly:true,bulkSend:false},
+  })
+  await h.command('envelope.share',{id:stagedId,email:fieldSenderEmail,access:'edit'})
+  const restrictedSend=await h.command('envelope.approve',{id:stagedId,eligible:true},fieldSender,403)
+  assert.equal(restrictedSend.code,'templates_only','Microsoft intake uses a filing template without preparing from its definition')
+  assert.equal(await h.mail('staged@clients.example','Please sign:'),undefined)
   const stagedWaiting=await h.command('envelope.approve',{id:stagedId,eligible:true});assert.equal(stagedWaiting.result.waitingForApproval.length,1);assert.equal(await h.mail('staged@clients.example','Please sign:'),undefined)
   const waiting=await h.command('envelope.approve',{id,eligible:true});assert.ok(waiting.result.waitingForApproval.length,'the selected template approval remains required');assert.equal(await h.mail('mara@clients.example','Please sign:'),undefined)
   await h.command('envelope.internal_decide',{id,decision:'approve'},h.owner,403)

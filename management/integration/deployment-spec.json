@@ -561,6 +561,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0090_sender_permission_audit.sql",
+      "sha256": "9738e6ec110254116738dfecbdd8c0858a17608ba16afe06cc580c53b7b4c41a",
+      "sql": "-- ADMIN-008 extends the existing append-only scope audit with sender permissions and team assignment.\nDROP TRIGGER iw_audit_send_scope_history;\nCREATE TRIGGER iw_audit_send_scope_history AFTER INSERT ON iw_send_policy_scope_versions\nBEGIN\n INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)\n WITH snapshots(side,data) AS (VALUES ('before',NEW.before_value),('after',NEW.after_value)),\n projected AS (\n   SELECT side, iif(json_type(data)='object', json_patch(json_object(\n     'kind',iif(json_extract(data,'$.kind') IN ('group','profile'),json_extract(data,'$.kind'),NULL),\n     'name',iif(json_type(data,'$.name')='text',json_extract(data,'$.name'),NULL),\n     'members',json(iif(json_type(data,'$.members')='array',(SELECT json_group_array(value) FROM json_each(data,'$.members') WHERE type='text'),'null')),\n     'version',iif(json_type(data,'$.version') IN ('integer','real'),json_extract(data,'$.version'),NULL)\n   ), iif(json_extract(data,'$.kind')='group' AND json_type(data,'$.profileId')='text',\n     json_object('profileId',json_extract(data,'$.profileId')),\n     iif(json_extract(data,'$.kind')='profile' AND json_type(data,'$.permissions')='object',\n       json_object('permissions',json_object(\n         'templatesOnly',json(iif(json_type(data,'$.permissions.templatesOnly')='true','true','false')),\n         'bulkSend',json(iif(json_type(data,'$.permissions.bulkSend')='true','true','false'))\n       )), '{}'))\n   ), NULL) AS value FROM snapshots\n )\n SELECT lower(hex(randomblob(16))),NEW.at,NEW.actor,'send_policy_scope.changed','send-policy-scope:'||NEW.id,\n   (SELECT value FROM projected WHERE side='before'),(SELECT value FROM projected WHERE side='after');\nEND;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0090_signing_brands.sql",
       "sha256": "9c45d073dbbe626ff746a1ef0b85089a056377bc66d0c4bd548c9796a2c0e1be",
       "sql": "CREATE TABLE iw_signing_brands (\n  id TEXT PRIMARY KEY,\n  data TEXT NOT NULL CHECK(json_valid(data))\n);\n"

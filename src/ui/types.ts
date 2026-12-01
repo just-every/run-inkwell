@@ -20,7 +20,7 @@ export type Envelope = { source?: unknown; template?: import('../inkwell/model')
 export type RecipientTimeline = { signer: number; order: number; place: 'signed' | 'declined' | 'current' | 'waiting' | 'stopped' | 'removed'; waitingOn: string | null; bounced?: boolean; steps: { step: string; at: string; detail?: string }[] }
 /** DELIV-001: one message sent for an envelope and the status its provider's events support (src/inkwell/delivery.ts). */
 export type Message = { id: string; kind: string; signer: number; recipient: string; subject: string; status: string; label: string; createdAt: string; sentAt?: string; deliveredAt?: string; openedAt?: string; bouncedAt?: string; failedAt?: string }
-export type Actor = { id: string; name: string; email: string; role: string }
+export type Actor = { id: string; name: string; email: string; role: string; senderPermissions?: import('../inkwell/send-policy-scopes').SenderPermissions }
 export type DepartingSender = { id: string; name: string; email: string }
 export type Person = DepartingSender & { role: string }
 /** MANAGE-001: the dashboard's status buckets and one page of the server's envelope search. */

@@ -9,6 +9,7 @@ import { accessCodeWrites, draftDetail, readDraft } from './drafts'
 import { consumedUploadWrites, documentWrites, readDocuments, stagedBlobWrites, type EnvelopeDocument } from './documents'
 import { blobWrites, readBlob } from './blobs'
 import { commandWrite, insertEnvelope, type Guard } from './storage'
+import { adHocPreparationGuard } from './send-policy-scopes'
 import { appendEvent, id, insist, now, object, text, type Actor, type Envelope, type Env } from './model'
 import type { CommandContext } from './envelopes'
 
@@ -59,6 +60,7 @@ export async function combineTemplates(env: Env, context: CommandContext, input:
   })
   const additional = input.documents === undefined ? [] : input.documents
   insist(Array.isArray(additional) && additional.length + plan.documents.length <= 20, 'Add at most 20 documents including the templates.')
+  const uploadGuards = additional.length ? await adHocPreparationGuard(env, context.actor) : []
   const uploads = additional.map(value => {
     const descriptor = object(value)
     insist(Object.keys(descriptor).every(key => key === 'uploadId' || key === 'mode') && descriptor.mode === 'view', 'Additional composition documents must be uploaded view-only PDFs.')
@@ -92,12 +94,12 @@ export async function combineTemplates(env: Env, context: CommandContext, input:
     templates, template: templates[0], ...(approvalRules.length ? { approvalRules, approvalRule: approvalRules[0] } : {}), events: [] } satisfies Envelope
   await appendEvent(envelope, 'envelope.prepared', context.actor.id, { ...draftDetail(draft), ...(envelope.part11 ? { part11: envelope.part11 } : {}),
     ...(envelope.supplements ? { supplements: envelope.supplements } : {}), templates, template: { ...templates[0], roles: plan.roles.map(role => role.role) },
-    approvalRules, composition: { choices, settingsTemplate: plan.settingsTemplate, conflicts: plan.conflicts, roles: plan.roles.map(({ key, role, order, sources: from }) => ({ key, role, order, sources: from })) } })
+    approvalRules, composition: { choices, settingsTemplate: plan.settingsTemplate, conflicts: plan.conflicts, roles: plan.roles.map(({ key, role, order, sources: from }) => ({ key, role, order, sources: from })), additionalDocuments: uploads.length } })
   const result = { id: envelope.id }
   await insertEnvelope(env.DB, envelope, context.actor, [...await stagedBlobWrites(env, envelope.id, 'original', multiple.bytes),
     ...await documentWrites(env, envelope.id, multiple.originals), ...artifacts.flatMap(a => blobWrites(env.DB, envelope.id, `supplement-${a.supplement.id}`, a.bytes)),
     ...await accessCodeWrites(env, envelope.id, accessCodes), ...consumedUploadWrites(env, { documents: uploads }),
-    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)], [...sources.map(source => sourceGuard(context.actor, source)), ...(branding ? [branding.guard] : [])])
+    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)], [...uploadGuards, ...sources.map(source => sourceGuard(context.actor, source)), ...(branding ? [branding.guard] : [])])
   await readBlob(env.DB, envelope.id, 'original', envelope.originalSha256)
   return result
 }
