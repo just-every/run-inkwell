@@ -11,11 +11,17 @@ import { PageThumbnails } from './page-thumbnails'
 
 let pdfjsReady: Promise<typeof import('pdfjs-dist')> | undefined
 export const pdfModulePreload = { rel: 'modulepreload', href: pdfModuleUrl }
+declare global {
+  interface Window { inkwellPdfWorker?: Worker }
+}
+
+// The signing document starts the worker while the route's JavaScript loads.
+export const startPdfWorkerEarly = `try { window.inkwellPdfWorker ??= new Worker(${JSON.stringify(workerUrl)}, { type: 'module' }); } catch {}`
 /** SIGNX-001: start loading pdf.js and its worker before the document is needed (the signing page calls this while it
  * fetches the request), so the first page draws sooner on a slow phone. */
 export async function preloadPdf() {
   if (!pdfjsReady) {
-    const worker = new Worker(workerUrl, { type: 'module' })
+    const worker = window.inkwellPdfWorker ??= new Worker(workerUrl, { type: 'module' })
     const module = import(/* @vite-ignore */ pdfModuleUrl) as Promise<typeof import('pdfjs-dist')>
     pdfjsReady = module.then(pdfjs => {
       if (pdfjs.GlobalWorkerOptions.workerPort) worker.terminate()
@@ -23,6 +29,7 @@ export async function preloadPdf() {
       return pdfjs
     }, error => {
       worker.terminate()
+      delete window.inkwellPdfWorker
       pdfjsReady = undefined
       throw error
     })

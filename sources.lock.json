@@ -5562,7 +5562,7 @@
       "executable": false
     },
     "src/routes/sign.$token.tsx": {
-      "sha256": "1d5608276bca36b6ddc47f822e01fe6da2e232b49537b14f42d7195b7f5b1349",
+      "sha256": "7027d16fd7ff1889f4df3f73c9f5e4895f65bfc6d968e78cff5d2eba4e257c94",
       "executable": false
     },
     "src/routes/verify.tsx": {
@@ -6002,7 +6002,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "ca21ad480d5bb8d81059b2345b572417b99204030b90b2e48588a073017cc89e",
+      "sha256": "da86c594ed06c6b299c284760be9d1cc0d617164c8e718e4c848d1803391b9b9",
       "executable": false
     },
     "src/ui/people.tsx": {
