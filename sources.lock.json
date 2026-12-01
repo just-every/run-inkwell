@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "04559f1827023526b39f2548df880fa12056910d3cead36c6a0bac0eb8cf715c",
+      "sha256": "15bf68bdc36fd2c8ebe6e724d83292bf8f289773bccfe6195869fc9c8645d9ca",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9e51711f44a4928e8ce6ae5b566cf860c345265f8213bca120a68cad6dbb3a8b",
+      "sha256": "5e89324e34c5fa9e17f9dcdcd0152ff0ffe4651410a4f3747e7e66b4e2f2717a",
       "executable": false
     },
     "DEMO.md": {
@@ -1965,7 +1965,7 @@
       "executable": false
     },
     "src/inkwell/completed-copies.ts": {
-      "sha256": "f3f83e6e0f0570329663d0a6d24ca6bab8396a002d1f38cd5bc08412a61ce026",
+      "sha256": "a24034ac223ec9c4139e7766034a0696baa1d74060931252bc80dad3ba85ee30",
       "executable": false
     },
     "src/inkwell/compliance/guide-build.ts": {
@@ -2445,7 +2445,7 @@
       "executable": false
     },
     "src/inkwell/recipient-record.mjs": {
-      "sha256": "876a1dba658a8a414c0e265a878b8a5b452a90c222840144f907d86cc76a5011",
+      "sha256": "055cfb71d129b961f3b5ced56268d61782ecc16b90560a335ab65a732a0d0934",
       "executable": false
     },
     "src/inkwell/recipient-roles.ts": {
@@ -6029,7 +6029,7 @@
       "executable": false
     },
     "tests/journeys/accessible-signing.mjs": {
-      "sha256": "7b1223b4f841c02f3b7c1db276a80db000450ceb57606d498b64777fc2d5b0f2",
+      "sha256": "88c918bb714f9b6a68487ed23de826d3bda14a4e452213b02817c27f9e6b2454",
       "executable": false
     },
     "tests/journeys/api-capacity.mjs": {
@@ -6233,7 +6233,7 @@
       "executable": false
     },
     "tests/signing-language.test.mjs": {
-      "sha256": "7e46965adfa5edf8c7fdd2d6c762a0d67445d1ed72f8d99fcda2b16b8a436c78",
+      "sha256": "d3626559489569a1728db5ea0a877bf1ce50e733248191b4ded7ac611fc93efb",
       "executable": false
     },
     "tests/supplements.test.mjs": {

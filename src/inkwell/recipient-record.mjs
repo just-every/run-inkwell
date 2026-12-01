@@ -11,7 +11,7 @@ export async function validRecipientRecord(e, canonical, sha256) {
    if(s.signingLanguage) {
     const disclosure=s.disclosure;
     const consent=e.events.findLast(v=>v.action==='signer.disclosure_accepted'&&v.detail.signer===i&&v.detail.member===signature.detail.member);
-    if(!['en','es'].includes(s.signingLanguage)||!disclosure||disclosure.version!==signature.detail.disclosureVersion||!consent||consent.detail.version!==disclosure.version||consent.detail.disclosureSha256!==disclosure.sha256||consent.at!==disclosure.acceptedAt||(consent.detail.language??'en')!==s.signingLanguage)return false;
+    if(!['en','es'].includes(s.signingLanguage)||!disclosure||disclosure.version!==signature.detail.disclosureVersion||!consent||consent.detail.version!==disclosure.version||consent.detail.disclosureSha256!==disclosure.sha256||consent.at!==disclosure.acceptedAt||(consent.detail.language??'en')!==s.signingLanguage||(disclosure.language??'en')!==s.signingLanguage)return false;
    }
    const fields=e.fields.filter(f=>f.signer===i);
    if(s.role && !['signer','witness','form_filler'].includes(s.role) && (s.signedAt||fields.length||s.values||s.adoption||s.paper))return false;

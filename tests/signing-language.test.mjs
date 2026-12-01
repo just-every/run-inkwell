@@ -5,6 +5,7 @@ import { harness } from './harness.mjs'
 
 const field = (id, signer) => ({ id, signer, label: 'Signature', type: 'signature', page: 0, x: .1, y: .3 + signer * .2, width: .4, height: .07 })
 const link = (message, kind) => '/api' + new URL(message.text.match(new RegExp(`http://[^\\s]+/${kind}/[^\\s]+`))[0]).pathname
+const differentCode = code => code === '000000' ? '111111' : '000000'
 
 async function pdfText(bytes) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
@@ -76,7 +77,16 @@ test('SIGNX-007: the local mail capture and public signing routes use each recip
     const completedCopy = link(completion, 'copy')
     assert.equal((await get(completedCopy)).language, 'es')
     await h.post(completedCopy + '/code', {}, '')
-    assert.match((await h.mail(spanish.email, 'Su código de Inkwell para una copia final')).text, /Caduca en 10 minutos/)
+    const copyCodeMail = await h.mail(spanish.email, 'Su código de Inkwell para una copia final')
+    assert.match(copyCodeMail.text, /Caduca en 10 minutos/)
+    const copyCode = copyCodeMail.text.match(/\b\d{6}\b/)[0]
+    const copyCooldown = await h.post(completedCopy + '/code', {}, '', 429)
+    assert.equal(copyCooldown.value.error, 'Espere un minuto antes de solicitar otro código.')
+    const wrongCopyCode = await h.post(completedCopy + '/verify', { code: differentCode(copyCode) }, '', 401)
+    assert.equal(wrongCopyCode.value.error, 'El código es incorrecto.')
+    assert.equal(wrongCopyCode.cookie, undefined)
+    const copySession = (await h.post(completedCopy + '/verify', { code: copyCode }, '')).cookie
+    assert.equal((await get(completedCopy, copySession)).verified, true)
 
     const audit = (await get(`/api/inkwell/envelopes/${id}/artifacts/audit`, h.owner)).envelope
     assert.deepEqual(audit.signers.map(signer => signer.signingLanguage), ['es', 'en'])
@@ -90,11 +100,25 @@ test('SIGNX-007: the local mail capture and public signing routes use each recip
 
     const cert = await h.send(ana + '/artifacts/certificate', undefined, session)
     assert.equal(cert.status, 200)
-    const text = await pdfText(cert.bytes)
+    const text = await pdfText(cert.bytes.slice())
     assert.match(text, /Signing language: English/)
     assert.match(text, /Certificado de finalización de Inkwell/)
     assert.match(text, /Idioma de firma: Español/)
     assert.equal((await get(`/api/inkwell/envelopes/${id}/verify`, h.owner)).ok, true)
+    const archive = await get('/api/inkwell/archive', h.owner)
+    const restored = await harness()
+    try {
+      const record = `/api/inkwell/envelopes/${id}`
+      assert.equal((await restored.send(ana, undefined, session)).status, 404)
+      assert.equal((await restored.send(record + '/artifacts/audit', undefined, restored.owner)).status, 404)
+      await restored.post('/api/inkwell/archive/restore', { archive })
+      const restoredAudit = await restored.send(record + '/artifacts/audit', undefined, restored.owner)
+      assert.equal(restoredAudit.status, 200)
+      assert.deepEqual(restoredAudit.value.envelope, audit)
+      const restoredCertificate = await restored.send(record + '/artifacts/certificate', undefined, restored.owner)
+      assert.equal(restoredCertificate.status, 200)
+      assert.deepEqual(restoredCertificate.bytes, cert.bytes)
+    } finally { await restored.close() }
 
     // An English invitation can still produce a Spanish signature and completion email.
     const switchedTitle = 'Different signing language'
@@ -105,8 +129,7 @@ test('SIGNX-007: the local mail capture and public signing routes use each recip
     const path = link(await h.mail(english.email, `Please sign: ${switchedTitle}`), 'sign')
     await h.post(path + '/code?language=es', {}, '')
     const switchedCode = (await h.mail(english.email, 'Su código de verificación')).text.match(/\b\d{6}\b/)[0]
-    const wrongCode = switchedCode === '000000' ? '111111' : '000000'
-    const incorrect = await h.post(path + '/verify?language=es', { code: wrongCode }, '', 401)
+    const incorrect = await h.post(path + '/verify?language=es', { code: differentCode(switchedCode) }, '', 401)
     assert.equal(incorrect.value.error, 'El código de verificación es incorrecto.')
     assert.equal(incorrect.cookie, undefined)
     const switchedSession = (await h.post(path + '/verify?language=es', { code: switchedCode }, '')).cookie
