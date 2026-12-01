@@ -104,6 +104,7 @@ test('AGENT-001: a mapped deal and email prepare a sourced draft that only a hum
   const archive = (await h.post('/api/inkwell/archive', undefined)).value
   const manifest = JSON.parse(archive.ndjson.split('\n')[0])
   assert.ok(!manifest.tables.some(table => table.name === 'iw_template_stages'))
+  assert.ok(!manifest.schemaObjects.some(object => object.table === 'iw_template_stages'), 'stage settings do not change pre-feature archive compatibility')
   const restored = await harness()
   try {
    await restored.post('/api/inkwell/archive/restore', { archive })

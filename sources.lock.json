@@ -724,6 +724,10 @@
       "sha256": "8f30c7251e80e3d98cfbbb54419a28d5bb066ab2585652dc2c3edde3ff0a1b51",
       "executable": false
     },
+    "migrations/core/0091_template_stage_archive_compatibility.sql": {
+      "sha256": "3e90fb897402792d99e2f45c08b3b41aacf3da36f397f6309a544b4fb4f3e0dd",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -5897,7 +5901,7 @@
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
-      "sha256": "732bbb0fc052c5b8f1fca1428b0b86b7ea11cfc457b76f9c001522c09e358ae1",
+      "sha256": "5f0e13c4171a9894b5a47db6fae6441bb70460dfa7f0a47bb7098299f3ae4a8b",
       "executable": false
     },
     "tests/api-keys.test.mjs": {
