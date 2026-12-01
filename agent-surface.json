@@ -4,6 +4,7 @@
   "specialist": "agreement operations",
   "capabilities": [
     "tools",
+    "resources",
     "policy",
     "pause",
     "audit",
@@ -92,7 +93,9 @@
       "reason": "screen"
     }
   ],
-  "resources": [],
+  "resources": [
+    "inkwell://agreements/{id}"
+  ],
   "witness": {
     "tool": "inkwell.workspace.snapshot",
     "args": {}
@@ -129,6 +132,20 @@
       "args": {
         "$fixture": "preparation",
         "pointer": ""
+      },
+      "resource": {
+        "uriTemplate": "inkwell://agreements/{id}",
+        "state": {
+          "id": {
+            "$from": "prepare",
+            "pointer": "/id"
+          },
+          "status": "prepared",
+          "title": {
+            "$fixture": "preparation",
+            "pointer": "/title"
+          }
+        }
       },
       "expect": [
         {

@@ -31,7 +31,7 @@ import { envelopeCsv } from './envelope-metadata'
 import { submitForm } from './form-submissions'
 import { formPermissions, setFormPermission, listForms, publishForm, disableForm, publicForm, formQr, requestFormCode, verifyFormEmail } from './web-forms'
 import { apiKeyPermissions,setApiKeyPermission } from './api-key-permissions'
-import { smsMessages, dispatchSms } from './sms'
+import { dispatchSms } from './sms'
 import { receiveSmsReply } from './sms-replies'
 import { previewComposition, combineTemplates } from './template-combine'
 import { nominateWitnesses } from './witnesses'
@@ -64,7 +64,7 @@ import { operatorAuth, runtimeBindings, type Bindings } from '../auth.server'
 import { Refusal, clientEvidence, insist, object, text, sha256, canonical, type Actor, type Env, type Role } from './model'
 import { getEnvelope, memberRoleSql, previousCommand } from './storage'
 import { insistAccess, listPeople, mayShare, setMemberRole } from './members'
-import { listShares, shareEnvelope, unshareEnvelope } from './shares'
+import { shareEnvelope, unshareEnvelope } from './shares'
 import { updateDraft } from './drafts'
 import { approvalView, setAccountApproval } from './internal-approval'
 import { listGroups, saveGroup } from './signing-groups'
@@ -73,7 +73,7 @@ import { authenticateAgent, issueAgent, revokeAgent, listAgents } from './agents
 import { dispatchMail } from './mail'
 import { activityFeed, noticeSettings, saveNoticeSettings } from './notices'
 import { receiveDeliveryEvents } from './delivery'
-import { envelopeTimeline } from './timeline'
+import { readEnvelopeDetail } from './envelope-detail'
 import { mailSuppressed, reissueInvitation } from './manual-invitations'
 import { openOwnSigning } from './own-signing'
 import { readBytes } from './body'
@@ -221,7 +221,7 @@ api.get('/api/inkwell/envelopes',async c=>{const actor=await requireActor(c.req.
 // MANAGE-004: the envelope report over whole days in the account's zone, as JSON or as the same numbers in CSV.
 api.get('/api/inkwell/reports/envelopes',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json(await envelopeReport(c.env,actor,new URL(c.req.url).searchParams))})
 api.get('/api/inkwell/reports/envelopes.csv',async c=>{const actor=await requireActor(c.req.raw,c.env),report=await envelopeReport(c.env,actor,new URL(c.req.url).searchParams);return new Response(reportCsv(report),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="inkwell-envelopes-${report.from}-to-${report.to}.csv"`}})})
-api.get('/api/inkwell/envelopes/:id',async c=>{const actor=await requireActor(c.req.raw,c.env),envelope=await getEnvelope(c.env.DB,c.req.param('id')),access=await insistAccess(c.env,actor,envelope,'view'),timeline=await envelopeTimeline(c.env,envelope);return c.json({envelope:{...presentEnvelope(c.env,actor,envelope,access),...(mayShare(actor,envelope)?{shares:await listShares(c.env,envelope.id)}:{}),...timeline,messages:[...timeline.messages,...await smsMessages(c.env,envelope.id)]}})})
+api.get('/api/inkwell/envelopes/:id',async c=>{const actor=await requireActor(c.req.raw,c.env);return c.json({envelope:await readEnvelopeDetail(c.env,actor,c.req.param('id'))})})
 // TMPL-001: the templates this person may use (their own; owners and admins see all).
 // TMPL-002: with folders and shares, searched by name or tag (`q`) and by folder.
 api.get('/api/inkwell/templates',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await listTemplates(c.env,actor,new URL(c.req.url).searchParams))})

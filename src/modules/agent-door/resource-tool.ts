@@ -40,13 +40,15 @@ export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefin
       await consentFence(ctx)
       const record = await resource.read(uri, resourceContext(ctx))
       const current = record && projection(record)
-      const contents = current && [{ uri, mimeType: resource.mimeType ?? 'application/json', text: current.text,
-        ...(current.untrusted ? { _meta: { 'com.runeditrun/untrusted': true } } : {}) }]
       // Fence the awaited read itself, including a revocation inside its hook.
       await consentFence(ctx)
-      if (!contents) throw new ToolRefusal('resource_unavailable')
-      if (current?.snapshot !== snapshot) throw new ToolRefusal('resource_changed')
-      return { result: { contents } }
+      if (!current) throw new ToolRefusal('resource_unavailable')
+      if (current.snapshot !== snapshot) throw new ToolRefusal('resource_changed')
+      if (ctx.resourceByteBudget !== undefined && new TextEncoder().encode(current.text).byteLength > ctx.resourceByteBudget) {
+        throw new ToolRefusal('budget_exhausted')
+      }
+      return { result: { contents: [{ uri, mimeType: resource.mimeType ?? 'application/json', text: current.text,
+        ...(current.untrusted ? { _meta: { 'com.runeditrun/untrusted': true } } : {}) }] } }
     },
   }
 }

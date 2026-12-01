@@ -17,6 +17,7 @@ export function context(rt: Runtime, principal: Principal, door: ToolContext['do
   const actor = preparedBy(principal)
   return Object.freeze({ db: rt.options.db, person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
     consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
+    resourceByteBudget: principal.resourceByteBudget,
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
     nativeProof: principal.nativeProof && Object.freeze({ ...principal.nativeProof }),

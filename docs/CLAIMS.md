@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `AGENT-009` | partial | `tests/agent-workflows.test.mjs`, `docs/agent-workflows.md` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-001` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-002` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |
-| `BASE-AGENT-003` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `BASE-AGENT-003` | partial | `agent-surface.json`, `tests/agent-door-journey.mjs`, `tests/agent-door.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-004` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-005` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |
 | `BASE-AGENT-006` | partial | `agent-surface.json`, `tests/agent-door-fixtures.mjs`, `tests/agent-door-journey.mjs` | [Contract status](../CONTRACT.md#status) |
