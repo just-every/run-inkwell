@@ -5,6 +5,7 @@ import { active, canonical, id, insist, now, object, sha256, text, type Actor, t
 import { blobFingerprint, fromBase64, readBlob } from './blobs'
 import { parsePdf, validatePdfText } from './pdf'
 import { atomic, roleGuard } from './storage'
+import { adHocPreparationGuard } from './send-policy-scopes'
 import { readBytes } from './body'
 export const MAX_DOCUMENT_BYTES=25_000_000
 export const MAX_ENVELOPE_BYTES=100*1024*1024
@@ -29,11 +30,12 @@ export async function stagedBlobWrites(env:Env,envelopeId:string,kind:string,byt
  return [env.DB.prepare('INSERT INTO iw_blobs(envelope_id,kind,part,data) SELECT ?,?,part,data FROM iw_blob_staging WHERE id=?').bind(envelopeId,kind,upload),env.DB.prepare('DELETE FROM iw_blob_staging WHERE id=?').bind(upload)]
 }
 export async function uploadPdf(env:Env,actor:Actor,request:Request,uploadId?:string,part?:string) {
+ const guards=await adHocPreparationGuard(env,actor)
  if(!uploadId) {
   const input=object(await request.json()),filename=text(input.filename,'a PDF filename',240),size=Number(input.bytes)
   insist(filename.toLowerCase().endsWith('.pdf')&&!/[\x00-\x1f/\\]/.test(filename),'Choose a PDF filename.')
   documentSize(size)
-  const uploadId=id();await atomic(env.DB,[roleGuard(actor)],[env.DB.prepare('INSERT INTO iw_pdf_uploads(id,actor,size,filename,created_at) VALUES(?,?,?,?,?)').bind(uploadId,env.embedAllocation?'embed:'+env.embedAllocation:actor.id,size,filename,now())]);return{id:uploadId,chunkBytes}
+  const uploadId=id();await atomic(env.DB,[roleGuard(actor),...guards],[env.DB.prepare('INSERT INTO iw_pdf_uploads(id,actor,size,filename,created_at) VALUES(?,?,?,?,?)').bind(uploadId,env.embedAllocation?'embed:'+env.embedAllocation:actor.id,size,filename,now())]);return{id:uploadId,chunkBytes}
  }
  const upload=await env.DB.prepare('SELECT actor,size FROM iw_pdf_uploads WHERE id=?').bind(uploadId).first<{actor:string;size:number}>()
  insist(upload&&upload.actor===(env.embedAllocation?'embed:'+env.embedAllocation:actor.id),'PDF upload not found.',404)
@@ -43,7 +45,7 @@ export async function uploadPdf(env:Env,actor:Actor,request:Request,uploadId?:st
  insist(bytes.length===expected,'This upload part has the wrong byte count.')
  const old=await env.DB.prepare('SELECT data FROM iw_pdf_upload_parts WHERE upload_id=? AND part=?').bind(uploadId,index).first<{data:number[]}>()
  if(old){insist(await sha256(new Uint8Array(old.data))===await sha256(bytes),'This upload part already contains different bytes.',409);return{part:index}}
- await atomic(env.DB,[roleGuard(actor),{sql:'EXISTS(SELECT 1 FROM iw_pdf_uploads WHERE id=? AND actor=?)',values:[uploadId,env.embedAllocation?'embed:'+env.embedAllocation:actor.id]}],[env.DB.prepare('INSERT INTO iw_pdf_upload_parts(upload_id,part,data) VALUES(?,?,?)').bind(uploadId,index,bytes.buffer)])
+ await atomic(env.DB,[roleGuard(actor),...guards,{sql:'EXISTS(SELECT 1 FROM iw_pdf_uploads WHERE id=? AND actor=?)',values:[uploadId,env.embedAllocation?'embed:'+env.embedAllocation:actor.id]}],[env.DB.prepare('INSERT INTO iw_pdf_upload_parts(upload_id,part,data) VALUES(?,?,?)').bind(uploadId,index,bytes.buffer)])
  return{part:index}
 }
 export async function uploadedBytes(env:Env,actor:Actor|undefined,uploadId:unknown) {

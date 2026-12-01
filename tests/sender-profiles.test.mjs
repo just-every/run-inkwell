@@ -23,9 +23,17 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
     const doc = {filename:'agreement.pdf',pdfBase64:Buffer.from(await pdf.save()).toString('base64'),fields:[field]}
     const definition = {...doc,title:'Approved agreement',roles:[{role:'Client',order:1}]}
     const template = (await h.command('template.save',definition)).result.id
+    const secondTemplate = (await h.command('template.save',{...definition,title:'Second approved agreement'})).result.id
     for (const email of [senderEmail,'office.sender@harbour.example']) await h.command('template.share',{id:template,email,access:'use'})
+    await h.command('template.share',{id:secondTemplate,email:senderEmail,access:'use'})
 
     const draft = email => ({...doc,title:'Ad hoc agreement',signers:[signer(email)]})
+    const upload = {filename:doc.filename,bytes:Buffer.from(doc.pdfBase64,'base64').length}
+    const {value:{id:uploadId}} = await h.post('/api/inkwell/documents/uploads',upload,sender)
+    const compose = {ids:[template,secondTemplate],recipients:[signer('combined@clients.example')]}
+    const editedEmail = 'edited@clients.example'
+    const edited = (await h.command('template.use',{id:template,recipients:[signer(editedEmail)]},sender)).result.id
+    await h.command('envelope.update',{id:edited,...draft(editedEmail)},sender)
     const scheduledEmail = 'schedule@clients.example'
     const scheduled = (await h.command('envelope.prepare',draft(scheduledEmail),sender)).result.id
     const day = new Date(Date.now()+2*86_400_000).toISOString().slice(0,10)
@@ -46,6 +54,10 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
     assert.deepEqual((await actor(sender)).senderPermissions,{templatesOnly:true,bulkSend:false})
     assert.deepEqual((await actor(plain)).senderPermissions,{templatesOnly:false,bulkSend:false})
     assert.equal((await h.command('envelope.prepare',draft('blocked@clients.example'),sender,403)).code,'templates_only')
+    assert.equal((await h.post('/api/inkwell/documents/uploads',upload,sender,403)).value.code,'templates_only')
+    assert.equal((await h.command('template.combine',{...compose,documents:[{uploadId,mode:'view'}]},sender,403)).code,'templates_only')
+    assert.equal((await h.command('envelope.approve',{id:edited,eligible:true},sender,403)).code,'templates_only')
+    assert.equal(await h.mail(editedEmail,'Please sign:'),undefined)
     assert.equal((await h.command('template.save',definition,sender,403)).code,'templates_only')
     assert.equal((await client(existingKey,'suspended-key@clients.example')).status,401)
     const restrictedKey = await mint()
@@ -54,8 +66,13 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
 
     const policyEmail = 'template@clients.example'
     const used = (await h.command('template.use',{id:template,recipients:[signer(policyEmail)]},sender)).result.id
+    assert.equal((await h.command('envelope.supplement',{id:used,...doc,label:'Sender upload',requirement:'view'},sender,403)).code,'templates_only')
     await h.command('envelope.approve',{id:used,eligible:true},sender)
     assert.ok(await h.mail(policyEmail,'Please sign:'))
+    assert.equal((await h.command('envelope.copy',{id:used},sender,403)).code,'templates_only')
+    const composed = (await h.command('template.combine',compose,sender)).result.id
+    await h.command('envelope.approve',{id:composed,eligible:true},sender)
+    assert.ok(await h.mail('combined@clients.example','Please sign:'))
     const envelope = async id => (await h.send('/api/inkwell/envelopes/'+id,undefined,h.owner)).value.envelope
     const sent = await envelope(used)
     assert.ok(sent.events.find(e=>e.action==='envelope.approved').detail.sendPolicy.policies.some(p=>p.scopeId===restricted.id))
@@ -78,6 +95,7 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
     const batch = async id => (await h.send(`${bulkPath}/${id}`,undefined,sender)).value
     const partial = await preview(sender,'Field batch',Array.from({length:7},(_,i)=>`partial.${i}@clients.example`))
     const denied = await preview(plain,'Office batch',['no-grant@clients.example'])
+    assert.equal((await h.send(`${bulkPath}/${partial}`,undefined,plain)).status,404)
     assert.equal((await approve(denied,plain,403)).value.code,'bulk_permission')
     assert.equal((await approve(partial,sender,403)).value.code,'bulk_permission')
 
@@ -93,7 +111,13 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
     assert.equal(pending.status,'internal approval')
     assert.equal(await h.mail('waiting@clients.example','Please sign:'),undefined)
 
+    const secondGrant = (await save({kind:'profile',name:'Team bulk sender',permissions:{templatesOnly:false,bulkSend:true}})).scope
+    const bulkTeam = (await save({kind:'group',name:'Bulk team',members:[senderId],profileId:secondGrant.id})).scope
+    await save({...bulkTeam,expectedVersion:bulkTeam.version,profileId:null})
+    assert.equal((await batch(partial)).state,'approved','removing one of two grants leaves the batch approved')
+    await h.command('member.role',{operatorId:senderId,role:'viewer'})
     const revoked = (await save({...grant,expectedVersion:grant.version,permissions:{templatesOnly:false,bulkSend:false}})).scope
+    await h.command('member.role',{operatorId:senderId,role:'sender'})
     assert.equal((await batch(partial)).state,'held')
     assert.deepEqual((await batch(partial)).rows.slice(5).map(r=>r.status),['held','held'])
     assert.equal((await batch(waiting)).rows[0].status,'held')
@@ -113,8 +137,20 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
     assert.equal(revokedEntry.after.permissions.bulkSend,false)
     assert.equal(audit.find(e=>e.target==='send-policy-scope:'+team.id).after.profileId,restricted.id)
     assert.equal((await h.send('/api/inkwell/audit',undefined,sender)).status,403)
+    const currentKey = await mint()
     await save({...team,expectedVersion:team.version,profileId:null})
     assert.equal((await client(existingKey,'still-suspended@clients.example')).status,401)
-    assert.equal((await client(restrictedKey,'profile-removed@clients.example')).status,200)
+    assert.equal((await client(currentKey,'profile-removed@clients.example')).status,200)
+
+    const restored = await harness()
+    try {
+      const {value:archive} = await h.send('/api/inkwell/archive',undefined,h.owner)
+      await restored.post('/api/inkwell/archive/restore',{archive})
+      assert.deepEqual((await restored.send(scopesPath,undefined,restored.owner)).value.scopes,[])
+      assert.equal((await restored.send('/api/inkwell/audit?action=send_policy_scope.changed',undefined,restored.owner)).value.entries.length,0)
+      const received = (await restored.send('/api/inkwell/envelopes/'+oldRecord.id,undefined,restored.owner)).value.envelope
+      assert.deepEqual(received.bulkBatch,oldRecord.bulkBatch)
+      assert.deepEqual(received.events,oldRecord.events)
+    } finally { await restored.close() }
   } finally { await h.close() }
 })

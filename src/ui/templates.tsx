@@ -40,7 +40,7 @@ export function Templates({ onSent, templatesOnly, canBulkSend }: { templatesOnl
   useEffect(() => { void action.run(load) }, [])
   const shownFolder = folders.find(f => f.id === folder)
   if (creating || editing) return <PrepareEnvelope asTemplate template={editing} folders={folders.filter(f => f.access !== 'use')} defaultFolder={shownFolder && shownFolder.access !== 'use' ? shownFolder.id : ''} onCancel={() => { setCreating(false); setEditing(undefined) }} onSaved={async () => { await load(); setCreating(false); setEditing(undefined) }} />
-  if (combining) return <TemplateComposition templates={selected} onCancel={() => setCombining(false)} onSent={onSent} />
+  if (combining) return <TemplateComposition templates={selected} templatesOnly={templatesOnly} onCancel={() => setCombining(false)} onSent={onSent} />
   if (using) return <SendFromTemplate template={using} onCancel={() => setUsing(undefined)} onSent={onSent} />
   return <><BulkSend canSend={canBulkSend} templates={templates??[]} onOpen={id=>void onSent(id)} /><section className="iw-panel iw-stack">
     <div className="iw-section-head"><div><h2>Your templates</h2><p className="iw-muted">A template keeps the PDF, roles, fields, messages, reminders and expiry. Sending asks only who fills each role.</p></div>{!templatesOnly && <button className="iw-primary iw-fit" type="button" onClick={() => setCreating(true)}>New template</button>}</div>

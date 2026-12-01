@@ -1,3 +1,14 @@
+/** A template reference is provenance. An edited or copied draft may contain a different definition. */
+export function usesOnlyTemplates(envelope) {
+  if (!envelope.template || envelope.copiedFrom) return false;
+  const events = envelope.events ?? [];
+  if (events.some(({ action }) => ['envelope.updated', 'envelope.supplement_added', 'envelope.supplement_removed'].includes(action))) return false;
+  if (!envelope.templates?.length) return true;
+  const count = events.find(({ action }) => action === 'envelope.prepared')?.detail?.composition?.additionalDocuments;
+  // Older compositions appended extra PDFs as view-only documents and recorded no source count.
+  return count === 0 || (count === undefined && envelope.documents?.at(-1)?.mode !== 'view');
+}
+
 /** Composed source versions and frozen approval rules are authenticated business custody. */
 export function validTemplateRecord(e, canonical) {
  if(e.templates===undefined)return e.approvalRules===undefined;

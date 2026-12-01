@@ -55,7 +55,7 @@ export async function saveSendPolicyScope(env: Env, context: CommandContext, inp
   await atomic(env.DB,[roleGuard(actor,['owner','admin']),fresh,...membershipGuards,...profileGuards,{sql:'COALESCE((SELECT version FROM iw_send_policy_scopes WHERE id=?),0)=?',values:[scopeId,before?.version??0]}],[
     env.DB.prepare('INSERT INTO iw_send_policy_scopes(id,kind,name,version,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,version=excluded.version,data=excluded.data').bind(scopeId,after.kind,after.name,after.version,JSON.stringify(after)),
     env.DB.prepare('INSERT INTO iw_send_policy_scope_versions(id,version,actor,at,before_value,after_value) VALUES(?,?,?,?,?,?)').bind(scopeId,after.version,actor.id,after.at,before?JSON.stringify(before):null,JSON.stringify(after)),
-    holdUnsentBulkRows(env),
+    holdUnsentBulkRows(env,after,before),
     suspendNarrowedKeys(env,after,before),
     commandWrite(env.DB,actor.id,context.commandId,context.fingerprint,result),
   ])
@@ -72,30 +72,36 @@ const profilePermission = (permission: keyof SenderPermissions, principal: strin
   `EXISTS(SELECT 1 FROM ${table} s WHERE s.kind='profile'
     AND json_type(s.data,'$.permissions.${permission}')='true' AND ${appliesTo('s',principal,table)})`
 
-function holdUnsentBulkRows(env: Env) {
+const previousScopes = `WITH previous_scopes AS (
+  SELECT id,kind,data FROM iw_send_policy_scopes WHERE id!=?
+  UNION ALL SELECT ?,?,? WHERE ? IS NOT NULL
+)`
+const previousScopeValues = (after: SendPolicyScope, before?: SendPolicyScope) =>
+  [after.id,after.id,before?.kind??null,before?JSON.stringify(before):null,before?.id??null]
+
+function holdUnsentBulkRows(env: Env, after: SendPolicyScope, before?: SendPolicyScope) {
   // Record the hold in the same write as the revocation, even if permission returns before the next release.
-  return env.DB.prepare(`UPDATE iw_bulk_batches AS b SET state='held' WHERE state='approved'
-    AND EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=b.owner AND o.role='member' AND ${memberRoleSql('o.id')}='sender')
+  return env.DB.prepare(`${previousScopes}
+    UPDATE iw_bulk_batches AS b SET state='held' WHERE state='approved'
+    AND EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=b.owner AND o.role='member')
     AND NOT ${profilePermission('bulkSend','b.owner')}
+    AND ${profilePermission('bulkSend','b.owner','previous_scopes')}
     AND EXISTS(SELECT 1 FROM json_each(b.validation_json) v WHERE v.type='null' AND NOT EXISTS(
       SELECT 1 FROM iw_bulk_rows r LEFT JOIN iw_envelopes e ON e.id=r.envelope_id
       WHERE r.batch_id=b.id AND r.row_number=v.key AND (
         e.id IS NULL OR (json_extract(e.data,'$.status')!='prepared' AND json_type(e.data,'$.scheduled') IS NULL)
       )
-    ))`)
+    ))`).bind(...previousScopeValues(after,before))
 }
 
 function suspendNarrowedKeys(env: Env, after: SendPolicyScope, before?: SendPolicyScope) {
-  return env.DB.prepare(`WITH previous_scopes AS (
-    SELECT id,kind,data FROM iw_send_policy_scopes WHERE id!=?
-    UNION ALL SELECT ?,?,? WHERE ? IS NOT NULL
-  )
+  return env.DB.prepare(`${previousScopes}
   UPDATE iw_api_keys AS k SET suspended_at=?,version=version+1
   WHERE k.member_role='sender' AND k.suspended_at IS NULL AND k.revoked_at IS NULL
     AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value IN ('envelopes:prepare','envelopes:send'))
     AND ${profilePermission('templatesOnly','k.member_id')}
     AND NOT ${profilePermission('templatesOnly','k.member_id','previous_scopes')}`)
-    .bind(after.id,after.id,before?.kind??null,before?JSON.stringify(before):null,before?.id??null,after.at)
+    .bind(...previousScopeValues(after,before),after.at)
 }
 
 /** Match the complete current membership set, including a scope assigned concurrently with a release. */

@@ -32,7 +32,7 @@ function resolution(value: unknown): string {
 }
 
 /** Combines the selected templates in their displayed order; the resulting draft still needs sending approval. */
-export function TemplateComposition({ templates, onSent, onCancel }: { templates: Template[]; onSent: (id: string) => Promise<void>; onCancel: () => void }) {
+export function TemplateComposition({ templates, templatesOnly, onSent, onCancel }: { templates: Template[]; templatesOnly: boolean; onSent: (id: string) => Promise<void>; onCancel: () => void }) {
   const combined=new Map<string,CustomEnvelopeField>();for(const f of templates.flatMap(t=>t.customFields??[])){const old=combined.get(f.name.toLowerCase());combined.set(f.name.toLowerCase(),{...f,required:f.required||Boolean(old?.required),value:old&&old.value!==f.value?'':f.value})}
   const [customFields,setCustomFields]=useState([...combined.values()])
   const [ordered, setOrdered] = useState(templates)
@@ -88,7 +88,7 @@ export function TemplateComposition({ templates, onSent, onCancel }: { templates
           const person = people[role.key] ?? emptyPerson()
           return { name: person.name, email: person.email, ...(['sms','voice'].includes(role.identity) ? { phone: person.phone } : {}), ...(role.accessCode ? { accessCode: person.accessCode } : {}) }
         })
-        const { id } = await command<{ id: string }>('template.combine', { ids, choices, recipients, customFields, ...(documents.length ? { documents } : {}) })
+        const { id } = await command<{ id: string }>('template.combine', { ids, choices, recipients, customFields, ...(!templatesOnly && documents.length ? { documents } : {}) })
         await onSent(id)
       })
     } finally { submitting.current = false }
@@ -118,14 +118,14 @@ export function TemplateComposition({ templates, onSent, onCancel }: { templates
         </div>
       })}</fieldset>
       <section className="iw-stack" aria-label="Combined documents"><h2>Documents</h2><ol className="iw-stack">{current.documents.map((document, index) => <li key={index}>{document.filename} · {document.pages} page(s) · {document.mode === 'view' ? 'View only' : document.mode === 'optional' ? 'Optional to sign' : 'Required to sign'}</li>)}</ol>
-        <label>Additional PDFs<input type="file" multiple accept="application/pdf,.pdf" disabled={busy || documentCount >= 20} onChange={e => {
+        {!templatesOnly && <label>Additional PDFs<input type="file" multiple accept="application/pdf,.pdf" disabled={busy || documentCount >= 20} onChange={e => {
           const selected = Array.from(e.target.files ?? []); e.target.value = ''
           action.setError('')
           if (selected.some(file => !file.name.toLowerCase().endsWith('.pdf'))) return action.setError('Choose PDF files.')
           if (documentCount + selected.length > 20) return action.setError('The combined envelope has room for at most 20 documents.')
           setFiles(previous => [...previous, ...selected.map(file => ({ key: crypto.randomUUID(), file }))])
-        }} /></label>
-        {files.length > 0 && <><p className="iw-muted">Additional PDFs are view only. You can edit the prepared draft to add fields.</p><ul className="iw-stack">{files.map(item => <li key={item.key}>{item.file.name} · View only <button type="button" disabled={busy} onClick={() => setFiles(previous => previous.filter(file => file.key !== item.key))} aria-label={`Remove ${item.file.name}`}>Remove</button></li>)}</ul></>}
+        }} /></label>}
+        {!templatesOnly && files.length > 0 && <><p className="iw-muted">Additional PDFs are view only. You can edit the prepared draft to add fields.</p><ul className="iw-stack">{files.map(item => <li key={item.key}>{item.file.name} · View only <button type="button" disabled={busy} onClick={() => setFiles(previous => previous.filter(file => file.key !== item.key))} aria-label={`Remove ${item.file.name}`}>Remove</button></li>)}</ul></>}
       </section>
       {!fits && <p className="iw-error" role="alert">Resolve authentication choices and use at most 20 documents and 100 recipient places, including reserved witnesses.</p>}
       <CustomEnvelopeFields fields={customFields} onChange={setCustomFields} fixed/><ErrorNotice error={action.error} /><div className="iw-actions iw-submit"><button type="submit" className="iw-primary" disabled={busy || !fits}>{action.busy ? 'Preparing…' : 'Prepare combined envelope'}</button><p className="iw-muted">Review and approve the prepared draft before any invitations are sent.</p></div>

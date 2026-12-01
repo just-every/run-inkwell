@@ -1,6 +1,7 @@
 import { encodedScope, principalScopes, senderPermissions, sendingRole, sendPolicyScopes, templatesOnlyRefusal } from './send-policy-scopes'
 import { canonical, insist, now, Refusal, sha256, text, type Env, type Envelope } from './model'
 import { atomic, commandWrite, roleGuard, memberRoleSql, type Guard } from './storage'
+import { usesOnlyTemplates } from './template-record.mjs'
 import type { CommandContext } from './envelopes'
 
 /** ADMIN-004 / SEND-001: per-source, versioned send policies at the account scope. A policy says whether a source may send
@@ -116,13 +117,14 @@ export async function evaluateSendPolicy(env: Env, envelope: Envelope, principal
   if (!credential.active) [code,reason]=['send_credential','The sending credential is no longer active or its bound member no longer has sending authority. A current editor must confirm again.']
   else if(envelope.sendOrigin && policy.mode === 'person') [code,reason]=['send_policy_person','The effective source policy requires a person to confirm each send. Prepare a draft for an editor instead.']
   const permissionFences: Guard[] = []
-  if (envelope.bulkBatch || !envelope.template) {
+  const templateOnly = usesOnlyTemplates(envelope)
+  if (envelope.bulkBatch || !templateOnly) {
     const {role,fence} = await sendingRole(env,principal)
     const permissions = senderPermissions(role,memberships.list)
     permissionFences.push(fence)
     if (envelope.bulkBatch && !permissions.bulkSend) {
       [code,reason] = ['bulk_permission','Bulk sending requires a grant from an owner or admin.']
-    } else if (!envelope.template && permissions.templatesOnly) {
+    } else if (!templateOnly && permissions.templatesOnly) {
       const refusal = templatesOnlyRefusal()
       code = refusal.code
       reason = refusal.message

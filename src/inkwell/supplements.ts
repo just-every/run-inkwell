@@ -3,6 +3,7 @@ import { appendEvent, active, id, insist, now, sha256, text, type Envelope, type
 import { blobWrites, download, fromBase64, readBlob } from './blobs'
 import { parsePdf, validatePdfText } from './pdf'
 import { commandWrite, commitEnvelope, getEnvelope } from './storage'
+import { adHocPreparationGuard } from './send-policy-scopes'
 import { accessGate, disclosureGate, liveGuard, notGroupSigner, recipientOf, sessionGuard, turn, type SigningContext } from './signing'
 import type { CommandContext } from './envelopes'
 
@@ -11,6 +12,7 @@ export const supplementKind = (supplementId: string) => `supplement-${supplement
 export async function addSupplement(env: Env, context: CommandContext, input: Record<string, unknown>) {
   const before = await getEnvelope(env.DB, text(input.id, 'an envelope ID'))
   editable(before)
+  const guards = await adHocPreparationGuard(env, context.actor)
   insist((before.supplements?.length ?? 0) < 20, 'Add at most 20 supplemental documents.')
   const label = text(input.label, 'a supplemental document label', 100), filename = text(input.filename, 'a PDF filename', 240)
   insist(!/[\r\n\t]/.test(label) && !/[\x00-\x1f/\\]/.test(filename) && filename.toLowerCase().endsWith('.pdf'), 'Use a single-line label and a PDF filename.')
@@ -21,16 +23,17 @@ export async function addSupplement(env: Env, context: CommandContext, input: Re
   const after = structuredClone(before); after.supplements = [...after.supplements ?? [], supplement]
   await appendEvent(after, 'envelope.supplement_added', context.actor.id, { supplement })
   const result = { id: after.id, supplementId: supplement.id }
-  await commitEnvelope(env, before, after, context.actor, [...blobWrites(env.DB, after.id, supplementKind(supplement.id), bytes), commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)])
+  await commitEnvelope(env, before, after, context.actor, [...blobWrites(env.DB, after.id, supplementKind(supplement.id), bytes), commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)], guards)
   return result
 }
 export async function removeSupplement(env: Env, context: CommandContext, input: Record<string, unknown>) {
   const before = await getEnvelope(env.DB, text(input.id, 'an envelope ID')); editable(before)
+  const guards = await adHocPreparationGuard(env, context.actor)
   const supplement = findSupplement(before, text(input.supplementId, 'a supplemental document ID'))
   const after = structuredClone(before); after.supplements = after.supplements!.filter(s => s.id !== supplement.id)
   await appendEvent(after, 'envelope.supplement_removed', context.actor.id, { supplementId: supplement.id, sha256: supplement.sha256 })
   const result = { id: after.id, removed: supplement.id }
-  await commitEnvelope(env, before, after, context.actor, [env.DB.prepare('DELETE FROM iw_blobs WHERE envelope_id=? AND kind=?').bind(after.id, supplementKind(supplement.id)), commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)])
+  await commitEnvelope(env, before, after, context.actor, [env.DB.prepare('DELETE FROM iw_blobs WHERE envelope_id=? AND kind=?').bind(after.id, supplementKind(supplement.id)), commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)], guards)
   return result
 }
 function editable(envelope: Envelope) {
