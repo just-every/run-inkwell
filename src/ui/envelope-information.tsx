@@ -68,10 +68,12 @@ export function EnvelopeInformation({ envelope, refresh }: { envelope: Envelope;
             if (!signer) return null
             const label = envelope.fields.find(field => field.id === item.fieldId)?.label ?? 'Signing title'
             return <div className="iw-stack iw-callout" key={`title-${item.fieldId}`}>
-              <strong>Missing title for {signer.name}</strong>
-              <p style={wrap}>{label} · {signer.email}</p>
-              <p>{data.questions.title}</p>
-              {mayAsk && <button type="button" className="iw-fit" disabled={busy} onClick={() => void action.run(() => ask('title', signer.email, item.fieldId))}>Approve and email title question</button>}
+              <strong>{signer.name ? `Missing title for ${signer.name}` : 'Missing title for an unassigned signer'}</strong>
+              {signer.group || !signer.email ? <p>Title questions require an assigned individual signer.</p> : <>
+                <p style={wrap}>{label} · {signer.email}</p>
+                <p>{data.questions.title}</p>
+                {mayAsk && <button type="button" className="iw-fit" disabled={busy} onClick={() => void action.run(() => ask('title', signer.email, item.fieldId))}>Approve and email title question</button>}
+              </>}
             </div>
           }
           return <form className="iw-stack iw-callout" key="w9" onSubmit={event => {

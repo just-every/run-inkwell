@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, untar } from './harness.mjs'
 import { businessPdf, encryptedPdf } from './fixtures/business-pdf.mjs'
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -413,9 +413,6 @@ test('Document uploads: business-size PDFs preserve fingerprints through inspect
  }finally{await h.close()}
 })
 
-function untar(bytes){
- const files=new Map();for(let offset=0;offset+512<=bytes.length;){const header=bytes.subarray(offset,offset+512);if(header.every(b=>b===0))break;const name=Buffer.from(header.subarray(0,100)).toString().split('\0')[0],size=parseInt(Buffer.from(header.subarray(124,136)).toString().replace(/\0.*$/,''),8);assert.ok(Number.isSafeInteger(size));files.set(name,bytes.slice(offset+512,offset+512+size));offset+=512+Math.ceil(size/512)*512}return files
-}
 test('Document export: all or selected stable snapshots, PDF/certificate/audit/CSV fingerprints, byte-range resume, current admin authority and erasure invalidation',async()=>{
  const h=await harness()
  try{

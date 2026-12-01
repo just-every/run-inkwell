@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, untar } from './harness.mjs'
 const secret=Buffer.from('synthetic-inkwell-31')
 const bindings={MAIL_INBOUND_DOMAIN:'replies.harbour.example',MAIL_INBOUND_SECRET:'whsec_'+secret.toString('base64'),MAIL_INBOUND_API_KEY:'synthetic-inkwell-32'}
 async function pdf(){const p=await PDFDocument.create();p.addPage([612,792]).drawText('Synthetic vendor NDA');return Buffer.from(await p.save())}
@@ -59,8 +59,22 @@ test('Missing information: approved specific questions merge title and W-9 with 
   const sources=(await view(h,id)).requests;assert.deepEqual(sources.map(r=>r.state),['merged','flagged','merged']);assert.equal(sources[2].answer.providerMessageId,w9Reply.mid);assert.equal(sources[2].answer.attachments[0].sha256,digest(w9));assert.equal(sources[1].answer.providerMessageId,priceReply.mid)
   assert.equal((await h.send(`/api/inkwell/envelopes/${id}/information`,undefined,viewer)).status,403)
   const exported=(await h.post('/api/inkwell/exports',{scope:'selected',ids:[id]})).value,tar=await h.post(`/api/inkwell/exports/${exported.id}/download`,undefined);assert.ok(Buffer.from(tar.bytes).includes(Buffer.from('Change the price')));assert.ok(!Buffer.from(tar.bytes).includes(Buffer.from(address)))
+  const files=untar(tar.bytes),custody=JSON.parse(Buffer.from(files.get(`envelopes/${id}/custody.json`)).toString())
+  assert.deepEqual(custody.informationRequests,sources.map(({replyOpen,...request})=>request))
+  assert.deepEqual(custody.sourceAttachments,privateW9)
+  assert.equal(digest(files.get(`envelopes/${id}/agent-${privateW9[0].id}.pdf`)),digest(w9))
   const archive=(await h.post('/api/inkwell/archive',undefined)).value,serialized=JSON.stringify(archive);assert.ok(serialized.includes('Change the price'));assert.ok(!serialized.includes(address.match(/agent\+([^@]+)/)[1]))
-  const restored=await harness({bindings});try{await restored.post('/api/inkwell/archive/restore',{archive});assert.equal((await view(restored,id)).requests.length,3);assert.equal((await restored.db.prepare('SELECT COUNT(*) n FROM iw_agent_work_caps').first()).n,0);await receive(restored,address,'finance@harbour.example','Attached.',{attachment:w9,status:403})}finally{await restored.close()}
+  const restored=await harness({bindings});try{
+   const informationPath=`/api/inkwell/envelopes/${id}/information`
+   await restored.post(informationPath,undefined,restored.owner,404)
+   await restored.post('/api/inkwell/archive/restore',{archive})
+   const restoredView=await view(restored,id)
+   assert.deepEqual(restoredView.requests,sources)
+   assert.deepEqual(restoredView.attachments,privateW9)
+   assert.equal(digest((await restored.post(`${informationPath}/attachments/${privateW9[0].id}`,undefined)).bytes),digest(w9))
+   assert.equal((await restored.db.prepare('SELECT COUNT(*) n FROM iw_agent_work_caps').first()).n,0)
+   await receive(restored,address,'finance@harbour.example','Attached.',{attachment:w9,status:403})
+  }finally{await restored.close()}
   for(const output of [JSON.stringify(h.logs()),JSON.stringify((await h.post('/api/inkwell/audit',undefined)).value),JSON.stringify(e.events)])assert.ok(!output.includes('Change the price'))
   await h.command('envelope.void',{id,reason:'Synthetic record cleanup'});await h.post('/api/inkwell/information',{id,kind:'w9',email:'finance@harbour.example',approveContact:true},h.owner,409);await h.command('envelope.hold',{id,reason:'Synthetic custody review'});await h.post('/api/inkwell/erase',{id,confirmation:'ERASE'},h.owner,409);await h.command('envelope.lift_hold',{id,reason:'Synthetic review completed'});await h.post('/api/inkwell/erase',{id,confirmation:'ERASE'});assert.equal((await h.db.prepare('SELECT COUNT(*) n FROM iw_agent_requests WHERE envelope_id=?').bind(id).first()).n,0);await h.post('/api/inkwell/archive/restore',{archive},h.owner,400);await h.post(`/api/inkwell/exports/${exported.id}/download`,undefined,h.owner,410)
  }finally{acknowledge();await h.close()}

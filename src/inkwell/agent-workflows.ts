@@ -77,7 +77,8 @@ export async function requestInformation(env:Env,actor:Actor,input:Data) {
  const recipient=email(input.email),kind:unknown=input.kind;insist(kind==='title'||kind==='w9','Choose a missing signer title or W-9.')
  insist(mailbox(recipient)===recipient,'Use one email address.')
  const field=kind==='title'?before.fields.find(f=>f.id===input.fieldId&&f.type==='title'&&!f.prefill):undefined
- if(kind==='title')insist(field&&before.signers[field.signer]?.email===recipient,'Ask the current client signer for their missing title.')
+ const signer=field&&before.signers[field.signer]
+ if(kind==='title')insist(signer&&!signer.group&&signer.email===recipient,'Ask the current individual signer for their missing title.')
  else insist(!(await attachmentRows(env,before.id)).some(s=>s.label==='W-9'),'The W-9 is already attached.',409)
  insist(!(await stored(env,before)).some(r=>r.kind===kind&&r.fieldId===field?.id&&r.replyOpen),'This question is already outstanding.',409)
  const key=id(),at=now(),question=informationQuestions[kind],data={kind,recipient,fieldId:field?.id,originalSha256:before.originalSha256,actor:{...actor,sessionId:undefined},at,question},after=structuredClone(before)

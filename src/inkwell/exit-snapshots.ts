@@ -32,8 +32,9 @@ export function snapshotWrites(db: D1Database, job: string, selected: string[], 
       ? !owner ? '0' : all ? '1' : "'import:'||id IN (SELECT value FROM json_each(?))"
       : "envelope_id IN (SELECT id FROM iw_exit_snapshot_records WHERE job=? AND kind='envelopes')"
     const args = own ? kind === 'imports' && !owner ? [] : recordArgs : [job]
+    const snapshotData = kind === 'questions' ? "json_set(data,'$.id',id,'$.state',state)" : data
     return db.prepare(`INSERT INTO iw_exit_snapshot_records(job,kind,id,envelope_id,ordinal,signer,data)
-      SELECT ?,?,${key},${own ? 'NULL' : 'envelope_id'},rowid,${kind === 'replies' ? 'signer' : 'NULL'},${data} FROM ${source} WHERE ${where}`).bind(job, kind, ...args)
+      SELECT ?,?,${key},${own ? 'NULL' : 'envelope_id'},rowid,${kind === 'replies' ? 'signer' : 'NULL'},${snapshotData} FROM ${source} WHERE ${where}`).bind(job, kind, ...args)
   })
   records.push(db.prepare(`INSERT INTO iw_exit_snapshot_blobs SELECT ?,b.envelope_id,b.kind,b.part,b.data FROM iw_blobs b
     JOIN iw_exit_snapshot_records e ON e.job=? AND e.kind='envelopes' AND e.id=b.envelope_id`).bind(job, job))

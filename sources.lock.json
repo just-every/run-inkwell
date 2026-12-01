@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0b5e7c508c2cfea7661d72a3c3b611908fa31f086bed69c6f23fe0a178366dc3",
+      "sha256": "18c954ae76dc76866ea892b0c213a2a3b1665ef3ae5780903d84d98836574d10",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0abf26043107c04bc86768e7e84d8c1ec712dcf9aecdaca98426d11f19155e9d",
+      "sha256": "55e40a821bd07f5e8063a34f4906fe085fb16bfb1d7b12e06a5e72fd6b940d59",
       "executable": false
     },
     "DEMO.md": {
@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/agent-workflows.md": {
-      "sha256": "48c0a7612ce0a689400f50d61a0afc5d61f940523b832ee97ba987eab7f09813",
+      "sha256": "64dd877cd6dc24fc65cf541dc9918c20391a226029372435fa8b811a073b534b",
       "executable": false
     },
     "docs/api.md": {
@@ -1869,7 +1869,7 @@
       "executable": false
     },
     "src/inkwell/agent-workflows.ts": {
-      "sha256": "598936db17461a1d4c0f1cb1876655380d1f4c2e3e9a9d791ba3d2f4c9010c85",
+      "sha256": "33d16b505944d20efdf786ab0cea67b9b69faa2579f0fe7f8be217a4f077314e",
       "executable": false
     },
     "src/inkwell/agents.ts": {
@@ -2129,7 +2129,7 @@
       "executable": false
     },
     "src/inkwell/exit-snapshots.ts": {
-      "sha256": "f99edf22b333c97ebf9392a42ae711db13cf523e377ec0f5dca25b56bc38b0df",
+      "sha256": "5d2093b10e6bd19d34d904feb1e05478927f8103d4b4acfd02c4a59803d84d03",
       "executable": false
     },
     "src/inkwell/expiry.ts": {
@@ -5605,7 +5605,7 @@
       "executable": false
     },
     "src/ui/envelope-information.tsx": {
-      "sha256": "b582194179385d27d936b4ae612079f7d5850f083eadd170d0fd1cc7955a8b82",
+      "sha256": "0542767e2545277b4c7d3dde8b702df35f24f9b668f429346b269f7ec8f23590",
       "executable": false
     },
     "src/ui/envelope-list.tsx": {
@@ -5893,7 +5893,7 @@
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
-      "sha256": "a0891e26fe0a3a720b0d8814cdc71cf0ed154cf9d5edd37d328f4a010a058d9d",
+      "sha256": "8a37f4d6348a1e7cb14a3bbd6b64ab7c1bf082700e4d0f0c512f71bb1f256da8",
       "executable": false
     },
     "tests/api-keys.test.mjs": {
@@ -6001,7 +6001,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "acb2d4d1f8ebcf72b0b36f7d3addf9eade8c1b0891f941473bc265905730470c",
+      "sha256": "739b6e34ef7058b2d348ecfe20ba56a3abf3ca53dda036dbf7dc96f4814b52a3",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {
@@ -6237,7 +6237,7 @@
       "executable": false
     },
     "tests/supplements.test.mjs": {
-      "sha256": "6d755adbf69cfba5f2a11ac08abd4d4f421f71881904597ac32958fcb5ebc6e2",
+      "sha256": "e5a8980aedc4dc22e102c79b94048707eadbd810b0bca05e994a0676a733c06e",
       "executable": false
     },
     "tests/template-maintenance.test.mjs": {
