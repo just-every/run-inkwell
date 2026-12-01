@@ -1,6 +1,6 @@
 import { displayFieldValue } from '../inkwell/business-fields'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { PDFDocumentLoadingTask, PDFPageProxy } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { Field } from './types'
 import { ErrorNotice } from './feedback'
@@ -16,8 +16,10 @@ export function preloadPdf() {
 }
 // PREP-005: with `editing` the prepare screen's fields can be selected, moved, resized and removed on the page, and
 // `onPlace` adds page thumbnails that place a field where they are clicked.
-type Props = { source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; toolbar?: ReactNode }
-function Page({ page, index, fields, values, activeField, onPlace, editing }: { page: PDFPageProxy; index: number } & Omit<Props, 'source' | 'onPages' | 'toolbar'>) {
+export type PdfPassage = { page: number; text: string }
+export type PdfTextReader = { source: string | Uint8Array; read: () => Promise<PdfPassage[]> }
+type Props = { source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; onTextReader?: (reader: PdfTextReader | null) => void; toolbar?: ReactNode }
+function Page({ page, index, fields, values, activeField, onPlace, editing }: { page: PDFPageProxy; index: number } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
@@ -50,6 +52,7 @@ function Page({ page, index, fields, values, activeField, onPlace, editing }: { 
   </div><ErrorNotice error={error} /></div>
 }
 export function PdfViewer(props: Props) {
+  const { source, onTextReader } = props
   const destroying = useRef<Promise<void>>(Promise.resolve())
   const [pages, setPages] = useState<PDFPageProxy[]>([])
   const [error, setError] = useState('')
@@ -61,14 +64,36 @@ export function PdfViewer(props: Props) {
       await destroying.current
       const pdfjs = await preloadPdf()
       if (disposed) return
-      loadingTask = pdfjs.getDocument(typeof props.source === 'string' ? { url: props.source, withCredentials: true } : { data: props.source.slice() })
+      loadingTask = pdfjs.getDocument(typeof source === 'string' ? { url: source, withCredentials: true } : { data: source.slice() })
       const document = await loadingTask.promise
       if (disposed) return
+      // Search the same recipient-scoped PDF being drawn, on demand, without a second document request.
+      let passages: Promise<PdfPassage[]> | undefined
+      onTextReader?.({ source, read: () => passages ??= readPdfPassages(document).catch(error => { passages = undefined; throw error }) })
       // SIGNX-001: each page shows as soon as it loads; Page draws only those near the screen.
       props.onPages?.(document.numPages)
       for (let index = 1; index <= document.numPages; index++) { const page = await document.getPage(index); if (disposed) return; setPages(current => [...current, page]) }
     })().catch(() => { if (!disposed) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
-    return () => { disposed = true; if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
-  }, [props.source])
+    return () => { disposed = true; onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
+  }, [source, onTextReader])
   return <div className="iw-pdf-viewer"><ErrorNotice error={error} />{!pages.length && !error && <p role="status">Loading PDF…</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page key={index} page={page} index={index} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
+}
+
+async function readPdfPassages(document: PDFDocumentProxy): Promise<PdfPassage[]> {
+  const passages: PdfPassage[] = []
+  const sentences = new Intl.Segmenter(['en', 'es'], { granularity: 'sentence' })
+  for (let page = 0; page < document.numPages; page++) {
+    const { items } = await (await document.getPage(page + 1)).getTextContent()
+    const text = items.flatMap(item => 'str' in item ? [item.str] : []).join(' ').replace(/\s+/g, ' ').trim()
+    let heading = ''
+    for (const { segment } of sentences.segment(text)) {
+      // Keep quotes readable, including PDFs whose text has very little punctuation.
+      const excerpts = segment.match(/\S+(?:\s+\S+){0,69}/g) ?? []
+      for (const excerpt of excerpts) passages.push({ page, text: excerpt })
+      if (heading && excerpts[0]) passages.push({ page, text: `${heading} ${excerpts[0]}` })
+      // A short section heading can supply the topic of the following sentence.
+      heading = segment.trim().split(' ').length <= 6 ? segment.trim() : ''
+    }
+  }
+  return passages
 }

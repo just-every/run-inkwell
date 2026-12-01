@@ -5573,7 +5573,7 @@
       "executable": false
     },
     "src/ui/comments.tsx": {
-      "sha256": "5b07343f7629d1ec4139ef2e80a0af9ced8622f74d25dc68bf461c78acaa7f6e",
+      "sha256": "82ddee0f1f39bece85c86cf245262220e5992a9cd0341927eed88f19fc1b7033",
       "executable": false
     },
     "src/ui/completed-copy.tsx": {
@@ -5661,7 +5661,7 @@
       "executable": false
     },
     "src/ui/freeform-editor.tsx": {
-      "sha256": "b90a0ed7ffb7cd30ede7274c9e83ab8e6096168f17d7cbf5fd57e565a1821701",
+      "sha256": "5bccc1f840fce3bf4a6dea1e4d67ed27b46c3bd75d968eba918cf6755c88c120",
       "executable": false
     },
     "src/ui/freeform-settings.tsx": {
@@ -5737,7 +5737,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "6abe2f8894d3be7f4efdb60b1e20a0c8722f05e5d750f7e38865226fe8304ff2",
+      "sha256": "f392990a0cdd7684d638943bc7bb19fdf0e047d11ec8afc6cb0bce5dc8053d4a",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5801,7 +5801,15 @@
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "a8d3fe449340c7ba698e0fd9a798612ff51970727342c39da3db5837970eef37",
+      "sha256": "691ad5ae66389a5b991492f420766541fcf37da586f7e1a6e50aafb408bb83ed",
+      "executable": false
+    },
+    "src/ui/signer-assistant-answer.ts": {
+      "sha256": "09f0bbf83376eda11d0eb2ee0c0c915e88324f239545a985d9bc64332de08366",
+      "executable": false
+    },
+    "src/ui/signer-assistant.tsx": {
+      "sha256": "cbbd67904a472b284abd8524999b3208608594f6b74803d6bca2caf31c130ca7",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {
@@ -6137,11 +6145,15 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "249fdebeb5a6330eb38fb6ff13e0e472a362f9e526f3a84ef10b403d25758c2a",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
       "sha256": "6a66131a7fa868c8271a427c5542e4ed5682057efcedb499df7fbfd13ce87d8f",
+      "executable": false
+    },
+    "tests/journeys/signer-assistant.mjs": {
+      "sha256": "f02946de831fda6d3c8467b30af2ab27012f70bc45b69e6d4947776edc9217a6",
       "executable": false
     },
     "tests/journeys/signing-mobile.mjs": {
