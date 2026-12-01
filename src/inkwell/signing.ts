@@ -1,7 +1,8 @@
 import { brandAppearance } from './brands'
-import { verifyCompletedRevision } from './approved-revision'
+import { handoffHold, verifyCompletedRevision } from './approved-revision'
 import { signingPaymentProof, requirePaidSignature } from './payments'
 import { filingWrites } from './filing'
+import { onboardingCompletionWrite } from './onboarding-tasks'
 import {delegationView} from './recipient-delegation'
 import { isViewRole, recordRecipientOpening } from './recipient-views'
 import { visibleDocumentIndexes } from './document-visibility'
@@ -121,10 +122,11 @@ export async function advanceAfterSigning(env: Env, after: Envelope, index: numb
     after.signedSha256 = await sha256(signed)
     after.status = 'completed'
     writes.push(...await executedDocuments(env, after, rendered, seal))
+    const completedAt = now()
     await appendEvent(after, 'envelope.completed', 'inkwell', {
       signedSha256: after.signedSha256, originalSha256: after.originalSha256, documents: after.documents,
       ...(after.pdfSeal ? { pdfSeal: after.pdfSeal } : {}),
-    })
+    }, completedAt)
     await verifyCompletedRevision(env,after);await resolveCopyRouting(after, now())
     const mailed = await completedCopyRecipients(env, after)
     const certificate = await certificatePdf(after, mailed)
@@ -136,6 +138,7 @@ export async function advanceAfterSigning(env: Env, after: Envelope, index: numb
       ...blobWrites(env.DB, after.id, 'certificate', certificate),
       ...await completedCopyWrites(env, after, signed.length + certificate.length, mailed),
       ...await filingWrites(env, after),
+      ...(!handoffHold(after) ? [onboardingCompletionWrite(env, after, completedAt, after.signedSha256)] : []),
     )
     return writes
   }
