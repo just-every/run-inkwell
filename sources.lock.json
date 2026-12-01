@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ceccbcfa1370d4da20f2bd05163f946ac196fd61260eb2d6afcc80823e188a54",
+      "sha256": "40eb6536ef3bea59c010d9477fa6cbf72d945133a8f1ab85c49909c2fc55379f",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6198873ae6aae65db03d4e07a7816f2a854a968cf269f600d0fd87708ef8e9a2",
+      "sha256": "28c1dfe05d04c90e0f7f28f9d569608d1a67147647e87dd0473bbdd83f52b6e1",
       "executable": false
     },
     "DEMO.md": {
@@ -2477,7 +2477,7 @@
       "executable": false
     },
     "src/inkwell/remote-import-provider.ts": {
-      "sha256": "e183ace13dca4a2a5bd0ba0808675af54e619a9b17aac25e9c3d021359355aac",
+      "sha256": "ee17495f69254ce83fe55846fdc749efd20c729682fb6065078ed61b1c16b968",
       "executable": false
     },
     "src/inkwell/remote-import-rate.ts": {
@@ -5969,7 +5969,7 @@
       "executable": false
     },
     "tests/fixtures/remote-import.mjs": {
-      "sha256": "3df3fc8b4806bc56d10f87586edf8bac22cd4df97a793ed3be1f4800b28ef815",
+      "sha256": "a09b8ee8209d4c47e0548b85d44eee6eb2eb9a37ced168352b90fbb83e1349ef",
       "executable": false
     },
     "tests/fixtures/signature.jpg": {
@@ -6001,7 +6001,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "acb2d4d1f8ebcf72b0b36f7d3addf9eade8c1b0891f941473bc265905730470c",
+      "sha256": "0d046c9dd792b09e806446178c255353c3631e2776f81859b94c0f4ec13e4ef0",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {
@@ -6169,7 +6169,7 @@
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {
-      "sha256": "c72a65be491028cde4883a40065d07d472e4d463e4eb1b7834bb3ae05256869a",
+      "sha256": "ebe1f5a85f975bf33cf887804f9c2c95d49fd06c0ffa8cd5e658d8e196e73164",
       "executable": false
     },
     "tests/microsoft-edge.mjs": {
@@ -6181,7 +6181,7 @@
       "executable": false
     },
     "tests/own-signing.test.mjs": {
-      "sha256": "95d4f8f318dc879de6f7048dfc163009774a5cb21770d671d5ec92535e490ec4",
+      "sha256": "ee6c56c6dfb2d50db7e61742230ee7a77548968e679b4fe8d3e9a15bc42b8b60",
       "executable": false
     },
     "tests/payment-edge.mjs": {
@@ -6205,7 +6205,7 @@
       "executable": false
     },
     "tests/remote-import.test.mjs": {
-      "sha256": "5b5d8d8866c317a4389ad558ff5b57cb7bc52da0b335c1db773600d766cca4d5",
+      "sha256": "3fbea4af328b345ab8c9da058212b1c36f3de20f9a66536541ad546292bda79b",
       "executable": false
     },
     "tests/routing.test.mjs": {

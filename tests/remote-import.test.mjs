@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { harness } from './harness.mjs'
+import { harness, runVariants } from './harness.mjs'
 import { remoteImportFake } from './fixtures/remote-import.mjs'
 const address=(name,domain='example.test')=>[name,domain].join('@')
 
 const day=86400000,at=Date.parse('2026-06-01T00:00:00.000Z')
 test('Reviewed Acrobat and Dropbox imports preserve sender custody, usable templates and retention through erasure and restore', async () => {
- for (const provider of ['acrobat', 'dropbox']) await reviewedImportJourney(provider)
+ await runVariants(['acrobat', 'dropbox'], reviewedImportJourney)
 })
 
 async function reviewedImportJourney(provider) {
@@ -39,6 +39,13 @@ async function reviewedImportJourney(provider) {
   assert.deepEqual(unsupported.counts,{agreements:2,templates:0})
   assert.ok(unsupported.unmapped.some(v=>v.sourceId==='template'&&v.reason.includes('skipped')))
   fake.unsupported(false)
+  if(provider==='acrobat'){
+   fake.repeatPlacement(true)
+   const repeated=(await h.post('/api/inkwell/remote-import/preview',input)).value
+   assert.deepEqual(repeated.counts,{agreements:2,templates:0})
+   assert.match(repeated.unmapped.find(item=>item.sourceId==='template')?.reason??'',/multiple placements: signature/)
+   fake.repeatPlacement(false)
+  }
   if(provider==='dropbox'){
    fake.shared(true)
    const shared=(await h.post('/api/inkwell/remote-import/preview',input)).value
@@ -76,8 +83,13 @@ async function reviewedImportJourney(provider) {
   const sent=await h.command('template.use',{id:template.id,recipients:[{name:'New client',email:address('new.client')},{name:'Reviewer',email:address('reviewer')}]},a)
   const prepared=(await h.send(`/api/inkwell/envelopes/${sent.result.id}`,undefined,a)).value.envelope
   assert.equal(prepared.status,'prepared')
-  assert.deepEqual(prepared.fields.map(f=>[f.id,f.type,f.signer,f.page]),[['signature','signature',0,0],['reference','text',0,0],['review','signature',1,0]],'documented provider fields survive template use with the correct recipient')
-  assert.equal(prepared.fields[0].y,provider==='acrobat'?(prepared.pageSizes[0].height-80-40)/prepared.pageSizes[0].height:80/prepared.pageSizes[0].height,'provider coordinate origin is preserved')
+  const bounds=prepared.pageSizes[0]
+  const placement=(left,top,width,height)=>[left/bounds.width,(provider==='acrobat'?bounds.height-top-height:top)/bounds.height,width/bounds.width,height/bounds.height]
+  assert.deepEqual(prepared.fields.map(f=>[f.id,f.type,f.signer,f.page,f.required,f.x,f.y,f.width,f.height]),[
+   ['signature','signature',0,0,true,...placement(60,80,160,40)],
+   ['reference','text',0,0,false,...placement(60,140,160,30)],
+   ['review','signature',1,0,true,...placement(260,80,160,40)],
+  ],'template use preserves each mapped field, recipient, placement and required state')
   await h.command('envelope.approve',{id:sent.result.id,eligible:true},a)
   assert.match((await h.mail(address('new.client'),'Please sign:')).text,/sign/)
   const read=async id=>(await h.send(`/api/inkwell/envelopes/${id}`,undefined,h.owner)).value.envelope

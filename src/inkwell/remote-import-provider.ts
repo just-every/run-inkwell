@@ -63,6 +63,11 @@ export async function readRemoteBatch(input:Record<string,unknown>,control:Remot
    if(await handled(account,'template',sourceId))continue
    const path='/libraryDocuments/'+encode(sourceId),detail=await get(path) as any,documents=await get(path+'/documents') as any,form=await get(path+'/formFields') as any
    if(documents.documents?.length!==1){unmapped.push({sourceId,reason:'Template needs exactly one PDF; review its document mapping.'});continue}
+   const repeatedFields=(form.fields??[]).filter((field:any)=>field.locations?.length>1)
+   if(repeatedFields.length){
+    unmapped.push({sourceId,reason:`Template was skipped because these fields have multiple placements: ${repeatedFields.map((field:any)=>field.name).join(', ')}.`})
+    continue
+   }
    // Library documents expose field assignees, not agreement participant sets.
    const assignees=[...new Set<string>((form.fields??[]).map((f:any)=>f.assignee??'1'))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
    const roles=assignees.map((_,i)=>({role:`Signer ${i+1}`,order:i+1}))

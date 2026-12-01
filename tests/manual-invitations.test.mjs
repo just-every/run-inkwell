@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, runVariants } from './harness.mjs'
 
 test('Suppressed mail supports private ordered signing and revocation in development and with mail off', async () => {
- for (const mailProvider of ['development', 'none']) {
+ await runVariants(['development', 'none'], async mailProvider => {
   const h = await harness({ mailProvider })
   try {
    if (mailProvider === 'none') {
@@ -82,5 +82,5 @@ test('Suppressed mail supports private ordered signing and revocation in develop
    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM iw_mail').first()).n,0,'suppressed mail is never captured')
    assert.equal(h.sent(), 0)
   } finally { await h.close() }
- }
+ })
 })
