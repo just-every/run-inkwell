@@ -27,6 +27,9 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
+See the [adaptation guide](docs/adapt-inkwell.md#installation-branding) for
+the optional signing label and which installed surfaces read this file.
+
 The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
 `SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
 may prompt for it or accept the documented owner-email flag. Managed secrets

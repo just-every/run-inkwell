@@ -39,7 +39,7 @@ html.rer-themed main .rer-brand {
   justify-content: flex-start;
   gap: 12px;
   margin: 0 0 30px;
-  color: var(--ink);
+  color: color-mix(in srgb, var(--rer-brand-accent, var(--ink)) 45%, var(--ink));
   font: 900 32px/1 var(--rer-font-heading);
   letter-spacing: -.055em;
 }

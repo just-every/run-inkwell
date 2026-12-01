@@ -185,7 +185,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "53e9cbda61d4e1042664ed5e8f018a2757d4465342972869d8107043985e226b",
+      "sha256": "51af14190d9772a013dc6061cfb50b801b2aca87b98c13aab5c4c667c6903900",
       "executable": false
     },
     "base-copies.json": {
@@ -218,6 +218,10 @@
     },
     "deploy.json": {
       "sha256": "1c8da1c4b7323f017036a189f9e0fc70a055ae44a7dba9fcbfb0e132fa1ae6b0",
+      "executable": false
+    },
+    "docs/adapt-inkwell.md": {
+      "sha256": "3c86459e27708668f31f05d1fb1a40f504797d82d9be7862f7abc4435b2ca0c9",
       "executable": false
     },
     "docs/agent-commands.md": {
@@ -326,6 +330,22 @@
     },
     "edition.json": {
       "sha256": "eec823f17eb42702f4016bf07732e327955f13aaf073fb4dc0fb526ca93cf201",
+      "executable": false
+    },
+    "examples/atlas-robotics/branding.json": {
+      "sha256": "6f30df938859b20e51c7e6bd75c4b343b7e761df372226057cc0fc5a381a98cc",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "d9b53ea8b10a42d28dd5f8162957935b2ae6acb82adaf87f756689a5abebc3f0",
+      "executable": false
+    },
+    "examples/atlas-robotics/rehearse.mjs": {
+      "sha256": "e7d92e43b44b2852784229bb786b295e886ed5fa3b7b7ae25ad5bd2ba51099b8",
+      "executable": false
+    },
+    "examples/atlas-robotics/workspace.json": {
+      "sha256": "1b05c2f5a3f00aaa27aa0b25990b97f994ddcc5f9b07e2d1b322d3f136c07c4f",
       "executable": false
     },
     "examples/test-mode-flow.mjs": {
@@ -721,7 +741,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "975190491d7e4abf5e88f324ae8e51159b6c202beabe281e10254c1fb00e0a42",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -757,7 +777,7 @@
       "executable": false
     },
     "public/app/envelopes.css": {
-      "sha256": "c7a31c3398c8cd942ed27812e1aaed0e1c0337d7c1f53fa661e494cb9dc06c3b",
+      "sha256": "219f695063e4c05af30036bac6f93fb035ef25c57fccde7f5ae2838b2fd975fb",
       "executable": false
     },
     "public/app/paperclip.svg": {
@@ -769,7 +789,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "703268764cb33af843c002a34b50ff3dd19b6d3670884dbfd145e3bb13cde5ec",
+      "sha256": "429873202f46e777dc90150ee896a40ed7e34fe094ad8a68a23de20b21a8f701",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -873,7 +893,7 @@
       "executable": false
     },
     "public/frame.css": {
-      "sha256": "6e041cbcbda6c87752e103264b0d90930d5d645cf80ab06e46a0d9ad6d38ddcf",
+      "sha256": "6def9904310b801e0482386296cb7e9f0eca4a62841a2af39a0f19e2e994c7db",
       "executable": false
     },
     "public/manifest.webmanifest": {
@@ -893,7 +913,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6d7283ba51f879579904912fe74266c4e88725e3a4ed15b4c2408eea52217d95",
+      "sha256": "8214145b98c3235538de26d5f0ad7d664bd77a740c763da8332647b0b8ee2bb8",
       "executable": false
     },
     "RELEASE.json": {
@@ -909,7 +929,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2d7de7c60e705efd76a4c7d742d1f9dd78e418c30eda2c0d39e7f0d28037c935",
+      "sha256": "7021637f4ecdd52ef6f662bfdd50c03415706caccb836a781c71ee462ac83446",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1625,7 +1645,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "83ffc1b07ba6bf565f8bd994167fbf6a8b9ff3716c2d8fbe0b0fabc0140d2ab3",
+      "sha256": "2ce3a5f3a8f764359a628371cb22a56f3a44b9e16e86e1642aa891b9dc7acaba",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1818,6 +1838,10 @@
     },
     "src/branding.json": {
       "sha256": "cde0a35aae2499bc7fb77f553971265b5d5a2b13e24cc50b72a98634c2821c48",
+      "executable": false
+    },
+    "src/branding.ts": {
+      "sha256": "1196fd840cf0148d3bcc9bfea1c9df379f8b633279cf698a834ed34b1a8bb5e3",
       "executable": false
     },
     "src/client.tsx": {
@@ -2313,7 +2337,7 @@
       "executable": false
     },
     "src/inkwell/mail.ts": {
-      "sha256": "94f43418cfa76b8fb5c8e90e9033170bb25c127bcd26132f1b87b7873bf4d45f",
+      "sha256": "7a25fbb75a5a0176b66d53ceb6e746427c8b32805dc2512562c7b5022a8b7a1f",
       "executable": false
     },
     "src/inkwell/manual-invitations.ts": {
@@ -5297,35 +5321,35 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "35e5f9a63ec4f4e8b774e3a4145e40fe81c0565ea1d7cdd81bcbfa155d10287b",
+      "sha256": "2671689e7d27154292c1b508fe492cf2dc8784cd3a82e2b1393609ac43c7cae1",
       "executable": false
     },
     "src/routes/app.tsx": {
-      "sha256": "48b174388471c8ae4d14095bbeb54b971dc58e05e9abd4cf41a61778735b3de6",
+      "sha256": "36397e9a55677144ad47c7bebf4a66b390042cb832c0e1f02b25ae59612aa2f0",
       "executable": false
     },
     "src/routes/copy.$token.tsx": {
-      "sha256": "dbc731d27b06ec677ea24b0a30cac197ff77af60612edd7223b9dda1eafce616",
+      "sha256": "dd6a74581f1cae9651bd401b0e828295b25b390578a6d63ac9c1ca3c44719f63",
       "executable": false
     },
     "src/routes/embed.$id.tsx": {
-      "sha256": "5df9e7b02e4eaebb0d0ec1218fa39a8a90d9da22761ac5f33b36afa18ffbb02e",
+      "sha256": "207becc8dd751173062b190d40072b853803e2efaa4a697c9e617bbf01eaa4ea",
       "executable": false
     },
     "src/routes/form.$id.tsx": {
-      "sha256": "5f3418e36c0d993ad71f47e8ef2b663061b6c7a8059aba25d8834fbc98eca82d",
+      "sha256": "ffad14a01326f58f4ee541611f0c508d82cd365faa3f126b28eb83cac4222377",
       "executable": false
     },
     "src/routes/payment-return.tsx": {
-      "sha256": "ae81170ad1de7ee04e070d2a6e532a2c92aff54bd68f85ad2441ec86d90530fb",
+      "sha256": "e404294c0c973d20ae2f57fc1305647710b4c2c61780c7cdfe0496bc622c581e",
       "executable": false
     },
     "src/routes/sign.$token.tsx": {
-      "sha256": "ae2e95c96581e5a17ba4656a61598f0ea6dc9981118dd2225830a20ae86394a1",
+      "sha256": "3d63cc3a1302b2985517a9a25d550072d0a3cac4af356562ed65bbe95a1fb6fa",
       "executable": false
     },
     "src/routes/verify.tsx": {
-      "sha256": "51dddb0595d3fe95cbadc748b73822623c176f972823006660f46c8ef65933df",
+      "sha256": "e9f1d09ca80d10ad1f1cb96cdae542c9ad50a6a90e5c8ef6ceec31e21bba5a6d",
       "executable": false
     },
     "src/routeTree.gen.ts": {
@@ -5605,7 +5629,7 @@
       "executable": false
     },
     "src/ui/envelope-list.tsx": {
-      "sha256": "6e23ed57e435d985469e852e3e1d48144f24ac890a00a6ef8eeebad57846030a",
+      "sha256": "ce5a8a92058d1c5ddfb9272949635584854a1b4183528471bdb46b8cc9cf36b7",
       "executable": false
     },
     "src/ui/envelope-metadata.tsx": {
@@ -5797,11 +5821,11 @@
       "executable": false
     },
     "src/ui/shell.tsx": {
-      "sha256": "faac542261f0967e8f088ec7e75d3e75a70ae8c5ba1f78d8d947f262f16ecff3",
+      "sha256": "68c7e634819c71830512e43a6b75889c784ee2ed0419523bab2c6bcc5493a659",
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "a8d3fe449340c7ba698e0fd9a798612ff51970727342c39da3db5837970eef37",
+      "sha256": "9b143786fb6ea729d3afe72f7354f0662e271d00bf63bd041093824a6fec615f",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {

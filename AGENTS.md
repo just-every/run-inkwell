@@ -14,10 +14,8 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
-- Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
+- Give the owner the `RER_READY` address. The private `RER_OPEN` link works
+  in a browser on the same computer and grants access as the local owner.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
@@ -26,7 +24,8 @@ or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
 If the automatic pnpm or Node fetch fails, follow the
 [pinned-tool recovery commands](RUN-LOCALLY.md#recover-a-pinned-tool-download)
-and retry `rer dev`.
+and retry `rer dev`. In a minimal Linux container, see the
+[setup cleanup recovery](RUN-LOCALLY.md#run-in-a-minimal-linux-container).
 
 ## Run it locally
 
@@ -54,11 +53,11 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
+`dev --as PERSONA` starts as a persona or signed out. Until first-run
 completion is stored durably, app routes send the signed-in owner to `/setup`;
 signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. The local outbox sends no external email.
+app or settings. Local recipient invitations use the owner's manual link and
+code on the envelope.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -79,10 +78,7 @@ first if it should be restored, and import only into an empty destination.
 Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. Stop `dev` with
+mailbox. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
@@ -105,6 +101,9 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
+Start with the [adaptation guide](docs/adapt-inkwell.md) for branding, envelope
+metadata and workflow defaults.
+
 This edition implements the jobs in ACCEPTANCE.md. Its look (white grid paper, heavy Geist headings with an emerald-to-blue second
 line, the smiling jade envelope mark in `public/brand/`) lives in
 `public/rer-theme.css` (the `--rer-*` tokens and the faces, in the grammar the
@@ -125,8 +124,8 @@ Keep actual Queue/Cron handlers and named Worker exports in `src/server.ts`
 when adding those capabilities. The dispatcher only selects HTTP ownership; it
 does not authenticate or catch failures.
 
-`setup` builds, applies auth/outbox migrations, prepares the explicit first
-owner, checks an ordinary sign-in message and stops its temporary Worker. `dev`
+`setup` builds, applies migrations, prepares the explicit first owner and stops
+its temporary Worker. `dev`
 serves actual Vite HMR with the same auth and data. Managed foreground servers
 remain active in their first invocation; compatible repeated invocations reuse
 the server and exit. Stop before build or verification.
@@ -150,4 +149,12 @@ Native-session/runtime evidence: https://github.com/runeditrun/base/tree/fc0e104
 
 Lander-Regenerate: node scripts/contract-docs.mjs write AGENT-006
 
-For the clauses changed in a contract round, run `node scripts/contract-docs.mjs write AGENT-006` and then the same command with `check`. Pass each changed clause ID after the mode. This incrementally reconciles legacy acceptance journeys from CONTRACT.md and generates the complete claims register without replacing other clauses' recorded journeys. Regenerate the edition source lock last with `node scripts/edition-authoring/cli.mjs lock`, then run its `check`.
+For the clauses changed in a contract round, run `node scripts/contract-docs.mjs write AGENT-006` and then the same command with `check`. Pass each changed clause ID after the mode. This incrementally reconciles legacy acceptance journeys from CONTRACT.md and generates the complete claims register without replacing other clauses' recorded journeys.
+
+After staging all intentional source and documentation changes, regenerate the
+edition source lock with the same pinned authoring tool that verification runs:
+
+```sh
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs lock
+node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
+```

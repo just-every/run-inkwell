@@ -22,15 +22,23 @@ pins rer **0.2.134**, Node **22.20.0** and pnpm **10.12.4** in `package.json`.
 Rer installs locked dependencies and selects those tools. First launch builds
 and migrates the local D1 database. If a tool download fails, use the
 [pinned-tool recovery commands](RUN-LOCALLY.md#recover-a-pinned-tool-download).
+For setup cleanup failures in containers, see the
+[container launch instructions](RUN-LOCALLY.md#run-in-a-minimal-linux-container).
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
 No external email is sent in local mode. Stop with `rer dev --stop` (or
 `npx --yes @runeditrun/rer@0.2.134 dev --stop`).
 
-For ordinary email-link sign-in, use `rer dev --login`, open the local outbox
-address it prints, and follow the newest sign-in message. Confirm the link.
-The outbox requires the local browser key granted by RER_OPEN; a public request
-cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-inkwell`, then from the checkout `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev`; use the same saved owner on setup reruns.
+To install for a real owner, run `rer install`, then
+`rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev` from the checkout.
+Use the same saved owner on setup reruns.
+
+## Adapt the seed
+
+Follow the [adaptation guide](docs/adapt-inkwell.md) to set installation
+branding, add searchable envelope metadata and change workflow defaults.
+The [Atlas Robotics example](examples/atlas-robotics/README.md) applies all
+three to warehouse commissioning agreements.
 
 ## Send an agreement
 
@@ -44,11 +52,12 @@ cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install
 3. Review **View document and fields**, the recipients, and eligibility for
    electronic signing. Check the approval box and choose **Approve and invite
    first recipient**. Preparation alone sends nothing.
-4. Locally, open the development outbox at `/__dev/outbox` from the authenticated
-   local browser. Read the **Please sign** message and open its signing link.
-   Click **Email me a code**, then read the separate verification message in
-   the outbox and enter its six-digit code. In a deployed installation the
-   configured mail provider delivers these messages to the recipient.
+4. In local development, use the signing link and one-time verification code
+   shown to the owner on the envelope detail screen. To rehearse the recipient
+   view, open the link in a separate browser profile and enter the code. If
+   needed, **Create new signing link** replaces the previous link and code.
+   In a deployed installation with mail enabled, recipients follow their
+   invitation and request the code by email.
 5. Review the document, fill your fields, and explicitly consent before signing.
    The next recipient's invitation is created only after the previous signature
    is recorded. Repeat for recipient two. Refresh the sender workspace.
@@ -167,6 +176,8 @@ typecheck, API tests, runtime tests and Chromium journeys. Install the test
 browser with `pnpm exec playwright install chromium`, or set
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a compatible installed Chromium.
 For a quick configuration check, run `rer check --profile first-party`.
+For a focused API test, run `node --test --test-name-pattern 'MANAGE-002' tests/api.test.mjs`
+with the pinned tools on PATH.
 See [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the CI partitions and test budget.
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see

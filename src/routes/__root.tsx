@@ -1,4 +1,5 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { branding } from '../branding'
 import { fontLinks } from '../base/font-head'
 import { pageStyle } from '../base/page-style'
 import { introCss, introGuardScript } from '../base/hydration/intro-guard'
@@ -7,7 +8,7 @@ import { introCss, introGuardScript } from '../base/hydration/intro-guard'
 // root chrome sits in a HydrationUnit. Never set shellComponent, wrapInSuspense
 // or pendingComponent on this root route.
 export const Route = createRootRoute({
-  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }], title: 'Inkwell' }),
+  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: branding.name }] }),
   notFoundComponent: () => <h1>Not found</h1>,
   component: () => <html lang="en"><head>
     {fontLinks.map(link => <link key={link.href} {...link} />)}
@@ -16,7 +17,7 @@ export const Route = createRootRoute({
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {/* MOBILE-001: the app installs from a phone browser as a PWA (public/manifest.webmanifest). */}
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#0A9E6C" />
+    <meta name="theme-color" content={branding.primaryColor} />
     <link rel="stylesheet" href="/rer-theme.css" />
     <HeadContent />
     <script dangerouslySetInnerHTML={{ __html: introGuardScript }} />
