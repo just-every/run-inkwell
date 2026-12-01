@@ -1,8 +1,9 @@
 import { id, insist, now, text, type Env } from './model'
 import { atomic, commandWrite, roleGuard, type Guard } from './storage'
+import { suspendFolderGroupAuthority } from './envelope-folders'
 import type { CommandContext } from './envelopes'
 
-/** ADMIN-004 A4: these memberships only narrow sends; ADMIN-002/008 add their other group/profile capabilities. */
+/** ADMIN-004 A4: memberships narrow send policies. Workspace groups can also receive explicit envelope folder shares. */
 export interface SendPolicyScope { id: string; kind: 'group' | 'profile'; name: string; members: string[]; version: number; actor: string; at: string }
 export const encodedScope = (scope: Pick<SendPolicyScope,'kind'|'id'>) => `${scope.kind}:${scope.id}`
 export async function sendPolicyScopes(env: Env): Promise<SendPolicyScope[]> {
@@ -27,9 +28,12 @@ export async function saveSendPolicyScope(env: Env, context: CommandContext, inp
   const fresh: Guard = {sql:'EXISTS(SELECT 1 FROM oa_sessions WHERE id=? AND created_at>=?)',values:[actor.sessionId,Date.now()-15*60_000]}
   insist(await env.DB.prepare(`SELECT 1 WHERE ${fresh.sql}`).bind(...fresh.values).first(),'Sign in again: group/profile membership changes need a sign-in from the last 15 minutes.',403)
   const after: SendPolicyScope = {id:scopeId,kind:input.kind,name:text(input.name,'a group or profile name',100),members,version:(before?.version??0)+1,actor:actor.id,at:now()}
+  const selected = new Set(members)
+  const removedMembers = before?.kind === 'group' ? before.members.filter(member => !selected.has(member)) : []
   const result = {scope:after}
   await atomic(env.DB,[roleGuard(actor,['owner','admin']),fresh,...membershipGuards,{sql:'COALESCE((SELECT version FROM iw_send_policy_scopes WHERE id=?),0)=?',values:[scopeId,before?.version??0]}],[
     env.DB.prepare('INSERT INTO iw_send_policy_scopes(id,kind,name,version,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,version=excluded.version,data=excluded.data').bind(scopeId,after.kind,after.name,after.version,JSON.stringify(after)),
+    ...(removedMembers.length ? suspendFolderGroupAuthority(env.DB,{groupId:scopeId,removedMembers}) : []),
     env.DB.prepare('INSERT INTO iw_send_policy_scope_versions(id,version,actor,at,before_value,after_value) VALUES(?,?,?,?,?,?)').bind(scopeId,after.version,actor.id,after.at,before?JSON.stringify(before):null,JSON.stringify(after)),
     commandWrite(env.DB,actor.id,context.commandId,context.fingerprint,result),
   ])

@@ -1049,6 +1049,75 @@ test('MANAGE-002: folder shares grant live envelope access, cap viewers, forbid 
  } finally {await h.close()}
 })
 
+test('MANAGE-002: live workspace group folder shares grant search and edit access and revoke it on membership removal',async()=>{
+ const maker=await sender('group-folder-maker@harbour.example')
+ const editor=await sender('group-folder-editor@harbour.example')
+ const outsider=await sender('group-folder-outsider@harbour.example')
+ const scopePath='/api/inkwell/send-policy-scopes'
+ const saveScope=async(input,cookie=h.owner,status=200)=>(await h.post(scopePath,{commandId:crypto.randomUUID(),...input},cookie,status)).value.scope
+ const group=await saveScope({kind:'group',name:'Procurement',members:[editor.id],expectedVersion:0})
+ const profile=await saveScope({kind:'profile',name:'Procurement profile',members:[outsider.id],expectedVersion:0})
+ let folder=(await h.command('folder.change',{action:'create',name:'Procurement contracts'},maker.cookie)).result
+ const share=async(action,access,cookie=maker.cookie,status=200,groupId=group.id)=>{
+  const response=await h.command('folder.change',{action,access,groupId,id:folder.id,expectedVersion:folder.version},cookie,status)
+  if(status===200)folder=response.result
+ }
+ const title='Procurement folder configuration agreement'
+ const id=(await h.command('envelope.prepare',{...preparation(),title},maker.cookie)).result.id
+ const detail='/api/inkwell/envelopes/'+id
+ const read=cookie=>h.send(detail,undefined,cookie)
+ const search=async cookie=>(await h.send('/api/inkwell/envelopes?folder='+folder.id+'&q=procurement',undefined,cookie)).value.envelopes.map(e=>e.id)
+ const folders=async cookie=>(await h.send('/api/inkwell/folders',undefined,cookie)).value
+ const update=(cookie,status)=>h.command('envelope.update',{...preparation(),id,title:title+' revised'},cookie,status)
+ assert.equal((await h.send('/api/inkwell/folders')).status,401)
+ assert.deepEqual((await folders(maker.cookie)).groups,[{id:group.id,name:group.name}],'managers can choose workspace groups without seeing member lists or policy details')
+ await share('share_group','edit',maker.cookie,404,profile.id)
+ await share('share_group','edit',editor.cookie,403)
+ await h.command('envelope.folder',{id,expectedVersion:1,folderId:folder.id},maker.cookie)
+ await share('share_group','view')
+ assert.equal((await read(editor.cookie)).value.envelope.access,'view')
+ assert.deepEqual(await search(editor.cookie),[id])
+ await update(editor.cookie,403)
+ assert.equal((await read(outsider.cookie)).status,403)
+ assert.deepEqual(await search(outsider.cookie),[])
+ assert.deepEqual((await folders(outsider.cookie)).folders,[])
+ await share('share_group','edit')
+ assert.deepEqual((await folders(maker.cookie)).folders[0].groupShares,[{groupId:group.id,name:group.name,access:'edit'}])
+ const visible=await folders(editor.cookie)
+ assert.deepEqual(visible.folders.map(f=>[f.id,f.access,f.manage,f.groupShares]),[[folder.id,'edit',false,[]]])
+ assert.deepEqual(visible.groups,[])
+ await share('unshare_group',undefined,editor.cookie,403)
+ await h.command('envelope.share',{id,email:'group-folder-outsider@harbour.example',access:'view'},editor.cookie,403)
+ await update(editor.cookie,200)
+ const edited=(await read(maker.cookie)).value.envelope
+ assert.equal(edited.title,title+' revised')
+ assert.equal(edited.folderId,folder.id)
+ assert.equal(edited.events.at(-1).actor,editor.id)
+ const key=(await h.post('/api/inkwell/api-keys',{memberId:editor.id,scopes:['envelopes:read'],name:'synthetic-folder-group',commandId:crypto.randomUUID()})).value
+ const keyRead=()=>h.send('/api/v1/envelopes/'+id,undefined,'',{authorization:'Bearer '+key.token})
+ assert.equal((await keyRead()).status,200)
+ const releaseAt=Date.now()+3_600_000
+ await h.command('envelope.approve',{id,eligible:true,sendAt:{at:new Date(releaseAt).toISOString().slice(0,16),timeZone:'America/New_York'}},editor.cookie)
+ const membership={id:group.id,kind:'group',name:group.name,expectedVersion:group.version}
+ await saveScope({...membership,members:[]},editor.cookie,403)
+ const removed=await saveScope({...membership,members:[]})
+ assert.equal((await read(editor.cookie)).status,403,'the same session loses access on its next request')
+ assert.equal((await h.send(detail+'/artifacts/original',undefined,editor.cookie)).status,403)
+ assert.deepEqual(await search(editor.cookie),[])
+ assert.deepEqual((await folders(editor.cookie)).folders,[])
+ await update(editor.cookie,403)
+ assert.equal((await keyRead()).status,401)
+ await h.scheduled(releaseAt+86_400_000)
+ assert.ok((await read(maker.cookie)).value.envelope.sendHold,'the deferred group editor send is held')
+ await saveScope({...membership,expectedVersion:removed.version,members:[editor.id]})
+ assert.equal((await read(editor.cookie)).value.envelope.access,'edit')
+ assert.equal((await keyRead()).status,401,'rejoining never revives a suspended key')
+ await share('share_group','view')
+ assert.equal((await read(editor.cookie)).value.envelope.access,'view')
+ await share('unshare_group')
+ assert.equal((await read(editor.cookie)).status,403)
+})
+
 test('MANAGE-002: folder retention replaces the account rule, warns before purge and honors legal holds and rule changes',async()=>{
  const h=await harness()
  try {
