@@ -24,7 +24,7 @@ import { SigningGroups } from './signing-groups'
 import { Reports } from './reports'
 import { Activity, NoticeSettings } from './activity'
 import { SigningBrandsSettings } from './signing-brands'
-import { Templates } from './templates'
+import { Templates, type Template } from './templates'
 import { AgentStrip, EmptyEnvelopes, EnvelopesHeading, EnvelopeTable, FilterChips, MoreEnvelopes, NarrowFilters, needingMe, type Filter, type Narrow } from './envelope-list'
 
 type Tab = 'envelopes' | 'activity' | 'templates' | 'reports' | 'move-in' | 'archive' | 'agents' | 'settings'
@@ -62,7 +62,7 @@ export function OperatorApp() {
   const [folder,setFolder]=useState(''),[folders,setFolders]=useState<EnvelopeFolder[]>([])
   const [narrow, setNarrow] = useState<Narrow>({ from: '', to: '', sender: '', template: '' })
   // TMPL-001: the templates this person may use, for the template filter.
-  const [templates, setTemplates] = useState<{ id: string; title: string }[]>([])
+  const [templates, setTemplates] = useState<Pick<Template, 'id' | 'title' | 'word'>[]>([])
   const opened = useRef(false), shownFor = useRef(0), selectedRef = useRef('')
   const action = useAction(), paging = useAction()
   const words = query.trim()
@@ -74,7 +74,7 @@ export function OperatorApp() {
     const [workspace, drafts, agents] = await Promise.all([request<Workspace>('/api/inkwell'), search({ status: 'draft', limit: '1' }), search({ preparedBy: 'agent', status: 'draft', limit: '1' })])
     setFolders((await request<{folders:EnvelopeFolder[]}>('/api/inkwell/folders')).folders)
     setData(workspace); setSummary(drafts); setAgentPage(agents)
-    setTemplates(canEdit(workspace.actor) ? (await request<{ templates: { id: string; title: string }[] }>('/api/inkwell/templates')).templates : [])
+    setTemplates(canEdit(workspace.actor) ? (await request<{ templates: typeof templates }>('/api/inkwell/templates')).templates : [])
     await Promise.all([loadPage(), loadEnvelope(selectedRef.current)])
   }
   function choose(id: string) { selectedRef.current = id; setSelected(id); setEnvelope(undefined); if (id) void action.run(() => loadEnvelope(id)) }

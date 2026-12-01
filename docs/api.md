@@ -76,6 +76,32 @@ with document archives. This is the API-key permission foundation; full ADMIN-00
 profiles must narrow these gates and suspension rules before they ship.
 
 
+## Word templates
+
+A signed-in sender can save a template through the existing `template.save`
+command at `POST /api/inkwell/commands`. Supply `title`, `roles`,
+`word: { filename, docxBase64 }` and a sample `merge` object. The source
+DOCX supplies the signing tags. `POST /api/inkwell/templates/word-preview`
+takes `{ filename, docxBase64, merge }` and returns the sample PDF.
+
+With a bearer key, send `templateId`, `recipients`, `merge` and `commandId`
+to `POST /api/v1/envelopes` to create a draft. Download and review
+`GET /api/v1/envelopes/{id}/artifacts/original`, then call
+`POST /api/v1/envelopes/{id}/send` with a new `commandId` and
+`eligible: true`. The generated original is immutable and its SHA-256 appears
+in the envelope record. Missing active merge tags block draft creation.
+The native `template.use` command takes the same merge object with the
+template's `id`.
+
+The HubSpot prepare route also accepts `merge` and `mergeMappings`
+for Word templates. A mapping such as
+`{ "field": "clientName", "object": "contacts", "property": "company" }`
+takes the value from the authorized selected record and supersedes the
+caller-supplied value for that tag. Use `merge` for line items and flags,
+then review and approve the HubSpot draft in Inkwell.
+
+See [Word tag syntax and sample values](send-an-agreement.md#generate-an-agreement-from-word).
+
 ## Public signing forms
 
 Native owner/admin sessions GET/POST `/api/inkwell/web-form-permissions` to inspect or version a sender’s explicit grant (`memberId`, `enabled`, `expectedVersion`, `commandId`). A sender needs this grant and live template access; it never grants record access. GET `/api/inkwell/forms` lists forms the publisher manages, with counts-only statistics and share links. POST creates a new immutable form with `templateId`, `templateVersion`, `publicRole` (zero-based signer), `fixedRecipients` (null for the public role, fixed name/email for every other role), and `commandId`. Optional totalLimit/dailyLimit/expiryDays default to 100/50/90; totalLimit is at most 10,000 and expiryDays at most 365. Daily counters use UTC calendar days. Republish creates a new ID. POST `/api/inkwell/forms/{id}/disable` disables an owned form (owner/admin may disable any).

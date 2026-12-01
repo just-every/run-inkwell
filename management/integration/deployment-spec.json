@@ -585,6 +585,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0090_word_templates.sql",
+      "sha256": "33bbbe0e4d90510d295a22bb9532c2d5c83ae4c7b0044ebafe88527883adf4cf",
+      "sql": "CREATE TABLE iw_template_word_blobs (\n  template_id TEXT NOT NULL REFERENCES iw_templates(id) ON DELETE CASCADE,\n  part INTEGER NOT NULL,\n  data BLOB NOT NULL CHECK(length(data) <= 65536),\n  PRIMARY KEY (template_id, part)\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0090_word_upload_expiry.sql",
       "sha256": "5f5041fa3e11cfbea9a216a8c26838b0e37dc19de7fca5ba5e79dfef8a58141a",
       "sql": "ALTER TABLE iw_pdf_uploads ADD COLUMN expires_at INTEGER;\nCREATE INDEX iw_pdf_upload_expiry ON iw_pdf_uploads(expires_at) WHERE expires_at IS NOT NULL;\n"
@@ -643,7 +649,8 @@
     "INKWELL_PDF_SEAL_URL",
     "INKWELL_PDF_SEAL_TOKEN",
     "WORD_CONVERTER_URL",
-    "WORD_CONVERTER_TOKEN"
+    "WORD_CONVERTER_TOKEN",
+    "WORD_CONVERTER_AUTH"
   ],
   "schedules": [
     "17 * * * *",

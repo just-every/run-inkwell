@@ -38,12 +38,15 @@
     "@simplewebauthn/server": "13.3.3",
     "@tanstack/react-router": "1.170.41",
     "@tanstack/react-start": "1.168.60",
+    "docxtemplater": "3.71.1",
     "hono": "4.13.7",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.4.299",
+    "pizzip": "3.2.0",
     "qrcode": "1.5.4",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "reflect-metadata": "0.2.2"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.54.5",

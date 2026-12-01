@@ -198,7 +198,7 @@ export const apiOpenApi = {
       },
       "post": {
         "operationId": "prepareEnvelope",
-        "description": "Drafts require envelopes:prepare and work with API policy off. status=sent requires envelopes:send and an autonomous effective API policy; it creates and releases in one atomic batch (or waits for required internal approval). Off/person/refused policy creates no envelope. commandId retries are scoped to the key for 24 hours; changed input is refused. Every invitation rechecks live policy, principal, credential and frozen definition. Limits: 600 requests/minute, 60 sends/minute per key and 3,000 policy sends/hour per account, rolling windows; 429 supplies Retry-After and queues nothing silently. A templateId with one recipient per role and optional prefill uses the template’s frozen content, fields, settings and approval rule. Its current use access and definition are fenced at creation. An API source allowlist applies even when content came from a template.",
+        "description": "Drafts require envelopes:prepare and work with API policy off. status=sent requires envelopes:send and an autonomous effective API policy; it creates and releases in one atomic batch (or waits for required internal approval). Off/person/refused policy creates no envelope. Word templates require a separate draft and send so the generated original can be reviewed. commandId retries are scoped to the key for 24 hours; changed input is refused. Every invitation rechecks live policy, principal, credential and frozen definition. Limits: 600 requests/minute, 60 sends/minute per key and 3,000 policy sends/hour per account, rolling windows; 429 supplies Retry-After and queues nothing silently. A templateId with one recipient per role and optional prefill uses the template’s frozen content, fields, settings and approval rule. Its current use access and definition are fenced at creation. An API source allowlist applies even when content came from a template.",
         "security": [
           {
             "ApiKey": []
@@ -1067,7 +1067,11 @@ export const apiOpenApi = {
           },
           "templateId": {
             "type": "string",
-            "description": "Use one visible pinned template instead of a file definition; fields/content remain fixed."
+            "description": "Use one visible template instead of a file definition. Word templates render their DOCX into a pinned PDF draft."
+          },
+          "merge": {
+            "type": "object",
+            "description": "Values for a Word template. Provide text or scalar values, boolean section flags, and arrays of line items. Prepare as a draft, review its original PDF, then send the draft."
           },
           "recipients": {
             "type": "array",

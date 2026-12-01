@@ -18,6 +18,49 @@ Prepare an envelope, approve it, and Inkwell invites each recipient in routing o
    yourself, by phone or in person, never in the invitation email. Five wrong entries lock
    that recipient's invitation; void the envelope and prepare a new one to start again.
 
+## Generate an agreement from Word
+
+On **Templates**, choose **New template**, select **Word template (DOCX)** and
+upload a Word document up to 1 MiB. Enter sample merge values and choose
+**Preview sample PDF**. Name the roles, check the signing fields and save the
+template. Use sample data you can share with everyone who can use the template.
+
+- Write `[[clientName]]` where the client's name goes.
+- To repeat a table row, put `[[#lineItems]]` in its first cell and
+  `[[/lineItems]]` in its last cell. Inside that row, use tags such as
+  `[[description]]`, `[[quantity]]` and `[[lineTotalUsd]]`.
+- When the document uses `[[usdTotal]]`, `[[unitPriceUsd]]` or
+  `[[lineTotalUsd]]`, Inkwell calculates the amounts from `lineItems`. Give
+  each row a whole-number `quantity` and a `unitPriceCents` in US cents.
+- Put `[[#includeSupport]]` and `[[/includeSupport]]` on separate lines
+  around an optional section. Use a JSON boolean to include or omit it.
+- Put Inkwell signing tags such as `{{signature:1}}` outside repeating and
+  conditional sections, where they will appear in every generated agreement.
+
+For example, this sample generates two hours at $125.00 each and omits the
+optional section.
+
+```json
+{
+  "clientName": "Sample client",
+  "lineItems": [{ "description": "Consulting", "quantity": 2, "unitPriceCents": 12500 }],
+  "includeSupport": false
+}
+```
+
+Choose **Use** on the template, enter the real values and recipients, then
+choose **Generate PDF for review**. A missing or blank value used by the
+document stops preparation and names the tag. Review the generated PDF and
+approve it as you would any draft. Signing uses the frozen PDF and its
+fingerprint. To change the merged content, generate a new draft.
+
+In **Settings → HubSpot → Prepare from a CRM record**, choose a Word template.
+Map a property from the selected record to a Word tag using **Add CRM field
+mapping**. Supply line items and flags in **Word merge values (JSON)**.
+Prepare the CRM draft, then review the PDF before approving it.
+
+The installation needs a private Word converter. [Configure Word conversion](deploy.md#word-conversion).
+
 ## Edit a draft and add messages
 
 A saved envelope is a draft until someone approves it. Open it and choose **Edit draft** to

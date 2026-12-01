@@ -87,6 +87,7 @@ import { remindNow } from './reminders'
 import { alertBounces, correctBounced } from './bounces'
 import { correctEnvelope } from './corrections'
 import { reassignSigning } from './reassign'
+import { previewWordTemplate } from './template-word'
 import { approveTemplateStage, listTemplates, removeTemplate, saveTemplate, templateDocument, templateFromEnvelope, updateTemplate, useTemplate } from './templates'
 import { listSigningBrands, saveSigningBrand } from './brands'
 import { matchTemplates } from './template-match'
@@ -249,6 +250,11 @@ api.post('/api/inkwell/documents/uploads',async c=>{sameOrigin(c.req.raw,c.env);
 api.post('/api/inkwell/documents/word',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return uploadWord(c.env,actor,c.req.raw)})
 api.put('/api/inkwell/documents/uploads/:id/parts/:part',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await uploadPdf(c.env,actor,c.req.raw,c.req.param('id'),c.req.param('part')))})
 api.post('/api/inkwell/documents/fields',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);const input=object(await readJson(c.req.raw)),{document,pageSizes}=await parsePdf(input.uploadId?(await uploadedBytes(c.env,actor,input.uploadId)).bytes:fromBase64(input.pdfBase64));return c.json({fields:await documentFields(document,pageSizes,readAnchors(input.anchors))})})
+api.post('/api/inkwell/templates/word-preview', async c => {
+  sameOrigin(c.req.raw, c.env)
+  await requireActor(c.req.raw, c.env, ['owner', 'admin', 'sender'])
+  return previewWordTemplate(c.env, await readJson(c.req.raw))
+})
 api.post('/api/inkwell/templates/compose-preview',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await previewComposition(c.env,actor,await readJson(c.req.raw,16384)))})
 api.post('/api/inkwell/templates/match',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await matchTemplates(c.env,actor,await readJson(c.req.raw)))})
 api.get('/api/inkwell/templates/:id/proposals',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await templateProposals(c.env,actor,c.req.param('id')))})
@@ -417,6 +423,7 @@ api.post('/api/v1/envelopes', async c => {
   const body=await readJson(c.req.raw),sending=body.status==='sent'
   insist(body.status===undefined||body.status==='draft'||sending,'Choose draft or sent status.')
   insist(body.templateId===undefined||!['pdfBase64','fields','signers','documents','anchors','filename'].some(key=>Object.hasOwn(body,key)),'Use templateId, recipients and optional prefill, or a file definition; template content and fields are pinned.')
+  insist(body.templateId !== undefined || body.merge === undefined, 'Merge values require a Word template.')
   const actor=await apiClient(c,sending?'envelopes:send':'envelopes:prepare'),context=await apiKeyContext(c.req.raw,actor,body)
   const previous=await previousCommand(c.env.DB,apiCommandActor(actor),context.commandId,context.fingerprint)
   const result=previous??await (body.templateId!==undefined?useTemplate(c.env,context,{...body,id:body.templateId},sending):prepareEnvelope(c.env,context,body,sending))

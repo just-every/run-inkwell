@@ -64,7 +64,8 @@
         "INKWELL_PDF_SEAL_URL",
         "INKWELL_PDF_SEAL_TOKEN",
         "WORD_CONVERTER_URL",
-        "WORD_CONVERTER_TOKEN"
+        "WORD_CONVERTER_TOKEN",
+        "WORD_CONVERTER_AUTH"
       ],
       "mail": {
         "providers": [

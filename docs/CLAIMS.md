@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 76 done, 43 partial, 11 missing; 130 total.
+Inventory: 77 done, 43 partial, 10 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Inventory: 76 done, 43 partial, 11 missing; 130 total.
 | `PREP-009` | done | `tests/api.test.mjs`, `src/inkwell/drafts.ts`, `src/inkwell/schedule.ts`, `src/inkwell/mail.ts`, `src/ui/prepare-envelope.tsx` | [Contract status](../CONTRACT.md#status) |
 | `PREP-010` | done | `tests/api.test.mjs`, `src/inkwell/envelopes.ts`, `src/ui/envelope-detail.tsx` | [Contract status](../CONTRACT.md#status) |
 | `PREP-011` | done | `tests/freeform-fields.test.mjs`, `tests/freeform-policy.test.mjs`, `tests/journeys/freeform.mjs` | [Contract status](../CONTRACT.md#status) |
-| `PREP-012` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `PREP-012` | done | `tests/word-templates.test.mjs`, `docs/deploy.md` | [Contract status](../CONTRACT.md#status) |
 | `TMPL-001` | done | `tests/api.test.mjs`, `tests/prefill.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `TMPL-002` | done | `src/inkwell/template-shares.ts`, `src/inkwell/templates.ts`, `src/ui/templates.tsx`, `src/ui/template-sharing.tsx`, `migrations/core/0029_template_shares.sql`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `TMPL-003` | done | `src/inkwell/templates.ts`, `src/ui/templates.tsx`, `src/ui/prepare-envelope.tsx`, `src/ui/envelope-detail.tsx`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |

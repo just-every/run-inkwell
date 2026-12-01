@@ -33,7 +33,7 @@ export default {
     const table=name=>tables[name] ? '"'+tables[name].replaceAll('"','""')+'"' : null;
     // Staged copies intentionally have no product indexes. Bounded fingerprint reads need
     // their key order before walking multi-gigabyte custody, rather than sorting BLOB bytes.
-    const indexes={iw_blobs:'envelope_id,kind,part',iw_template_blobs:'template_id,part',iw_template_document_blobs:'template_id,document,part',iw_template_supplement_blobs:'template_id,supplement_id,part',iw_events:'envelope_id,sequence',iw_onboarding_handoffs:'envelope_id',iw_comment_threads:'envelope_id,id',ik_d1_original_chunks:'job_id,kind,original_key,ordinal'};
+    const indexes={iw_blobs:'envelope_id,kind,part',iw_template_blobs:'template_id,part',iw_template_document_blobs:'template_id,document,part',iw_template_word_blobs:'template_id,part',iw_template_supplement_blobs:'template_id,supplement_id,part',iw_events:'envelope_id,sequence',iw_onboarding_handoffs:'envelope_id',iw_comment_threads:'envelope_id,id',ik_d1_original_chunks:'job_id,kind,original_key,ordinal'};
     const statements=Object.entries(indexes).flatMap(([name,columns])=>table(name)?[db.prepare(`CREATE INDEX IF NOT EXISTS "${tables[name].replaceAll('"','""')}_inkwell_custody" ON ${table(name)}(${columns})`)]:[]);
     if(statements.length)await db.batch(statements);
     async function* rows(name,where='',values=[]) {
@@ -94,6 +94,7 @@ export default {
       const t=JSON.parse(row.data);
       if(t.brandId!==undefined&&!brands.has(t.brandId))return false;
       if(!await fingerprint('iw_template_blobs','template_id=?',[row.id],t.originalSha256))return false;
+      if(t.word&&!await fingerprint('iw_template_word_blobs','template_id=?',[row.id],t.word.sha256))return false;
       for(const s of t.supplements??[])if(!await fingerprint('iw_template_supplement_blobs','template_id=? AND supplement_id=?',[row.id,s.id],s.sha256))return false;
       for(const [i,d] of (t.documents??[]).entries())if(!await fingerprint('iw_template_document_blobs','template_id=? AND document=?',[row.id,i],d.sha256))return false;
     }

@@ -65,6 +65,11 @@
       "binding": "WORD_CONVERTER_TOKEN",
       "environment": "WORD_CONVERTER_TOKEN",
       "optional": true
+    },
+    {
+      "binding": "WORD_CONVERTER_AUTH",
+      "environment": "WORD_CONVERTER_AUTH",
+      "optional": true
     }
   ],
   "platforms": [

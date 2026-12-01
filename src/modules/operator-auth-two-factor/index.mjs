@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import QRCode from 'qrcode/lib/browser.js';
 import { oaSessions } from '../operator-auth/accounts/oa.mjs';

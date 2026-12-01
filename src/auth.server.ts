@@ -51,6 +51,7 @@ export interface Bindings {
  MAIL_RELAY_URL?: string
  MAIL_FROM?: string
  MAIL_API_KEY?: string
+ WORD_CONVERTER_AUTH?: string
  HUBSPOT_ACCESS_TOKEN?: string
  HUBSPOT_ACCOUNT_ID?: string
  MICROSOFT_GRAPH_ACCESS_TOKEN?: string
@@ -102,7 +103,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   if (!gate) return devNotFound()
   return await gate.exchange(request) ?? devNotFound()
  }
- if (!appPath && !authPath && !dependencyPath && path !== '/setup' && path !== '/signin') return null
+ if (!appPath && !authPath && !dependencyPath && path !== '/setup' && path !== '/setup/mail' && path !== '/signin') return null
  const auth = operatorAuth(env)
  if (authPath) {
   const factor = await twoFactorResponse(auth, request)
