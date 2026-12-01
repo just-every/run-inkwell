@@ -1,6 +1,7 @@
 import { displayFieldValue } from '../inkwell/business-fields'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PDFDocumentLoadingTask, PDFPageProxy } from 'pdfjs-dist'
+import pdfModuleUrl from 'pdfjs-dist/build/pdf.min.mjs?url'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { Field } from './types'
 import { ErrorNotice } from './feedback'
@@ -8,10 +9,23 @@ import { EditableField, type FieldEditing } from './editable-field'
 import { PageThumbnails } from './page-thumbnails'
 
 let pdfjsReady: Promise<typeof import('pdfjs-dist')> | undefined
+export const pdfModulePreload = { rel: 'modulepreload', href: pdfModuleUrl }
 /** SIGNX-001: start loading pdf.js and its worker before the document is needed (the signing page calls this while it
  * fetches the request), so the first page draws sooner on a slow phone. */
-export function preloadPdf() {
-  pdfjsReady ??= import('pdfjs-dist').then(pdfjs => { if (!pdfjs.GlobalWorkerOptions.workerPort) pdfjs.GlobalWorkerOptions.workerPort = new Worker(workerUrl, { type: 'module' }); return pdfjs })
+export async function preloadPdf() {
+  if (!pdfjsReady) {
+    const worker = new Worker(workerUrl, { type: 'module' })
+    const module = import(/* @vite-ignore */ pdfModuleUrl) as Promise<typeof import('pdfjs-dist')>
+    pdfjsReady = module.then(pdfjs => {
+      if (pdfjs.GlobalWorkerOptions.workerPort) worker.terminate()
+      else pdfjs.GlobalWorkerOptions.workerPort = worker
+      return pdfjs
+    }, error => {
+      worker.terminate()
+      pdfjsReady = undefined
+      throw error
+    })
+  }
   return pdfjsReady
 }
 // PREP-005: with `editing` the prepare screen's fields can be selected, moved, resized and removed on the page, and

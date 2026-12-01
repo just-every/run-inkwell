@@ -5325,7 +5325,7 @@
       "executable": false
     },
     "src/routes/sign.$token.tsx": {
-      "sha256": "ae2e95c96581e5a17ba4656a61598f0ea6dc9981118dd2225830a20ae86394a1",
+      "sha256": "b3f2e28066951b0112e3bef02668d0bfa89ba3ef0196a4c1262a8ed8478a51be",
       "executable": false
     },
     "src/routes/verify.tsx": {
@@ -5741,7 +5741,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "6abe2f8894d3be7f4efdb60b1e20a0c8722f05e5d750f7e38865226fe8304ff2",
+      "sha256": "a18bbebc9442af17c767259101f031b4a528c42477fddd2cf086b9de7045e583",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5805,7 +5805,7 @@
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "a8d3fe449340c7ba698e0fd9a798612ff51970727342c39da3db5837970eef37",
+      "sha256": "96ad0e28b38b7d90851f7b2212b3435509b5950e5a113e712d4b32d10e9885d7",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {
@@ -6141,7 +6141,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "f957682ecda37b9fb758ab7d7ec8aa4b45c2e7140e61893817cafab5094bc882",
+      "sha256": "6b1f090eeb8a7cf35195270e06602fa33bcbc67f37452bdbe8a3fbced0f70db2",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
@@ -6213,7 +6213,7 @@
       "executable": false
     },
     "tests/run-api.mjs": {
-      "sha256": "3d6bd00937d14095da68510a6e8c38b99bbe9167a7972106dd478ae2975dc16f",
+      "sha256": "62868e4cbb965379413716da81efa4a1575c3992e8e158cbafde654eb5ff2127",
       "executable": false
     },
     "tests/runtime.mjs": {

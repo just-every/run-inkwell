@@ -8,7 +8,7 @@ export async function apiTestFiles() {
   .map(file => fileURLToPath(new URL(file, import.meta.url)))
 }
 
-if (process.argv[1] === import.meta.filename) {
+if (import.meta.main) {
  // CI owns disjoint file partitions. A local run executes the complete suite.
  const selector = process.env.INKWELL_JOURNEY_SHARD
  if (selector && !/^[1234]\/4$/.test(selector)) throw new Error('Choose one of the four verification shards.')
