@@ -55,6 +55,17 @@ try {
         if (i === 0) {
           await axe(page, `BULK-001 preview editor ${width}`)
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+          const saveResponse = page.waitForResponse(r => r.url().endsWith('/correct-row') && r.request().method() === 'POST')
+          await editor.getByRole('button', { name: `Save row ${row}` }).click()
+          const response = await saveResponse
+          assert.equal(response.status(), 200)
+          const saved = await response.json()
+          assert.equal(saved.rows[0].cells.name, 'First\nVendor')
+          assert.equal(saved.rows[0].cells.email, email)
+          assert.equal(saved.rows[0].valid, false)
+          await preview.getByRole('button', { name: `Edit row ${row}`, exact: true }).click()
+          await expect(cell).toHaveValue(email)
+          await editor.getByLabel('Row 1 recipient name', { exact: true }).fill('First Vendor')
         }
         await expect(approve).toBeDisabled()
         await editor.getByRole('button', { name: `Save row ${row}` }).click()
@@ -82,13 +93,13 @@ try {
       await expect(preview.getByRole('button', { name: /^Open row / })).toHaveCount(2)
       for (let attempt = 0; attempt < 2; attempt++) await app.call(path + '/process', { cookie, body: {} })
       const { value: approved } = await app.call(path, { cookie })
-      assert.equal(approved.revision, original.revision + 2)
+      assert.equal(approved.revision, original.revision + 3)
       assert.ok(approved.rows.every(r => r.envelopeId && r.status === 'awaiting_signature'))
       assert.equal(new Set(approved.rows.map(r => r.envelopeId)).size, 2)
       for (const [i, row] of approved.rows.entries()) {
         const { value: { envelope } } = await app.call('/api/inkwell/envelopes/' + row.envelopeId, { cookie })
         assert.deepEqual(envelope.signers.map(s => s.email), [emails[i]])
-        assert.equal(envelope.signers[0].name, i === 0 ? 'First\nVendor' : 'Second Vendor')
+        assert.equal(envelope.signers[0].name, i === 0 ? 'First Vendor' : 'Second Vendor')
         assert.equal(envelope.bulkBatch.id, original.id)
         assert.equal(envelope.bulkBatch.row, i + 1)
       }
