@@ -3193,7 +3193,16 @@
       },
       "originFiles": [
         "foundation/runtime/setup.ts"
-      ]
+      ],
+      "adapted": {
+        "src/base/setup.ts": "2f77cdb6d8dfaa82903c2839600e23b76631a537"
+      },
+      "acknowledged": {
+        "src/base/setup.ts": {
+          "sha256": "a9d81d17cf7ba87ac65bc8c03c29e5a0bc45436ae336d1a6d24cfd104ac7e865",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/static-assets.ts",

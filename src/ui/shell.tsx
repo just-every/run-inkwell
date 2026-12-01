@@ -54,5 +54,6 @@ export function AccountSettings({ actor }: { actor: Actor }) {
     <dl className="iw-account"><dt>Name</dt><dd>{actor.name || '—'}</dd><dt>Email</dt><dd>{actor.email}</dd><dt>Role</dt><dd>{roleLabel[actor.role] ?? actor.role}</dd></dl>
     <a className="iw-button iw-fit" href="/auth/settings/identity">Sign-in settings</a>
     <a className="iw-button iw-fit" href="/auth/two-factor">Two-factor sign-in</a>
+    {actor.role === 'owner' && <a className="iw-button iw-fit" href="/setup/mail">Mail readiness</a>}
   </section>
 }

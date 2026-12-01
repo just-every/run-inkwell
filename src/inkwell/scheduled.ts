@@ -13,6 +13,7 @@ import type { Env } from './model'
 import { warnExpiring } from './expiry'
 import { sendReminders } from './reminders'
 import { sendScheduled } from './schedule'
+import { dispatchPendingInvitations } from './mail'
 import { alertBounces } from './bounces'
 import { dispatchNotices } from './notices'
 import { applyRetention } from './retention'
@@ -23,7 +24,7 @@ import { cleanupWordUploads } from './documents'
 export async function scheduledPass(env: Env, at: number) {
   env = { ...env, DB: withAuditDatabase(env.DB, {kind:'system', id:'system:scheduled'}) }
   const failures: unknown[] = []
-  for (const pass of [runSalesforceSyncSchedule, dispatchSalesforceWritebacks, cleanupRemotePreviews, cleanupWordUploads, runHubspotSyncSchedule, dispatchHubspotWritebacks, sendScheduled, dispatchPendingFiling, purgeFormAttempts, warnApiKeys, warnExpiring, alertBounces, chaseStalled, sendReminders, dispatchNotices, applyRetention]) try { await pass(env, at) } catch (error) { failures.push(error) }
+  for (const pass of [runSalesforceSyncSchedule, dispatchSalesforceWritebacks, cleanupRemotePreviews, cleanupWordUploads, runHubspotSyncSchedule, dispatchHubspotWritebacks, sendScheduled, dispatchPendingInvitations, dispatchPendingFiling, purgeFormAttempts, warnApiKeys, warnExpiring, alertBounces, chaseStalled, sendReminders, dispatchNotices, applyRetention]) try { await pass(env, at) } catch (error) { failures.push(error) }
   if (failures.length) throw new AggregateError(failures, 'The scheduled pass failed.')
 }
 

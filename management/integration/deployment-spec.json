@@ -549,6 +549,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0090_mail_readiness.sql",
+      "sha256": "fe9f4e9834ad93eeb177b3811188ea24531f9f284ad372aee2df04514ee22420",
+      "sql": "-- ADMIN-007: setup records and the owner's override are scoped to the sending configuration.\nCREATE TABLE iw_mail_readiness (\n  provider TEXT NOT NULL,\n  domain TEXT NOT NULL,\n  records TEXT NOT NULL,\n  override_by TEXT,\n  override_at TEXT,\n  override_reason TEXT,\n  PRIMARY KEY (provider, domain)\n);\n\nCREATE TRIGGER iw_audit_mail_readiness_insert AFTER INSERT ON iw_mail_readiness\nWHEN NEW.override_at IS NOT NULL\nBEGIN\n  INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)\n  VALUES(lower(hex(randomblob(16))),NEW.override_at,NEW.override_by,'mail.readiness.overridden','mail:'||NEW.domain,\n    NULL,json_object('provider',NEW.provider,'domain',NEW.domain));\nEND;\n\nCREATE TRIGGER iw_audit_mail_readiness_update AFTER UPDATE OF override_at ON iw_mail_readiness\nWHEN OLD.override_at IS NULL AND NEW.override_at IS NOT NULL\nBEGIN\n  INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)\n  VALUES(lower(hex(randomblob(16))),NEW.override_at,NEW.override_by,'mail.readiness.overridden','mail:'||NEW.domain,\n    NULL,json_object('provider',NEW.provider,'domain',NEW.domain));\nEND;\n\n-- Keep this milestone when envelopes and their mail are purged.\nCREATE TABLE iw_first_mail_invitation (\n  singleton INTEGER PRIMARY KEY CHECK (singleton=1),\n  sent_at TEXT NOT NULL\n);\n\n-- Installations already sending real invitations have passed the first-send milestone.\nINSERT INTO iw_first_mail_invitation(singleton,sent_at)\n  SELECT 1,min(sent_at) FROM iw_mail\n  WHERE kind='invitation' AND sent_at IS NOT NULL AND provider IN ('resend','sendgrid','cloudflare','rer')\n  HAVING count(*) > 0;\n\nCREATE TRIGGER iw_record_first_mail_invitation AFTER UPDATE OF sent_at ON iw_mail\nWHEN NEW.kind='invitation' AND NEW.state='sent' AND NEW.sent_at IS NOT NULL\n  AND NEW.provider IN ('resend','sendgrid','cloudflare','rer')\nBEGIN\n  INSERT OR IGNORE INTO iw_first_mail_invitation(singleton,sent_at) VALUES(1,NEW.sent_at);\nEND;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0090_onboarding_tasks.sql",
       "sha256": "3519bc5b4441e375940f93ba45bf988af0914d57ccfa80ea04862ddefd8a0f73",
       "sql": "CREATE TABLE iw_onboarding_rules (\n template_id TEXT PRIMARY KEY REFERENCES iw_templates(id) ON DELETE CASCADE,\n revision TEXT NOT NULL,\n enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),\n title TEXT NOT NULL,\n assignee_id TEXT NOT NULL,\n due_days INTEGER NOT NULL CHECK(due_days BETWEEN 1 AND 365)\n);\n\nCREATE TABLE iw_onboarding_handoffs (\n envelope_id TEXT PRIMARY KEY REFERENCES iw_envelopes(id) ON DELETE CASCADE,\n id TEXT NOT NULL UNIQUE,\n template_id TEXT NOT NULL,\n rule_revision TEXT NOT NULL,\n state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','assigned','rule_revoked','member_inactive')),\n at TEXT,\n signed_sha256 TEXT,\n task_title TEXT,\n assignee_id TEXT,\n due_date TEXT,\n CHECK((state='pending' AND at IS NULL AND signed_sha256 IS NULL)\n    OR (state<>'pending' AND at IS NOT NULL AND signed_sha256 IS NOT NULL)),\n CHECK((state='assigned' AND task_title IS NOT NULL AND assignee_id IS NOT NULL AND due_date IS NOT NULL)\n    OR (state<>'assigned' AND task_title IS NULL AND assignee_id IS NULL AND due_date IS NULL))\n);\nCREATE INDEX iw_onboarding_activity ON iw_onboarding_handoffs(at DESC,id DESC) WHERE state<>'pending';\n"
@@ -582,6 +588,12 @@
       "name": "core-0091_onboarding_receipt_assignee.sql",
       "sha256": "6d9de94472e312e4db3ed4c742ca275bbf93d45ff9260456f29bef6ecad55820",
       "sql": "ALTER TABLE iw_onboarding_handoffs ADD COLUMN assignee_name TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0091_pending_invitations.sql",
+      "sha256": "f10aabe6131e4b5aea3c559387174556722c4f91e4be488ac59a1c9187597084",
+      "sql": "-- ADMIN-007: the hourly release pass scans only invitations waiting to be claimed.\nCREATE INDEX iw_mail_pending_invitations ON iw_mail(envelope_id, created_at)\n  WHERE kind='invitation' AND state='pending';\n"
     },
     {
       "binding": "DB",

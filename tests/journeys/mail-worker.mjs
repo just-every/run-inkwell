@@ -11,7 +11,7 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
 import { chromium } from '@playwright/test'
 
-export async function startInkwellWithMail({ inbound = false, sms = false, smsPrice, turnstile = false, pdfPrint = false, localhost = false, bindings = {}, networkEdge } = {}) {
+export async function startInkwellWithMail({ inbound = false, sms = false, smsPrice, turnstile = false, pdfPrint = false, localhost = false, bindings = {}, networkEdge, firstInvitationSent = true } = {}) {
   const { port, origin: loopback, release } = await reserveWorkerPort()
   const origin = localhost ? `http://localhost:${port}` : loopback
   const setupToken = randomBytes(32).toString('hex'), secret = randomBytes(24)
@@ -42,6 +42,7 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     const owner = (await call('/auth/bootstrap', { body: { token: setupToken, displayName: 'Harbour Owner' }, status: 303 })).cookie
     const setup = await fetch(`${origin}/setup`, { method: 'POST', redirect: 'manual', headers: { origin, cookie: owner, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ displayName: 'Harbour Owner', confirm: 'yes' }) })
     assert.ok([200, 303].includes(setup.status), `setup: ${setup.status}`)
+    if (firstInvitationSent) await db.prepare('INSERT INTO iw_first_mail_invitation(singleton,sent_at) VALUES(1,?)').bind(new Date().toISOString()).run()
     const command = async (name, input) => (await call('/api/inkwell/commands', { body: { command: name, input, commandId: crypto.randomUUID() }, cookie: owner })).value.result
     const mail = (email, subject) => [...captured].reverse().find(m => m.to.includes(email) && m.subject.startsWith(subject))
     // A Resend webhook for one captured message, signed as Resend (Svix) signs it, at the provider's event time.

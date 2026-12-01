@@ -31,7 +31,7 @@ export async function runVariants(variants, exercise) {
 
 // Compile once per test process. Each harness still starts its own Worker and D1 store.
 let workerBundle
-export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration } = {}) {
+export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration, firstInvitationSent = true } = {}) {
  const bundle = await (workerBundle ??= build({entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'}))
  const { port, origin, release } = await reserveWorkerPort()
  const directory = await mkdtemp(join(tmpdir(),'inkwell-test-'))
@@ -44,7 +44,8 @@ export async function harness({ mailProvider = 'resend', bindings = {}, networkE
   const db = await mf.getD1Database('DB')
   for(const file of (await readdir('./migrations/core')).filter(f=>f.endsWith('.sql')).sort()) { await beforeMigration?.(db,file); await db.batch(unstable_splitSqlQuery(await readFile('./migrations/core/'+file,'utf8')).map(sql=>db.prepare(sql))) }
   const send = async (path,body,cookie='',headers={}) => {
-   const response = await mf.dispatchFetch(origin+path,{method:body===undefined?'GET':'POST',headers:{host:new URL(origin).host,origin,'content-type':'application/json',cookie,...(now===undefined?{}:{'x-inkwell-test-time':String(now)}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'manual'})
+   const form = body instanceof URLSearchParams
+   const response = await mf.dispatchFetch(origin+path,{method:body===undefined?'GET':'POST',headers:{host:new URL(origin).host,origin,'content-type':form?'application/x-www-form-urlencoded':'application/json',cookie,...(now===undefined?{}:{'x-inkwell-test-time':String(now)}),...headers},...(body===undefined?{}:{body:form?body:JSON.stringify(body)}),redirect:'manual'})
    const bytes = new Uint8Array(await response.arrayBuffer()), text = new TextDecoder().decode(bytes)
    let value; try{value=JSON.parse(text)}catch{value=text}
    return {status:response.status,value,bytes,headers:response.headers,cookie:response.headers.get('set-cookie')?.split(';')[0]}
@@ -52,6 +53,9 @@ export async function harness({ mailProvider = 'resend', bindings = {}, networkE
   const bootstrap = await send('/auth/bootstrap',{token:bootstrapToken,displayName:'Harbour Owner'})
   assert.equal(bootstrap.status,303,'native owner bootstrap succeeds')
   const owner = bootstrap.cookie
+  const provider = bindings.MAIL_PROVIDER ?? mailProvider
+  if (firstInvitationSent && provider && !['none', 'development'].includes(provider))
+   await db.prepare('INSERT OR IGNORE INTO iw_first_mail_invitation(singleton,sent_at) VALUES(1,?)').bind(new Date().toISOString()).run()
   const post = async(path,body,cookie=owner,status=200,headers={})=>{const r=await send(path,body,cookie,headers);assert.equal(r.status,status,`${path.replace(/\/sign\/[^/]+/,'/sign/[private]')}: ${typeof r.value==='object'?JSON.stringify(r.value):'unexpected response'}`);return r}
   const command=async(command,input={},cookie=owner,status=200,commandId=crypto.randomUUID())=> (await post('/api/inkwell/commands',{command,input,commandId},cookie,status)).value
   const mail=async(email,kind)=>{
