@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
   },
   "components": [
     {
@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "69b2f2b0a2ea19f4f611603356b7e810822c52b884e550ba9e32c646bc3df4ae",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "cacd1d777975f498b0c04818dd7d047481017eb04218a5026a4d9b51f707a03c",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "726c3daf40e127bd7b16c4c80553de2ce6d615f4cb84aecf415200a956d52e06",
       "executable": false
     },
     "docs/deploy.md": {
@@ -1901,7 +1901,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "1d7fb5732a17c06845a6dd8a67fe6ced3959f3cb650c26a4eef147e1b32f72c7",
+      "sha256": "c53a469ca9292c6faef1b57f0c16e8d22f1d7a1043346f52a904035f5be741a0",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -2117,7 +2117,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "15fd6b77d5a8c140c79a23ea972f598c872e7853d4c446e5076494a5aa2ec5ba",
+      "sha256": "815426fc6109889de69bca67ac3f08424d72406b94c0ef65faee5d299f280df7",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -2145,7 +2145,7 @@
       "executable": false
     },
     "src/inkwell/filing.ts": {
-      "sha256": "6e0819c2e8e2624fe910bc5adb49425c5db5c2daa43091426db304f57900421e",
+      "sha256": "4eb2c5fd53cafe283a0683078239667d97c45a6c73abf38e26c1dcffbf9ef17d",
       "executable": false
     },
     "src/inkwell/followup-engine.ts": {
@@ -2229,7 +2229,7 @@
       "executable": false
     },
     "src/inkwell/hubspot-writeback.ts": {
-      "sha256": "dc5ac36eabde8d5077318eac39288e6aa9f5952566b111cc074432aa8a1d8791",
+      "sha256": "e52de6ae42b8e5a36be05886a2d892d7716340e09928ba2d17f678ac7bf6fdc6",
       "executable": false
     },
     "src/inkwell/identity-provider.ts": {
@@ -2397,7 +2397,7 @@
       "executable": false
     },
     "src/inkwell/pdf-text.ts": {
-      "sha256": "3d7b7462238befe2ed67268dda9ad0183511ab3ba7c92efc01a6508401b5aceb",
+      "sha256": "f1c3037591ab6320f64639b3e6c60c4693ac778a13281622a548349f674b0d5c",
       "executable": false
     },
     "src/inkwell/pdf.ts": {
@@ -2525,7 +2525,7 @@
       "executable": false
     },
     "src/inkwell/salesforce-writeback.ts": {
-      "sha256": "3eaf52d16cca48c36aca62a22c9b36289827014d2a5539179c21b5fd27234a67",
+      "sha256": "7a0bba1e6bbbc5e1f23e16291e43154eaf3b3f5718076059189a4a5e86abfe6e",
       "executable": false
     },
     "src/inkwell/salesforce.ts": {
@@ -2537,7 +2537,7 @@
       "executable": false
     },
     "src/inkwell/schedule.ts": {
-      "sha256": "0178914a4a16c44acb8b57fab93f91843f3ddee336cb292c24ab61cefb8b5ae6",
+      "sha256": "6f7f988dd7b584a237c69afb3236aa27af19ce998d816b3555469e647094960f",
       "executable": false
     },
     "src/inkwell/scheduled-approval.ts": {
@@ -2585,7 +2585,7 @@
       "executable": false
     },
     "src/inkwell/signing.ts": {
-      "sha256": "ab50388f7a5f9a3798bd7d25b9f89e125720160b29337e59d9ec9ff28979ec66",
+      "sha256": "0a9fd6dd0a095968ab814d4ad47726df7d6cb92d93a94bdbda1fc5393b732f74",
       "executable": false
     },
     "src/inkwell/sms-record.d.mts": {
@@ -5597,7 +5597,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "67232082c3daa7bed6a6dee5e0bf4e7bd3132026f038a03c4be3792a04871125",
+      "sha256": "ea8659ce6f8f6038c034c8e377b8e45714852fba78ffa34bdf85f211e4297eee",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {

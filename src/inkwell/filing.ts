@@ -1,3 +1,4 @@
+import { handoffHold } from './approved-revision'
 import { appendEvent, canonical, insist, now, text, id, type Env, type Envelope, type Actor } from './model'
 import { atomic, commandWrite, roleGuard, getEnvelope } from './storage'
 import { loadTemplate } from './templates'
@@ -42,7 +43,7 @@ export async function saveFiling(env: Env, context: CommandContext, input: Recor
 }
 /** Completion and durable per-artifact jobs commit together. Restored records never create jobs. */
 export async function filingWrites(env: Env, envelope: Envelope) {
- if(envelope.testMode)return []
+ if(envelope.testMode || handoffHold(envelope))return []
  const templates = envelope.templates ?? (envelope.template ? [envelope.template] : [])
  const writes: D1PreparedStatement[] = [], destinations = new Set<string>()
  for (const template of templates) {
@@ -58,7 +59,7 @@ export async function filingWrites(env: Env, envelope: Envelope) {
 /** A failed attempt remains visible. Only an explicit retry reclaims uncertain work. */
 export async function dispatchFiling(env: Env, envelopeId: string, retry = false) {
  const envelope = await getEnvelope(env.DB,envelopeId)
- if (envelope.testMode || envelope.status !== 'completed' || envelope.imported) return
+ if (envelope.testMode || envelope.status !== 'completed' || envelope.imported || handoffHold(envelope)) return
  const jobs = (await env.DB.prepare("SELECT * FROM iw_filing_jobs WHERE envelope_id=? AND (state='pending' OR (?=1 AND (state='uncertain' OR state='sending' AND started_at<?)))").bind(envelopeId,retry?1:0,Date.now()-120_000).all<Job>()).results
  for (const job of jobs) {
   const allowed = await env.DB.prepare("SELECT 1 FROM iw_filing_rules WHERE provider=? AND folder=? AND enabled=1 AND (? IS NULL OR folder_ref IS ? OR folder_ref=? OR (? IS NOT NULL AND folder_ref IS NULL)) AND template_id IN (SELECT json_extract(value,'$.id') FROM json_each(?))").bind(job.provider,job.folder,job.folder_ref,job.folder_ref,job.folder_ref,job.resolved_folder,JSON.stringify(envelope.templates??(envelope.template?[envelope.template]:[]))).first()

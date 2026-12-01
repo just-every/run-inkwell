@@ -1,3 +1,4 @@
+import { revisionIssue } from './approved-revision'
 import { envelopeUsageWrite } from './usage'
 import { policySendQuota, ApiRateLimit } from './api-limits'
 import { freeFormPolicy, freeFormSendGuard, snapshotFreeFormPolicy } from './freeform-policy'
@@ -40,6 +41,9 @@ export async function sendScheduled(env: Env, at: number) {
 }
 async function send(env: Env, before: Envelope, at: number) {
   const authority = before.events.findLast(e => e.action === 'envelope.approved')?.actor ?? ''
+  const issue = await revisionIssue(env, before)
+  if (issue) return holdSend(env, before, authority, { sql: '0=1', values: [] }, [], [], undefined,
+    { reason: issue, code: 'approved_revision_mismatch' })
   const confirmation = await confirmedSendGuard(before, authority, 'envelope.approved')
   const policy = before.freeForm ? await freeFormPolicy(env) : undefined
   // ADMIN-004 / SEND-001: the source's current send policy is read again at release; off, a narrowed template list, no

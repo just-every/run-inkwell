@@ -54,7 +54,11 @@ function streamText(bytes: Uint8Array) {
   return out + shown.join('')
 }
 
+export function pageText(page: PDFPage) {
+  return contentBytes(page).map(streamText).join(' ')
+}
+
 /** Every word the document shows, lower-cased, in page order. */
 export function documentWords(document: PDFDocument) {
-  return document.getPages().flatMap(page => contentBytes(page).map(streamText).join(' ').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  return document.getPages().flatMap(page => pageText(page).toLowerCase().match(/[a-z0-9]+/g) ?? [])
 }
