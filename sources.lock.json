@@ -2317,7 +2317,7 @@
       "executable": false
     },
     "src/inkwell/mail-readiness.ts": {
-      "sha256": "0038ddb3f6d2dbab79ee763e95218085ee89204b6343a930677d1c1c61b828b9",
+      "sha256": "7cc2641f44719dd7b71ced63ce3b2eb852c2b5c63b991ac8c1ad2faebadf19c6",
       "executable": false
     },
     "src/inkwell/mail.ts": {
@@ -2714,6 +2714,14 @@
     },
     "src/inkwell/zone.ts": {
       "sha256": "5cb0c4c4ee4c6d7c65af943b04054423faf206b1762636c11ec419057b475ce6",
+      "executable": false
+    },
+    "src/mail-doctor.server.d.mts": {
+      "sha256": "69bf50c4b94e0dd8a8b7f72c676ef8a0de6f45cef12bdb22ccb390e98b31c8a3",
+      "executable": false
+    },
+    "src/mail-doctor.server.mjs": {
+      "sha256": "770ac4fa8cef30606fad5d39a17256c25f370d3ccbc13f98dd70519d42601ee3",
       "executable": false
     },
     "src/mail-events.server.d.mts": {
@@ -4312,10 +4320,6 @@
       "sha256": "67b721f37bdde8a5f419ca88eda0e88650ffaca06bcbf91eab0e33c879d0e230",
       "executable": false
     },
-    "src/modules/mail/src/core/validation.d.mts": {
-      "sha256": "b934f778a4c051649f160a3263d80ffc2a73d8869ab8862e048794a0add4e4b9",
-      "executable": false
-    },
     "src/modules/mail/src/core/validation.mjs": {
       "sha256": "742a3ca756c15a6e7973ab48cd3c46ee697ab62d44b78ceae59a8fb7ec524f4d",
       "executable": false
@@ -4340,10 +4344,6 @@
       "sha256": "09d55a9065b133ca5e3c64e35a652cac6c5220cd1f130328c9014f994ebd1e23",
       "executable": false
     },
-    "src/modules/mail/src/doctor/dns.d.mts": {
-      "sha256": "b771a90b5beb0d0970ac70d55ae663682635d5bcffef0edb7d7f8c2f1efe6c63",
-      "executable": false
-    },
     "src/modules/mail/src/doctor/dns.mjs": {
       "sha256": "dbbd30abedf91cbf041597be0016d8f308f86951685161af89eeee1e99a9450e",
       "executable": false
@@ -4362,10 +4362,6 @@
     },
     "src/modules/mail/src/doctor/receive.mjs": {
       "sha256": "c113c033011d3a98c4407c5d7bb5a1f7130de088620a03d36d9087fc536a24c7",
-      "executable": false
-    },
-    "src/modules/mail/src/doctor/records.d.mts": {
-      "sha256": "27ff96d666e674c3f19d98422b97fd7b74dbfff32ad4f57684b5d4f9a58d759d",
       "executable": false
     },
     "src/modules/mail/src/doctor/records.mjs": {
@@ -6185,7 +6181,7 @@
       "executable": false
     },
     "tests/mail-readiness.test.mjs": {
-      "sha256": "da03089ffdb14bc5eba9ec1beeb48362376911705c2a7ebd5607473a7939460d",
+      "sha256": "2512b87caf34c00c4d1b8f34b744abc505b3d6778b0807068901214c60ff92dd",
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {

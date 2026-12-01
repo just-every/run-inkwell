@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { harness, pdf } from './harness.mjs'
+import { PDFDocument } from 'pdf-lib'
+import { harness } from './harness.mjs'
 
 const recipient = 'signer@customer.example'
 const records = {
@@ -12,31 +13,38 @@ const form = values => new URLSearchParams(values)
 const submissions = h => h.attempted().filter(message => message.to.includes(recipient))
 
 async function prepare(h) {
+  const pdf = await PDFDocument.create()
+  pdf.addPage([612, 792])
+  const pdfBase64 = Buffer.from(await pdf.save()).toString('base64')
   return (await h.command('envelope.prepare', {
-    title: 'First invitation', filename: 'agreement.pdf', pdfBase64: await pdf(),
+    title: 'First invitation', filename: 'agreement.pdf', pdfBase64,
     signers: [{ name: 'First Signer', email: recipient }],
     fields: [{ id: 'signature', label: 'Signature', type: 'signature', signer: 0, page: 0, x: .1, y: .6, width: .4, height: .07 }],
   })).result.id
 }
 
-test('ADMIN-007: a missing provider DKIM record blocks the first invitation; publishing it releases exactly one', async () => {
-  const published = new Map([records.spf, records.dmarc].map(record => {
-    const [, name, ...value] = record.split(' ')
-    return [name, value.join(' ')]
-  }))
+function dnsFixture(...initial) {
+  const published = new Map()
   const queries = []
-  const h = await harness({
-    recordMailOverride: false,
-    networkEdge: request => {
-      const url = new URL(request.url)
-      if (url.hostname !== 'cloudflare-dns.com') return
-      const name = url.searchParams.get('name'), value = published.get(name)
-      queries.push(name)
-      assert.equal(url.pathname, '/dns-query')
-      assert.equal(url.searchParams.get('type'), 'TXT')
-      return Response.json(value ? { Status: 0, Answer: [{ name: name + '.', type: 16, data: JSON.stringify(value) }] } : { Status: 3 })
-    },
-  })
+  const nameOf = kind => records[kind].split(' ')[1]
+  const publish = kind => published.set(nameOf(kind), records[kind].split(' ').slice(2).join(' '))
+  const remove = kind => published.delete(nameOf(kind))
+  for (const kind of initial) publish(kind)
+  const networkEdge = request => {
+    const url = new URL(request.url)
+    if (url.hostname !== 'cloudflare-dns.com') return
+    const name = url.searchParams.get('name'), value = published.get(name)
+    queries.push(name)
+    assert.equal(url.pathname, '/dns-query')
+    assert.equal(url.searchParams.get('type'), 'TXT')
+    return Response.json(value ? { Status: 0, Answer: [{ name: name + '.', type: 16, data: JSON.stringify(value) }] } : { Status: 3 })
+  }
+  return { networkEdge, queries, publish, remove }
+}
+
+test('ADMIN-007: a missing provider DKIM record blocks the first invitation; publishing it releases exactly one', async () => {
+  const dns = dnsFixture('spf', 'dmarc')
+  const h = await harness({ recordMailOverride: false, networkEdge: dns.networkEdge })
   try {
     assert.match((await h.send('/setup', undefined, h.owner)).value, /href="\/setup\/mail"/)
     const save = await h.send('/setup/mail', form({ action: 'records', ...records }), h.owner)
@@ -58,8 +66,7 @@ test('ADMIN-007: a missing provider DKIM record blocks the first invitation; pub
     assert.equal((await h.send('/api/inkwell/envelopes/' + id, undefined, h.owner)).value.envelope.status, 'prepared')
     assert.equal(submissions(h).length, 0)
 
-    const [, name, value] = records.dkim.split(' ')
-    published.set(name, value)
+    dns.publish('dkim')
     assert.match((await h.send('/setup/mail', undefined, h.owner)).value, /DKIM · Pass/)
     const approved = await h.command('envelope.approve', input, h.owner, 200, commandId)
     assert.equal(approved.result.status, 'awaiting_signature')
@@ -67,10 +74,10 @@ test('ADMIN-007: a missing provider DKIM record blocks the first invitation; pub
     assert.equal(submissions(h).length, 1, 'replaying the approved command sends no duplicate')
     assert.match((await h.send('/setup/mail', undefined, h.owner)).value, /accepted the first production invitation/)
 
-    published.delete(name)
-    const before = queries.length
+    dns.remove('dkim')
+    const before = dns.queries.length
     await h.command('envelope.approve', { id: await prepare(h), eligible: true })
-    assert.equal(queries.length, before, 'the durable first-send milestone ends the gate')
+    assert.equal(dns.queries.length, before, 'the durable first-send milestone ends the gate')
     assert.equal(submissions(h).length, 2)
   } finally { await h.close() }
 })
@@ -102,5 +109,25 @@ test('ADMIN-007: only the signed-in owner can explicitly record an override', as
     assert.equal(audit.filter(entry => entry.action === 'mail.readiness.overridden' && entry.target === 'mail:harbour.example').length, 1)
     await h.command('envelope.approve', { id, eligible: true })
     assert.equal(submissions(h).length, 1)
+  } finally { await h.close() }
+})
+
+test('ADMIN-007: the scheduled first invitation rechecks DNS when it becomes due', async () => {
+  const dns = dnsFixture('spf', 'dkim', 'dmarc')
+  const h = await harness({ recordMailOverride: false, networkEdge: dns.networkEdge })
+  try {
+    assert.equal((await h.send('/setup/mail', form({ action: 'records', ...records }), h.owner)).status, 303)
+    const id = await prepare(h)
+    const local = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16)
+    const approved = await h.command('envelope.approve', { id, eligible: true, sendAt: { at: local, timeZone: 'America/Phoenix' } })
+    const at = Date.parse(approved.result.scheduled.at)
+    dns.remove('dkim')
+    await h.scheduled(at)
+    assert.equal(submissions(h).length, 0, 'a scheduled approval cannot bypass the first-send gate')
+
+    dns.publish('dkim')
+    await h.scheduled(at + 3_600_000)
+    await h.scheduled(at + 7_200_000)
+    assert.equal(submissions(h).length, 1, 'the next scheduled pass sends the pending invitation once')
   } finally { await h.close() }
 })
