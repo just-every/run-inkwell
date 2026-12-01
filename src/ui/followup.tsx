@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { command, dateTime, request, type Envelope } from './types'
 import { ErrorNotice, useAction } from './feedback'
+import { usTimeZones, type UsTimeZone } from '../inkwell/zone'
 
 type Grant = { version: number; state: 'active' | 'revoked' | 'suspended' | 'ended'; memberId: string; maxContacts: number; days: number[]; startHour: number; endHour: number; escalationOwner: string; channels: ('email'|'sms')[]; at: string }
 type RecipientState = { recipientName?: string; signer: number; cause: string; paused: boolean; waitUntil?: string; contacts: number; proposal?: { email: string; source: string } }
 type Reply = { id: string; signer: number; from: string; subject: string; text: string; at: string; verified: boolean; tooLarge?: boolean; attachments: { name: string; type: string; size: number; sha256: string }[] }
-type Followup = { defaultEscalationOwner?: string; grant: Grant | null; states: RecipientState[]; replies?: Reply[]; people: { id: string; name: string; email: string }[]; readiness: { inbound: boolean; sms: boolean } }
+type Followup = { timeZone: UsTimeZone; defaultEscalationOwner?: string; grant: Grant | null; states: RecipientState[]; replies?: Reply[]; people: { id: string; name: string; email: string }[]; readiness: { inbound: boolean; sms: boolean } }
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 const causes: Record<string, string> = { 'bad address': 'Bad address', unavailable: 'Unavailable', 'substantive reply': 'Substantive reply (possible objection)', 'not opened': 'Not opened', 'opened and left': 'Opened and left', 'repeated views': 'Repeated views', 'contact limit': 'Contact limit reached' }
 const hour = (value: number) => `${String(value).padStart(2, '0')}:00`
@@ -51,7 +52,7 @@ export function EnvelopeFollowup({ envelope, editable, refresh }: { envelope: En
     <ErrorNotice error={action.error} />
     {!data ? !action.error && <p role="status">Loading follow-up…</p> : <>
       <p role="status">{grant ? `Grant version ${grant.version} · ${grant.state} · ${dateTime(grant.at)}` : 'Follow-up has not been turned on for this envelope.'}</p>
-      {grant && <p>Up to {grant.maxContacts} contacts per recipient, including ordinary reminders while active. {grant.days.map(day => weekdays[day - 1]).join(', ')}, {hour(grant.startHour)}–{hour(grant.endHour)} ({envelope.timeZone ?? 'America/New_York'}). Escalation owner: {data.people.find(person => person.id === grant.escalationOwner)?.name ?? 'Recorded member'}.</p>}
+      {grant && <p>Up to {grant.maxContacts} contacts per recipient, including ordinary reminders while active. {grant.days.map(day => weekdays[day - 1]).join(', ')}, {hour(grant.startHour)}–{hour(grant.endHour)} ({usTimeZones[data.timeZone]}). Escalation owner: {data.people.find(person => person.id === grant.escalationOwner)?.name ?? 'Recorded member'}.</p>}
       {grant?.state === 'suspended' && <p>The granting member lost authority. This grant stays suspended; an eligible editor must give a fresh grant to continue.</p>}
       <p>Replies to messages sent before follow-up was turned on are not read.</p>
       {!data.readiness.inbound && <p className="iw-muted" role="status">Inbound email is not ready. Email replies cannot be read until the installation’s inbound mail is configured.</p>}
@@ -62,7 +63,7 @@ export function EnvelopeFollowup({ envelope, editable, refresh }: { envelope: En
           {channels.includes('sms')&&<p>SMS permission applies to the current saved mobile numbers. A corrected number needs a fresh grant. SMS replies must start with the reply code supplied in the message; they are kept with this envelope and pause follow-up for review.</p>}
           <label>Maximum contacts per recipient<input type="number" required min={1} max={10} step={1} value={maxContacts} onChange={event => setMaxContacts(Number(event.target.value))} /></label>
           <fieldset className="iw-stack"><legend>Allowed days</legend>{weekdays.map((day, index) => <label className="iw-check" key={day}><input type="checkbox" checked={days.includes(index + 1)} onChange={event => { const checked = event.target.checked; setDays(current => checked ? [...current, index + 1].sort() : current.filter(value => value !== index + 1)) }} />{day}</label>)}</fieldset>
-          <p className="iw-muted">Hours use {envelope.timeZone ?? 'America/New_York'}. Contacts are checked hourly, at most once per recipient per business day.</p>
+          <p className="iw-muted">Hours use {usTimeZones[data.timeZone]}. Contacts are checked hourly, at most once per recipient per business day.</p>
           <div className="iw-two"><label>Start hour<select value={startHour} onChange={event => setStartHour(Number(event.target.value))}>{Array.from({ length: 24 }, (_, value) => <option key={value} value={value}>{hour(value)}</option>)}</select></label><label>End hour<select value={endHour} onChange={event => setEndHour(Number(event.target.value))}>{Array.from({ length: 24 }, (_, index) => index + 1).map(value => <option key={value} value={value}>{hour(value)}</option>)}</select></label></div>
           <label>Escalation owner<select required value={escalationOwner} onChange={event => setEscalationOwner(event.target.value)}><option value="">Choose an eligible member</option>{data.people.map(person => <option key={person.id} value={person.id}>{person.name} ({person.email})</option>)}</select></label>
           {endHour <= startHour && <p className="iw-error">End hour must be after start hour.</p>}
@@ -74,7 +75,7 @@ export function EnvelopeFollowup({ envelope, editable, refresh }: { envelope: En
       {active && <p className="iw-muted">Revocation cancels pending follow-up immediately. A message already handed to the mail provider keeps its recorded outcome.</p>}
       {editable && active && <button className="iw-fit" disabled={action.busy} onClick={() => void action.run(() => act('envelope.followup', { enabled: false }))}>Revoke follow-up</button>}
       {data.states.length > 0 && <ul className="iw-signers">{data.states.map(state => <li key={state.signer}><span className="iw-order" aria-hidden="true">{state.signer + 1}</span><div><strong>{signerName(state.signer)}</strong><p>{causes[state.cause] ?? state.cause?.replaceAll('_', ' ') ?? 'No cause recorded'} · {state.paused ? 'Paused' : 'Not paused'} · {state.contacts} contact(s){grant ? ` of ${grant.maxContacts}` : ''}</p>
-        {state.waitUntil && <p>Return date: {state.waitUntil} ({envelope.timeZone ?? 'America/New_York'}); then the next allowed window.</p>}
+        {state.waitUntil && <p>Return date: {state.waitUntil} ({usTimeZones[data.timeZone]}); then the next allowed window.</p>}
         {state.proposal && <p>Proposed corrected address: {state.proposal.email}. Source: {state.proposal.source}. Nothing is sent to this address until a person applies the correction. {editable && envelope.recipients?.find(recipient => recipient.signer === state.signer)?.bounced ? <a href={`#corrected-email-${envelope.id}-${state.signer}`}>Use the Corrected email control above</a> : 'An editor must use the envelope’s correction controls.'}</p>}
         {editable && active && open && state.paused && state.cause === 'substantive reply' && <button className="iw-fit" disabled={action.busy} onClick={() => void action.run(() => act('envelope.followup_resume', { signer: state.signer }))}>Resume follow-up for {signerName(state.signer)}</button>}
       </div></li>)}</ul>}

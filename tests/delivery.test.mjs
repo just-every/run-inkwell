@@ -15,6 +15,62 @@ async function sendOne(h, email, status = 200) {
 const messages = async (h, id) => { const r = await h.send('/api/inkwell/envelopes/' + id, undefined, h.owner); assert.equal(r.status, 200, JSON.stringify(r.value)); return r.value.envelope.messages }
 const invitation = async (h, id) => (await messages(h, id)).find(m => m.kind === 'invitation')
 
+test('DELIV-003: Pacific reminders and follow-up windows skip the spring-forward weekend and stop after signing', async () => {
+ const h = await harness({ now: Date.parse('2026-03-07T05:30:00Z') }) // Friday evening in Pacific, Saturday in Eastern.
+ try {
+  const defaults = async () => (await h.send('/api/inkwell/envelope-defaults', undefined, h.owner)).value.defaults
+  const initial = await defaults(), timeZone = 'America/Los_Angeles', reminders = { afterDays: 1, everyDays: 1 }
+  assert.equal(initial.timeZone, 'America/New_York')
+  const prepare = async (name, email, title) => {
+   const { id } = (await h.command('envelope.prepare', {
+    title, filename: 'agreement.pdf', pdfBase64: await pdf(), signers: [{ name, email }], reminders,
+    fields: [{ id: 'signature', label: 'Signature', type: 'signature', signer: 0, page: 0, x: .1, y: .6, width: .4, height: .07 }],
+   })).result
+   await h.command('envelope.approve', { id, eligible: true })
+   return id
+  }
+  const email = 'pacific@clients.example', followupEmail = 'pacific.followup@clients.example'
+  const plain = await prepare('Mara Quinn', email, 'Pacific agreement')
+  const followup = await prepare('Noor Haddad', followupEmail, 'Pacific follow-up')
+  await h.command('envelope.followup', { id: followup, enabled: true, days: [1, 2, 3, 4, 5], startHour: 9, endHour: 10 })
+
+  const input = { expectedVersion: initial.version, expiryDays: initial.expiryDays, reminders: null }
+  await h.command('account.envelope_defaults', { ...input, timeZone: 'Europe/London' }, h.owner, 400)
+  await h.command('account.envelope_defaults', { ...input, timeZone })
+  await h.command('account.envelope_defaults', { ...input, expectedVersion: initial.version + 1 })
+  assert.equal((await defaults()).timeZone, timeZone, 'editing other defaults preserves the saved time zone')
+  assert.equal((await h.send(`/api/inkwell/envelopes/${followup}/followup`, undefined, h.owner)).value.timeZone, timeZone, 'an existing grant uses the new workspace time zone')
+  const { entries } = (await h.send('/api/inkwell/audit?action=envelope_defaults.changed', undefined, h.owner)).value
+  assert.ok(entries.some(entry => entry.before.timeZone === initial.timeZone && entry.after.timeZone === timeZone), 'the account audit records the change')
+
+  const run = async at => { h.advanceTo(Date.parse(at)); await h.scheduled(at) }
+  const delivered = () => h.attempted().filter(message => message.subject.startsWith('Reminder to sign:')).flatMap(message => message.to).sort()
+  for (const at of ['2026-03-07T17:00:00Z', '2026-03-08T16:00:00Z', '2026-03-09T13:00:00Z', '2026-03-09T15:59:00Z']) {
+   await run(at)
+   assert.deepEqual(delivered(), [], `no reminders on a Pacific weekend or before 9 am Pacific (${at})`)
+  }
+  const due = '2026-03-09T16:00:00.000Z'
+  await run(due)
+  await run(due)
+  assert.deepEqual(delivered(), [followupEmail, email], 'each envelope sends once at 9 am after the offset changes')
+  for (const [id, action] of [[plain, 'signer.reminded'], [followup, 'followup.sent']]) {
+   const { envelope } = (await h.send(`/api/inkwell/envelopes/${id}`, undefined, h.owner)).value
+   assert.deepEqual(envelope.events.filter(event => event.action === action).map(event => event.detail.passAt), [due])
+  }
+  for (const [name, address] of [['Mara Quinn', email], ['Noor Haddad', followupEmail]]) {
+   const invitation = await h.mail(address, 'Please sign:')
+   const path = '/api' + new URL(invitation.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname
+   await h.post(path + '/code', {}, '')
+   const { cookie } = await h.post(path + '/verify', { code: (await h.mail(address, 'verification code')).text.match(/\b\d{6}\b/)[0] }, '')
+   await h.agree(path, cookie)
+   const signed = await h.post(path + '/sign', { values: { signature: name }, consent: true, commandId: crypto.randomUUID() }, cookie)
+   assert.equal(signed.value.result.status, 'completed')
+  }
+  await run('2026-03-10T16:00:00Z')
+  assert.deepEqual(delivered(), [followupEmail, email], 'signing stops reminders and follow-ups')
+ } finally { await h.close() }
+})
+
 test('DELIV-001: through the Resend fake, a sent invitation moves to delivered and opened from signed webhooks; replays, forgeries and unknown messages change nothing; an uncertain send shows uncertain and is never sent again', async () => {
  const secret = randomBytes(24), key = 'whsec_' + secret.toString('base64')
  const h = await harness({ bindings: { MAIL_WEBHOOK_KEY: key } })

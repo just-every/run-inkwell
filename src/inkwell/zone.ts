@@ -1,5 +1,16 @@
-/** The account's US time zone: America/New_York until ADMIN-004 lets the owner choose another (DELIV-003, RECORD-002). */
+/** Default for workspaces without a saved time zone. */
 export const accountTimeZone = 'America/New_York'
+export const usTimeZones = {
+  'America/New_York': 'Eastern',
+  'America/Chicago': 'Central',
+  'America/Denver': 'Mountain',
+  'America/Phoenix': 'Arizona',
+  'America/Los_Angeles': 'Pacific',
+  'America/Anchorage': 'Alaska',
+  'Pacific/Honolulu': 'Hawaii',
+} as const
+export type UsTimeZone = keyof typeof usTimeZones
+export const isUsTimeZone = (value: unknown): value is UsTimeZone => typeof value === 'string' && Object.hasOwn(usTimeZones, value)
 
 /** A zone's offset from UTC at an instant, in milliseconds. */
 export function zoneOffset(at: number, zone = accountTimeZone) {

@@ -8,6 +8,7 @@ import type { CommandContext } from './envelopes'
 import type { FollowupGrant, FollowupState } from './followup-types'
 import type { FollowupReply } from './followup-inbound'
 import { localDate, addBusinessDays } from './followup-time'
+import { workspaceTimeZone } from './envelope-defaults'
 export type { FollowupState } from './followup-types'
 export async function followupGrant(env:Env, envelopeId:string):Promise<FollowupGrant|null> {
  const row=await env.DB.prepare('SELECT data,state FROM iw_followup_grants WHERE envelope_id=? ORDER BY version DESC LIMIT 1').bind(envelopeId).first<{data:string;state:FollowupGrant['state']}>()
@@ -73,7 +74,7 @@ export async function followupView(env:Env,actor:Actor,e:Envelope) {
  const {contactsSinceGrant}=await import('./followup-engine')
  const states=await Promise.all(followupRecipients(e).map(async p=>({...await followupState(env,e,p.row),...(g?{contacts:contactsSinceGrant(e,g,p.row).length}:{}),recipientName:p.name})))
  const replies=canRead?(await env.DB.prepare('SELECT signer,data FROM iw_followup_replies WHERE envelope_id=? ORDER BY rowid').bind(e.id).all<{signer:number;data:string}>()).results.map(r=>{const p:FollowupReply=JSON.parse(r.data);return{id:p.id,signer:r.signer,from:p.headers.from,subject:p.headers.subject,text:p.body,at:p.receivedAt,verified:p.verified,tooLarge:p.bodyStatus!=='kept',attachments:p.attachments}}):undefined
- return {grant:g,states:canRead?states:states.map(({signer,cause,paused,waitUntil,contacts,recipientName})=>({signer,cause,paused,waitUntil,contacts,recipientName})),replies,people:access==='edit'?await listPeople(env):[],defaultEscalationOwner:await hubspotEscalationOwner(env,e)??e.createdBy,readiness:{sms:smsReady(env),inbound:Boolean(env.MAIL_INBOUND_DOMAIN&&(env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY||env.GOOGLE_ACCESS_TOKEN&&env.GOOGLE_PUBSUB_EMAIL&&env.GOOGLE_PUBSUB_SUBSCRIPTION&&env.GOOGLE_MAILBOX&&env.GOOGLE_HISTORY_START))}}
+ return {timeZone:await workspaceTimeZone(env),grant:g,states:canRead?states:states.map(({signer,cause,paused,waitUntil,contacts,recipientName})=>({signer,cause,paused,waitUntil,contacts,recipientName})),replies,people:access==='edit'?await listPeople(env):[],defaultEscalationOwner:await hubspotEscalationOwner(env,e)??e.createdBy,readiness:{sms:smsReady(env),inbound:Boolean(env.MAIL_INBOUND_DOMAIN&&(env.MAIL_INBOUND_SECRET&&env.MAIL_INBOUND_API_KEY||env.GOOGLE_ACCESS_TOKEN&&env.GOOGLE_PUBSUB_EMAIL&&env.GOOGLE_PUBSUB_SUBSCRIPTION&&env.GOOGLE_MAILBOX&&env.GOOGLE_HISTORY_START))}}
 }
 export async function replyTo(env:Env,e:Envelope,i:number) {
  const g=await followupGrant(env,e.id);if(!g||g.state!=='active'||!env.MAIL_INBOUND_DOMAIN||!await liveGrant(env,e,g))return undefined
@@ -102,7 +103,7 @@ export async function storeReply(env:Env,before:Envelope,i:number,reply:Followup
   if(addresses.length===1)s.proposal={email:addresses[0].toLowerCase(),source:'Recipient’s authenticated reply '+reply.id}
 
   const auto=reply.automatic===true||reply.headers.autoSubmitted?.toLowerCase()==='auto-replied'
-  if(auto&&!s.paused){s.cause='unavailable';const date=reply.body?.match(/\b(20\d{2}-\d{2}-\d{2})\b/g);const unambiguous=date&&new Set(date).size===1&&Number.isFinite(Date.parse(date[0]+'T12:00:00Z'))&&new Date(date[0]+'T12:00:00Z').toISOString().slice(0,10)===date[0];s.waitUntil=unambiguous?date![0]:addBusinessDays(localDate(Date.parse(reply.receivedAt)),before.reminders?.everyDays??3);s.paused=false}
+  if(auto&&!s.paused){s.cause='unavailable';const date=reply.body?.match(/\b(20\d{2}-\d{2}-\d{2})\b/g);const unambiguous=date&&new Set(date).size===1&&Number.isFinite(Date.parse(date[0]+'T12:00:00Z'))&&new Date(date[0]+'T12:00:00Z').toISOString().slice(0,10)===date[0];s.waitUntil=unambiguous?date![0]:addBusinessDays(localDate(Date.parse(reply.receivedAt),await workspaceTimeZone(env)),before.reminders?.everyDays??3);s.paused=false}
   else if(!auto){s.cause='substantive reply';s.paused=true}
  }
  await appendEvent(after,'followup.reply_received','inkwell-followup',{signer:i,version:g.version,cause:reply.verified?s.cause:'unverified sender',reply:reply.id,member:g.memberId})

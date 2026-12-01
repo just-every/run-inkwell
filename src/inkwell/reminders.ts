@@ -7,11 +7,13 @@ import { envelopeMessages } from './delivery'
 import { bouncedRecipients } from './bounces'
 import { dispatchMail, noticeWrite } from './mail'
 import { mailSuppressed } from './manual-invitations'
-import { accountTimeZone } from './zone'
+import { workspaceTimeZone } from './envelope-defaults'
+import { addBusinessDays, dayOfWeek, localDate, localHour } from './followup-time'
+import type { UsTimeZone } from './zone'
 
 /** DELIV-003: an envelope can remind each recipient whose turn it is, first after `afterDays` business days from their
  * invitation and then every `everyDays` business days after the previous reminder. Business days are Monday to Friday
- * in the account's time zone (America/New_York until ADMIN-004 lets the owner choose another US zone); a reminder
+ * in the workspace's chosen US time zone; a reminder
  * goes out on the first hourly pass at or after 09:00 local time on the day it is due. Reminders stop at signature,
  * decline, void or expiry, never reach a recipient still waiting for an earlier order or one whose paper scan awaits
  * review, and are not sent or recorded when mail is not set up. Account and template defaults belong to ADMIN-004
@@ -26,16 +28,6 @@ export function chooseReminders(value: unknown): Reminders | undefined {
   return { afterDays: input.afterDays as number, everyDays: input.everyDays as number }
 }
 
-const localDate = (at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: accountTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
-const localHour = (at: number) => Number(new Intl.DateTimeFormat('en-US', { timeZone: accountTimeZone, hour: 'numeric', hourCycle: 'h23' }).format(at))
-const weekday = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay()
-const businessDay = (date: string) => weekday(date) !== 0 && weekday(date) !== 6
-/** Business days after `from` up to and including `to`, both local dates. */
-function businessDaysBetween(from: string, to: string) {
-  let count = 0
-  for (let day = Date.parse(from + 'T12:00:00Z') + 86_400_000; day <= Date.parse(to + 'T12:00:00Z'); day += 86_400_000) if (businessDay(new Date(day).toISOString().slice(0, 10))) count++
-  return count
-}
 /** When a current recipient was invited: at approval (or the scheduled send, PREP-009) for the first order, otherwise
  * when the last lower order signed. */
 function invitedAt(envelope: Envelope, signer: number) {
@@ -45,26 +37,30 @@ function invitedAt(envelope: Envelope, signer: number) {
 
 /** The scheduled pass at `at`: send every reminder that is due. */
 export async function sendReminders(env: Env, at: number) {
-  if (mailSuppressed(env) || !businessDay(localDate(at)) || localHour(at) < reminderHour) return { sent: 0 }
+  if (mailSuppressed(env)) return { sent: 0 }
+  const timeZone = await workspaceTimeZone(env)
+  const today = localDate(at, timeZone), weekday = dayOfWeek(today)
+  if (weekday === 0 || weekday === 6 || localHour(at, timeZone) < reminderHour) return { sent: 0 }
   const rows = (await env.DB.prepare("SELECT data FROM iw_envelopes WHERE json_extract(data,'$.status')='awaiting_signature' AND json_extract(data,'$.reminders') IS NOT NULL AND json_extract(data,'$.scheduled') IS NULL AND json_extract(data,'$.expiresAt')>?")
     .bind(new Date(at).toISOString()).all<{ data: string }>()).results
   const failures: unknown[] = []
   let sent = 0
   for (const row of rows) {
     const envelope: Envelope = JSON.parse(row.data)
-    try { sent += await remind(env, envelope, at) } catch (error) { failures.push(error) }
+    try { sent += await remind(env, envelope, at, timeZone, today) } catch (error) { failures.push(error) }
   }
   if (failures.length) throw new AggregateError(failures, `${failures.length} reminder(s) failed.`)
   return { sent }
 }
 
-async function remind(env: Env, before: Envelope, at: number) {
+async function remind(env: Env, before: Envelope, at: number, timeZone: UsTimeZone, today: string) {
   if(await followupGrant(env,before.id))return 0
-  const settings = before.reminders!, today = localDate(at)
+  const settings = before.reminders!
   const due = currentSigners(before).filter(i => {
     if (before.signers[i].inPerson || before.signers[i].paper?.status === 'pending') return false
     const last = before.events.filter(e => e.action === 'signer.reminded' && e.detail.signer === i).at(-1)
-    return businessDaysBetween(localDate(last ? Date.parse(last.detail.passAt as string) : invitedAt(before, i)), today) >= (last ? settings.everyDays : settings.afterDays)
+    const from = localDate(last ? Date.parse(last.detail.passAt as string) : invitedAt(before, i), timeZone)
+    return today >= addBusinessDays(from, last ? settings.everyDays : settings.afterDays)
   })
   // DELIV-002: a recipient whose invitation bounced is not reminded until the sender corrects the address.
   const bounced = due.length ? bouncedRecipients(before, await envelopeMessages(env, before.id)).map(entry => entry.signer) : []
@@ -91,10 +87,11 @@ export async function remindNow(env: Env, context: CommandContext, input: Record
   insist(!mailSuppressed(env), 'Mail is not set up, so no reminder can be emailed. Create a new signing link instead.', 409)
   const bounced = bouncedRecipients(before, await envelopeMessages(env, before.id)).map(entry => entry.signer)
   const due = currentSigners(before).filter(i => !before.signers[i].inPerson && before.signers[i].paper?.status !== 'pending' && !bounced.includes(i))
-  for(let n=due.length-1;n>=0;n--)if(!await mayRemindUnderGrant(env,before,due[n],Date.now()))due.splice(n,1)
+  const timeZone = await workspaceTimeZone(env), at = now()
+  for(let n=due.length-1;n>=0;n--)if(!await mayRemindUnderGrant(env,before,due[n],Date.parse(at),timeZone))due.splice(n,1)
   insist(due.length, bounced.length ? 'The current recipient’s invitation bounced: correct their email address instead.' : 'No current recipient can receive a reminder: in-person signers and paper signatures awaiting review are not reminded.', 409)
   const grant=await followupGrant(env,before.id)
-  const after = structuredClone(before), at = now()
+  const after = structuredClone(before)
   for (const i of due) await appendEvent(after, 'signer.reminded', context.actor.id, { signer: i, email: after.signers[i].email, passAt: at, count: after.events.filter(e => e.action === 'signer.reminded' && e.detail.signer === i).length + 1, emailSent: true, manual: true })
   const result = { id: after.id, reminded: due.map(i => after.signers[i].email) }
   await commitEnvelope(env, before, after, context.actor, [commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result), ...due.flatMap(i => reminderWrites(env, after, i, grant))],grant?[grantGuard(before,grant)]:[])

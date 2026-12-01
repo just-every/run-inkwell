@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6bb6ba83f316db025c32dc4bd29b2107105876c77564d043c3c6627ab0ed7081",
+      "sha256": "1cf829e10b2e05ce47696b36bb0f06aa47e0f91ef53ff66b2ac63a46b4db8a38",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3183a19854afe2513d557aa7cf4684c5707e71e561ea39f425d5466f647a7e2b",
+      "sha256": "78122008ea0e012a681a12494ce5b63c07729f2969cb52a7862632e9d00162f5",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7bc922a6c605312e843b72e7f7a91a61b82eec6bf31bf04e00117d7dfbbe72eb",
+      "sha256": "317a22c1d40d55139d5ba23f970a8a3304a04a8961ec30dd229fc1ed345516a7",
       "executable": false
     },
     "docs/deploy.md": {
@@ -718,6 +718,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_workspace_time_zone.sql": {
+      "sha256": "718ccd81e68b0318bf2b3b76fcdc2c1ab85a019de988a1054c9fb2ee568a1a02",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2105,7 +2109,7 @@
       "executable": false
     },
     "src/inkwell/envelope-defaults.ts": {
-      "sha256": "21a5b6a3bfebb95e3df451db292cbad4c6627e4f650cfb9303fbfcc00bf4df3d",
+      "sha256": "ce40df5e63ba92aa6c05aa95ea07647192999c92c5b47fac8795ee48bf361337",
       "executable": false
     },
     "src/inkwell/envelope-folders.ts": {
@@ -2149,7 +2153,7 @@
       "executable": false
     },
     "src/inkwell/followup-engine.ts": {
-      "sha256": "3ff1d24b7e191ac2fb4dc9bfec21218c4993f4ce9bc9ca5e77504499964cd832",
+      "sha256": "52e0e158cedf0d07ef043e71780bd8d6cb7343e7d8bd88cd1b66505afb14fd52",
       "executable": false
     },
     "src/inkwell/followup-inbound-types.ts": {
@@ -2165,11 +2169,11 @@
       "executable": false
     },
     "src/inkwell/followup-store.ts": {
-      "sha256": "dde7004e7a1230b4fe75aedbf4095b6547d156617ea6452aa8d0591e084a2d85",
+      "sha256": "15f86cb98afaf2f908f30a1504fd67e6150efda58db36d288a63644b5ef1e865",
       "executable": false
     },
     "src/inkwell/followup-time.ts": {
-      "sha256": "87091b4bced5d549398d7a1325274886309ff800353404deef79b1790b5f35f8",
+      "sha256": "151473928c346c4f7e8223c8f7b0b183f024b36c633810de8d457043cd86dee2",
       "executable": false
     },
     "src/inkwell/followup-types.ts": {
@@ -2177,7 +2181,7 @@
       "executable": false
     },
     "src/inkwell/followup-views.ts": {
-      "sha256": "5226326c0aa2eb37b96be58f3f86c4303d6ca35e4dacd7ef75cd77da3af9e40f",
+      "sha256": "0217598a8f8088c41b6f57f8d522ee7a53e468cbf517ce6c5fa75aacc89a36a0",
       "executable": false
     },
     "src/inkwell/form-submissions.ts": {
@@ -2465,7 +2469,7 @@
       "executable": false
     },
     "src/inkwell/reminders.ts": {
-      "sha256": "6bcc195cc03a4b44766d936651c415fa3ec300697c74e811357641e714fa7cd6",
+      "sha256": "e21ce76abc09093e4629ddc1da3aae63c9a59829672d69b7255b01b2be2052e8",
       "executable": false
     },
     "src/inkwell/remote-import-jobs.ts": {
@@ -2537,7 +2541,7 @@
       "executable": false
     },
     "src/inkwell/schedule.ts": {
-      "sha256": "0178914a4a16c44acb8b57fab93f91843f3ddee336cb292c24ab61cefb8b5ae6",
+      "sha256": "ee6c5fbd4a23721bac98b14d22038eb5a4c2a2ed97dd7214427c40e229a30cfb",
       "executable": false
     },
     "src/inkwell/scheduled-approval.ts": {
@@ -2601,7 +2605,7 @@
       "executable": false
     },
     "src/inkwell/sms.ts": {
-      "sha256": "b0a2550fffd2b7cdea78c272abec0b6ba5629dfbe21b09e3c6fbc8798436d19e",
+      "sha256": "45c11c94b7e784e31585b51750fc462b025115b36171045d6e5ea3b09dcc6899",
       "executable": false
     },
     "src/inkwell/stamp-evidence.d.mts": {
@@ -2705,7 +2709,7 @@
       "executable": false
     },
     "src/inkwell/zone.ts": {
-      "sha256": "5cb0c4c4ee4c6d7c65af943b04054423faf206b1762636c11ec419057b475ce6",
+      "sha256": "22cf53c7c326af621a4444efa593e9c62df693300818d0fcdcba024bc9190998",
       "executable": false
     },
     "src/mail-events.server.d.mts": {
@@ -5457,7 +5461,7 @@
       "executable": false
     },
     "src/site/landing/sections/Remind.tsx": {
-      "sha256": "f383280eb178851ed1249fe483abe7dd7eb85107e6fb0516e04651908e1cd5ce",
+      "sha256": "9bd8d16bb9cbf761c8b42e900d59fb19a87c742559933b8f608f6b35e5574f73",
       "executable": false
     },
     "src/site/landing/sections/Route.tsx": {
@@ -5537,7 +5541,7 @@
       "executable": false
     },
     "src/ui/account-defaults.tsx": {
-      "sha256": "edec54b92f512c3daa5180b76d25cfd7a29de08676f7b3120e4bbe9db1e5e9f5",
+      "sha256": "682a9ad99b6c8cf351da7e3ab0a594f89e705bd6fd0986f8b8dfc8cef6436dab",
       "executable": false
     },
     "src/ui/activity.tsx": {
@@ -5657,7 +5661,7 @@
       "executable": false
     },
     "src/ui/followup.tsx": {
-      "sha256": "b443ff538f60c0cb4fc37ec0acb3364a7ccbe977e249b3ca9696535e74ccbef5",
+      "sha256": "fc48b44fcdfc8b4d1de580f93fdc8a8e0e6a939f6f8d2b6d3280302d9fcaebde",
       "executable": false
     },
     "src/ui/freeform-editor.tsx": {
@@ -5745,7 +5749,7 @@
       "executable": false
     },
     "src/ui/prepare-envelope.tsx": {
-      "sha256": "a66917d5af9e2a75e4307089649c865c77da25ad749e2653e1e5ffd46ef4e59a",
+      "sha256": "bc2133b7122dcd8847bdac3d8a0778b3398de67662c4e420a4a8bddde296ca59",
       "executable": false
     },
     "src/ui/provider-authentication.tsx": {
@@ -5861,7 +5865,7 @@
       "executable": false
     },
     "src/ui/types.ts": {
-      "sha256": "f8458cbdbce2320b4fbb1515a746e1483825c75ed143506385e2742f67b64cf6",
+      "sha256": "bfdf3807c2b9c018e9e9376ad917e99d2cf304c58225de0037cf0e1fa20e8d02",
       "executable": false
     },
     "src/ui/usage.tsx": {
@@ -5913,7 +5917,7 @@
       "executable": false
     },
     "tests/delivery.test.mjs": {
-      "sha256": "606efe5d2b81c7617bcb3bd38480086212be0a497b997159b7e2ebbf5ef66964",
+      "sha256": "9b66bbeef61c201755721f3402a56c543622ab824b0b9107f401274181f59749",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
@@ -6053,7 +6057,7 @@
       "executable": false
     },
     "tests/journeys/envelope-detail.mjs": {
-      "sha256": "cf7387b3a21bd3d1a9e1dd08614b3ee65f41f6750eadf1ae0ee05e3a3a2a9976",
+      "sha256": "1f8ff4c207282e739f23deab558d791e04aa78642527926822a982b7bcc2cc84",
       "executable": false
     },
     "tests/journeys/field-placement.mjs": {

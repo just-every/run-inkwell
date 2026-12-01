@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { command, dateTime, type Retention, type Workspace } from './types'
 import { ErrorNotice, useAction } from './feedback'
+import { usTimeZones, type UsTimeZone } from '../inkwell/zone'
 
 export function CompletedCopies({ settings, refresh }: { settings: NonNullable<Workspace['settings']>; refresh: () => Promise<void> }) {
   const [delivery, setDelivery] = useState(settings.completedCopies)
@@ -39,10 +40,11 @@ export function EnvelopeDefaultsSettings({ defaults, refresh }: { defaults: impo
   const [hideDocumentsWithoutFields,setHideDocumentsWithoutFields]=useState(Boolean(defaults.hideDocumentsWithoutFields))
   const [expiryDays, setExpiryDays] = useState(defaults.expiryDays), [remind, setRemind] = useState(Boolean(defaults.reminders))
   const [afterDays, setAfterDays] = useState(defaults.reminders?.afterDays ?? 2), [everyDays, setEveryDays] = useState(defaults.reminders?.everyDays ?? 2)
+  const [timeZone, setTimeZone] = useState(defaults.timeZone)
   const action = useAction()
   return <section className="iw-panel iw-stack" aria-label="Envelope defaults"><h2>Envelope defaults</h2>
-    <p>New envelopes and templates start with these choices. A template or an envelope can override them; existing envelopes and saved templates keep their settings.</p>
-    <form className="iw-stack" onSubmit={event => { event.preventDefault(); void action.run(async () => { await command('account.envelope_defaults', { disclosureText, adoptionMethods, authentication, allowReassignment, hideDocumentsWithoutFields, expiryDays, reminders: remind ? { afterDays, everyDays } : null, expectedVersion: defaults.version }); await refresh() }) }}>
+    <p>New envelopes and templates start with these defaults. A template or an envelope can override its own settings.</p>
+    <form className="iw-stack" onSubmit={event => { event.preventDefault(); void action.run(async () => { await command('account.envelope_defaults', { disclosureText, adoptionMethods, authentication, allowReassignment, hideDocumentsWithoutFields, expiryDays, reminders: remind ? { afterDays, everyDays } : null, timeZone, expectedVersion: defaults.version }); await refresh() }) }}>
       <label>Additional consumer disclosure<textarea aria-label="Additional consumer disclosure" rows={5} maxLength={4000} value={disclosureText} disabled={action.busy} onChange={event => setDisclosureText(event.target.value)} /></label>
       <p>This text is added to the built-in electronic records disclosure; it cannot replace the paper-copy, withdrawal, contact or technical requirements. New drafts and templates keep this version through signing and export. Leave empty to use the built-in disclosure alone.</p>
       <fieldset className="iw-stack"><legend>Allowed signature adoption methods for new requests</legend>{(['typed','drawn','uploaded'] as const).map(method => <label className="iw-check" key={method}><input type="checkbox" checked={adoptionMethods.includes(method)} disabled={action.busy} onChange={event => setAdoptionMethods(current => event.target.checked ? [...current, method] : current.filter(m => m !== method))} />{method === 'typed' ? 'Typed name' : method === 'drawn' ? 'Drawn signature' : 'Uploaded signature'}</label>)}<p>Allow at least one method. Existing drafts and sent requests keep their choices. New requests from a saved template also obey these account limits.</p></fieldset>
@@ -52,9 +54,11 @@ export function EnvelopeDefaultsSettings({ defaults, refresh }: { defaults: impo
       <label className="iw-check"><input type="checkbox" checked={hideDocumentsWithoutFields} disabled={action.busy} onChange={event=>setHideDocumentsWithoutFields(event.target.checked)}/>Hide documents without a recipient’s fields when saving new drafts or templates</label>
       <p>Document visibility is saved with each draft. This policy can only narrow the selected recipients; copies with no fields receive only the certificate. Sent envelopes keep their approved visibility.</p>
       <label>Default expiry (days)<input type="number" required min={1} max={365} step={1} value={expiryDays} disabled={action.busy} onChange={event => setExpiryDays(Number(event.target.value))} /></label>
+      <label>Workspace time zone<select value={timeZone} disabled={action.busy} onChange={event => setTimeZone(event.target.value as UsTimeZone)}>{Object.entries(usTimeZones).map(([zone, label]) => <option key={zone} value={zone}>{label}</option>)}</select></label>
+      <p className="iw-muted">This time zone applies to reminders and follow-up windows for all envelopes in the workspace.</p>
       <label className="iw-check"><input type="checkbox" checked={remind} disabled={action.busy} onChange={event => setRemind(event.target.checked)} />Enable automatic reminders by default</label>
       {remind && <div className="iw-two"><label>Default first reminder (business days)<input type="number" required min={1} max={30} step={1} value={afterDays} disabled={action.busy} onChange={event => setAfterDays(Number(event.target.value))} /></label><label>Default repeat reminder (business days)<input type="number" required min={1} max={30} step={1} value={everyDays} disabled={action.busy} onChange={event => setEveryDays(Number(event.target.value))} /></label></div>}
-      <p className="iw-muted">Business days are Monday to Friday, Eastern time; reminders go out from 9 am and stop once the recipient signs.</p>
+      <p className="iw-muted">Reminders go out Monday to Friday from 9 am workspace time and stop once the recipient signs.</p>
       <ErrorNotice error={action.error} /><button className="iw-fit" disabled={action.busy}>{action.busy ? 'Saving…' : 'Save envelope defaults'}</button>
     </form>
   </section>

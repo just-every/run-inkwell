@@ -9,20 +9,19 @@ import { dispatchMail, invitationWrite } from './mail'
 import { allOf, hasSendAuthority, holdSend, confirmedSendGuard } from './send-authority'
 import { requestScheduledApproval } from './scheduled-approval'
 import { evaluateSendPolicy } from './send-policies'
-import { zoneInstant, zoneOffset } from './zone'
+import { isUsTimeZone, usTimeZones, zoneInstant, zoneOffset } from './zone'
 
 /** PREP-009: sending at a chosen wall-clock time in a US time zone. The person's eligibility approval with that time is
  * the send's authority (approved for later); the first invitations go on the first hourly pass at or after it, and
  * nobody can sign before then. A time that does not exist in the zone (the spring-forward hour) is refused. Scheduled
  * sends under the account's sending policy join with ADMIN-004 (SEND-001). */
-export const usTimeZones = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu']
 export type Schedule = NonNullable<Envelope['scheduled']>
 export function chooseSchedule(value: unknown, expiresAt: string): Schedule | undefined {
   if (value === undefined || value === null) return undefined
   const input = object(value), local = text(input.at, 'the send time', 16), timeZone = text(input.timeZone, 'a time zone', 40)
   const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local)
   insist(parts, 'Give the send time as YYYY-MM-DDTHH:MM.')
-  insist(usTimeZones.includes(timeZone), `Choose a US time zone: ${usTimeZones.join(', ')}.`)
+  insist(isUsTimeZone(timeZone), `Choose a US time zone: ${Object.keys(usTimeZones).join(', ')}.`)
   const [, y, m, d, hh, mm] = parts.map(Number), wall = Date.UTC(y, m - 1, d, hh, mm), at = zoneInstant(wall, timeZone)
   insist(at + zoneOffset(at, timeZone) === wall, 'That time does not exist in that time zone.')
   insist(at > Date.now(), 'Schedule the send for a future time.')

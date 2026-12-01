@@ -61,7 +61,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `IDV-005` | partial | `tests/delivery.test.mjs`, `tests/journeys/provider-auth.mjs` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-001` | done | `src/inkwell/delivery.ts`, `src/inkwell/mail.ts`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-002` | done | `src/inkwell/bounces.ts`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
-| `DELIV-003` | done | `src/inkwell/reminders.ts`, `src/inkwell/scheduled.ts`, `src/ui/prepare-envelope.tsx`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
+| `DELIV-003` | done | `src/inkwell/reminders.ts`, `src/inkwell/followup-time.ts`, `src/inkwell/scheduled.ts`, `src/ui/account-defaults.tsx`, `src/ui/prepare-envelope.tsx`, `tests/api.test.mjs`, `tests/delivery.test.mjs`, `tests/journeys/envelope-detail.mjs`, `tests/send-policies.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-004` | done | `tests/api.test.mjs`, `src/inkwell/expiry.ts`, `src/server.ts`, `src/ui/envelope-detail.tsx`, `src/ui/prepare-envelope.tsx` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-005` | done | `src/inkwell/resend.ts`, `src/inkwell/links.ts`, `src/ui/envelope-detail.tsx`, `tests/delivery.test.mjs`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
 | `DELIV-006` | done | `src/inkwell/corrections.ts`, `src/ui/prepare-envelope.tsx`, `src/ui/envelope-detail.tsx`, `tests/delivery.test.mjs`, `tests/journeys/correct-envelope.mjs` | [Contract status](../CONTRACT.md#status) |

@@ -8,7 +8,7 @@ const days: Day[] = [...weekOne, { label: 'Sat 10', weekend: true }, { label: '
 
 const rules = [
   { icon: <RepeatIcon />, text: 'Every 2 business days' },
-  { icon: <ClockIcon />, text: 'Eastern time' },
+  { icon: <ClockIcon />, text: 'Your workspace time zone' },
   { icon: <StopIcon />, text: 'Stops when signed' },
 ]
 

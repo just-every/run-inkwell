@@ -1,5 +1,16 @@
-import { accountTimeZone } from './zone'
-export const localDate=(at:number)=>new Intl.DateTimeFormat('en-CA',{timeZone:accountTimeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(at)
-export const localHour=(at:number)=>Number(new Intl.DateTimeFormat('en-US',{timeZone:accountTimeZone,hour:'numeric',hourCycle:'h23'}).format(at))
-export const dayOfWeek=(date:string)=>new Date(date+'T12:00:00Z').getUTCDay()
-export function addBusinessDays(date:string,count:number){let at=Date.parse(date+'T12:00:00Z');while(count>0){at+=86400000;const d=new Date(at).getUTCDay();if(d>0&&d<6)count--}return new Date(at).toISOString().slice(0,10)}
+import type { UsTimeZone } from './zone'
+
+export const localDate = (at: number, timeZone: UsTimeZone) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+export const localHour = (at: number, timeZone: UsTimeZone) => Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(at))
+export const dayOfWeek = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay()
+
+/** Step through calendar dates in UTC so a day always advances once across local offset changes. */
+export function addBusinessDays(date: string, count: number) {
+  const day = new Date(date + 'T12:00:00Z')
+  while (count > 0) {
+    day.setUTCDate(day.getUTCDate() + 1)
+    const weekday = day.getUTCDay()
+    if (weekday >= 1 && weekday <= 5) count--
+  }
+  return day.toISOString().slice(0, 10)
+}

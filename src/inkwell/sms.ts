@@ -1,5 +1,6 @@
 import { usageMonth, admitSmsUsage, smsReceiptCharge, cancelCappedSms } from './usage'
 import { dayOfWeek, localDate, localHour } from './followup-time'
+import { workspaceTimeZone } from './envelope-defaults'
 import { id, insist, now, Refusal, type Envelope, type Env } from './model'
 
 export interface SmsBindings { TWILIO_ACCOUNT_SID?: string; TWILIO_AUTH_TOKEN?: string; TWILIO_FROM?: string }
@@ -79,8 +80,10 @@ export async function dispatchSms(env: Env, envelopeId?: string): Promise<void> 
   if (!jobs.length) return
   insist(smsReady(env), 'SMS delivery is not configured. Ask the owner to configure Twilio.', 503)
   const settings = env as Env & SmsBindings
+  const timeZone = await workspaceTimeZone(env)
   for (const job of jobs) {
     await admitSmsUsage(env)
+    const at = Date.now(), hour = localHour(at, timeZone)
     let claimed: { id: string; recipient: string; body: string } | null
     try { claimed = await env.DB.prepare(`UPDATE iw_sms SET state='sending',usage_month=? WHERE id=? AND state='pending'
       AND EXISTS(SELECT 1 FROM iw_envelopes e JOIN iw_signers s ON s.envelope_id=e.id AND s.signer=iw_sms.signer
@@ -108,7 +111,7 @@ export async function dispatchSms(env: Env, envelopeId?: string): Promise<void> 
           AND (o.role IN ('owner','admin') OR (o.role='member'
             AND COALESCE((SELECT role FROM iw_member_roles WHERE operator_id=o.id),'viewer')='sender'
             AND (json_extract(e.data,'$.createdBy')=o.id OR EXISTS(SELECT 1 FROM iw_effective_shares WHERE envelope_id=e.id AND operator_id=o.id AND access='edit')))))))
-      RETURNING id,recipient,body`).bind(usageMonth(), job.id, Date.now(), now(), dayOfWeek(localDate(Date.now())), localHour(Date.now()), localHour(Date.now())).first<{ id: string; recipient: string; body: string }>()
+      RETURNING id,recipient,body`).bind(usageMonth(), job.id, at, new Date(at).toISOString(), dayOfWeek(localDate(at, timeZone)), hour, hour).first<{ id: string; recipient: string; body: string }>()
     } catch (error) {
       if (!String(error).includes('SMS monthly cap reached')) throw error
       await cancelCappedSms(env)
