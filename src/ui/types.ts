@@ -21,7 +21,8 @@ export type RecipientTimeline = { signer: number; order: number; place: 'signed'
 /** DELIV-001: one message sent for an envelope and the status its provider's events support (src/inkwell/delivery.ts). */
 export type Message = { id: string; kind: string; signer: number; recipient: string; subject: string; status: string; label: string; createdAt: string; sentAt?: string; deliveredAt?: string; openedAt?: string; bouncedAt?: string; failedAt?: string }
 export type Actor = { id: string; name: string; email: string; role: string }
-export type Person = { id: string; name: string; email: string; role: string }
+export type DepartingSender = { id: string; name: string; email: string }
+export type Person = DepartingSender & { role: string }
 /** MANAGE-001: the dashboard's status buckets and one page of the server's envelope search. */
 export const buckets = ['draft', 'waiting_for_me', 'waiting_for_others', 'completed', 'declined', 'voided', 'expired', 'imported'] as const
 export type Bucket = typeof buckets[number]
@@ -29,7 +30,7 @@ export type Page = { envelopes: (Envelope & { bucket: Bucket })[]; counts: Recor
 // RECORD-005: the account's retention rule and the latest purges (envelope IDs and times only).
 export type Retention = { rule: { years: number; updatedAt: string; updatedBy: string } | null; warningDays: number; purged: { envelopeId: string; ended: string; years: number; endedAt: string; warnedAt: string; purgedAt: string }[] }
 export type EnvelopeDefaults = { disclosureText?: string; adoptionMethods?: import('../inkwell/model').AdoptionMethod[]; authentication?: 'email' | 'link'; allowReassignment?: boolean; hideDocumentsWithoutFields?:boolean; expiryDays: number; reminders: { afterDays: number; everyDays: number } | null; version: number; actor: string | null; at: string | null }
-export type Workspace = { actor: Actor; people?: Person[]; signingGroups?: SigningGroup[]; settings?: { envelopeDefaults: EnvelopeDefaults; sendPolicies: SendPolicy[]; sendPolicyHistory: SendPolicyVersion[]; freeForm: FreeFormPolicy; freeFormHistory: FreeFormChange[]; healthcare: boolean; completedCopies: 'link' | 'attachment'; retention: Retention; internalApproval: ApprovalRule | null }; agents?: { id: string; createdAt?: string; revokedAt?: string; label?: string }[] }
+export type Workspace = { actor: Actor; people?: Person[]; departingSenders?: DepartingSender[]; signingGroups?: SigningGroup[]; settings?: { envelopeDefaults: EnvelopeDefaults; sendPolicies: SendPolicy[]; sendPolicyHistory: SendPolicyVersion[]; freeForm: FreeFormPolicy; freeFormHistory: FreeFormChange[]; healthcare: boolean; completedCopies: 'link' | 'attachment'; retention: Retention; internalApproval: ApprovalRule | null }; agents?: { id: string; createdAt?: string; revokedAt?: string; label?: string }[] }
 export async function request<T>(url: string, body?: unknown): Promise<T> {
   const response = await embedFetch(url, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const parsed: unknown = await response.json().catch(() => null)

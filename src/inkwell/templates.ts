@@ -38,6 +38,20 @@ const versionOf = (template: Template) => template.version ?? 1
 const day = 86_400_000
 const optional = (value: unknown, label: string, max: number) => value === undefined || value === '' ? undefined : text(value, label, max)
 
+/** ADMIN-002: update both owner representations without changing the template version or its folder. */
+export async function templateTransferWrites(env: Env, from: string, to: string, actor: string, at: string) {
+  const db = env.DB, countSql = 'SELECT count(*) AS total FROM iw_templates WHERE created_by=?'
+  const count = (await db.prepare(countSql).bind(from).first<number>('total')) ?? 0
+  const guard: Guard = { sql: `(${countSql})=?`, values: [from, count] }
+  return { count, guard, writes: [
+    db.prepare(`INSERT INTO iw_account_audit(id,at,actor_id,action,target,before_json,after_json)
+      SELECT lower(hex(randomblob(16))),?,?,'template.ownership_transferred','template:'||id,
+        json_object('ownerId',created_by),json_object('ownerId',?)
+      FROM iw_templates WHERE created_by=?`).bind(at, actor, to, from),
+    db.prepare("UPDATE iw_templates SET created_by=?,data=json_set(data,'$.createdBy',?) WHERE created_by=?").bind(to, to, from),
+  ] }
+}
+
 /** TMPL-002: a template this person reaches with at least `needed`; one they cannot reach at all is not found. */
 export async function loadTemplate(env: Env, actor: Actor, templateId: string, needed: Exclude<TemplateAccess, 'none'>) {
   const row = await env.DB.prepare('SELECT id,data,created_by,folder_id FROM iw_templates WHERE id=?').bind(templateId).first<TemplateRow>()
