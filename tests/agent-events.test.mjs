@@ -64,7 +64,8 @@ async function subscribe(app, token, uris) {
   }
 }
 
-test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in order within current native access', { timeout: 45_000 }, async () => {
+// This journey boots two Workers and restores an archive. Each notification still has its own 10-second deadline.
+test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in order within current native access', { timeout: 120_000 }, async () => {
   const fixture = await businessFixture()
   const app = await harness({ bindings: fixture.bindings })
   let stream

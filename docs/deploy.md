@@ -97,3 +97,9 @@ Inkwell sends the merged DOCX as the `files` part of a request to
 container with outbound network access denied and request logging that excludes
 document bodies and authorization headers. Keep its endpoint restricted to
 your installation. Apply deployment settings in the owner account.
+
+## Chest
+
+Supply the optional Chest bindings in your private deployment environment.
+See [Chest configuration](../RUN-LOCALLY.md#chest) for the source and filing
+grants and the folder access each one requires.

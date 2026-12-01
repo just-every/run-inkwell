@@ -70,6 +70,26 @@
       "binding": "WORD_CONVERTER_AUTH",
       "environment": "WORD_CONVERTER_AUTH",
       "optional": true
+    },
+    {
+      "binding": "CHEST_ORIGIN",
+      "environment": "CHEST_ORIGIN",
+      "optional": true
+    },
+    {
+      "binding": "CHEST_SOURCE_FOLDER_ID",
+      "environment": "CHEST_SOURCE_FOLDER_ID",
+      "optional": true
+    },
+    {
+      "binding": "CHEST_SOURCE_ACCESS_TOKEN",
+      "environment": "CHEST_SOURCE_ACCESS_TOKEN",
+      "optional": true
+    },
+    {
+      "binding": "CHEST_FILING_ACCESS_TOKEN",
+      "environment": "CHEST_FILING_ACCESS_TOKEN",
+      "optional": true
     }
   ],
   "platforms": [

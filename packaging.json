@@ -65,7 +65,11 @@
         "INKWELL_PDF_SEAL_TOKEN",
         "WORD_CONVERTER_URL",
         "WORD_CONVERTER_TOKEN",
-        "WORD_CONVERTER_AUTH"
+        "WORD_CONVERTER_AUTH",
+        "CHEST_ORIGIN",
+        "CHEST_SOURCE_FOLDER_ID",
+        "CHEST_SOURCE_ACCESS_TOKEN",
+        "CHEST_FILING_ACCESS_TOKEN"
       ],
       "mail": {
         "providers": [
@@ -78,7 +82,8 @@
       "providerEffects": [
         "outbound-mail",
         "outbound-webhooks",
-        "outbound-pdf-sealing"
+        "outbound-pdf-sealing",
+        "outbound-chest"
       ],
       "surfaces": {
         "app": {

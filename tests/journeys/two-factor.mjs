@@ -120,7 +120,7 @@ export async function twoFactorJourney() {
     await owner.getByLabel('DKIM records').fill('TXT provider._domainkey.harbour.example p=c3ludGhldGljLXB1YmxpYy1rZXk=')
     await owner.getByLabel('DMARC records').fill('TXT _dmarc.harbour.example v=DMARC1; p=quarantine')
     await owner.getByRole('button', { name: 'Save records and check DNS' }).click()
-    await expect(owner.getByText('TXT send.harbour.example v=spf1 include:mail-provider.example -all', { exact: true })).toBeVisible()
+    await expect(owner.locator('code').filter({ hasText: 'TXT send.harbour.example v=spf1 include:mail-provider.example -all' })).toBeVisible()
     await owner.getByLabel('Reason', { exact: true }).fill('The provider has already verified the sending domain.')
     await owner.getByRole('checkbox', { name: /Allow production invitations/ }).check()
     await owner.getByRole('button', { name: 'Record override' }).click()

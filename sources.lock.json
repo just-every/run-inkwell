@@ -218,7 +218,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "d0a51c986b7baa7313a7f503e8c1847a50a6cac5004df295e29ff9e90a5b8b77",
+      "sha256": "ae98e014b903f25cb3e661bdb2ef30286b20fc83ae809d287ad146c31cf2601c",
       "executable": false
     },
     "docs/adapt-inkwell.md": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "docs/deploy.md": {
-      "sha256": "29b15c039e0396b4eea744104a66dc5d2715b7d3042d5152af168583abbd780f",
+      "sha256": "4deab6ab06211fcba85ae9b908c32fd409a11446ed9e16ee29c2089e1b5477b0",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -414,7 +414,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "634879acf07206949430c2798ec42d2fdbc33619a9b92e7d399b20279f7dc0e7",
+      "sha256": "a0ec2e01ccd0c6ea58581f6f96e2a98f0bd34344cdfa703a62a8fc150215c51e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -838,7 +838,7 @@
       "executable": false
     },
     "packaging.json": {
-      "sha256": "2aa6f9462cc1ec5d3be2363e2cabe9e3cb47af32166dcbee665b688cb460f440",
+      "sha256": "5ca3668d637fdaabc30fd39016dd76bbb7a0ea6644be7e815c3cb050710254ba",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -6182,7 +6182,7 @@
       "executable": false
     },
     "tests/agent-events.test.mjs": {
-      "sha256": "47c3604a29ea4c80d389b4cb2873e06f4fff079ded8a3915403e0111e960fc24",
+      "sha256": "e9446d5c98585b3fd3da8d0268085e3af1cef9567f6125efe158aa62c63b5875",
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
@@ -6518,7 +6518,7 @@
       "executable": false
     },
     "tests/journeys/two-factor.mjs": {
-      "sha256": "e22d9f188f04938342ee2f26e502f104bfb77437d708483b9e7fd00b7f53d625",
+      "sha256": "1d925645339f1ddb4522bf46bfe7a696e557bee54ae99362245b0545ae1202f0",
       "executable": false
     },
     "tests/journeys/word-upload.mjs": {
