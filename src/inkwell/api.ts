@@ -83,6 +83,7 @@ import { remindNow } from './reminders'
 import { alertBounces, correctBounced } from './bounces'
 import { correctEnvelope } from './corrections'
 import { reassignSigning } from './reassign'
+import { previewWordTemplate } from './template-word'
 import { listTemplates, removeTemplate, saveTemplate, templateDocument, templateFromEnvelope, updateTemplate, useTemplate } from './templates'
 import { matchTemplates } from './template-match'
 import { documentFields, readAnchors } from './document-fields'
@@ -231,6 +232,11 @@ api.get('/api/inkwell/templates',async c=>{const actor=await requireActor(c.req.
 api.post('/api/inkwell/documents/uploads',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await uploadPdf(c.env,actor,c.req.raw))})
 api.put('/api/inkwell/documents/uploads/:id/parts/:part',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await uploadPdf(c.env,actor,c.req.raw,c.req.param('id'),c.req.param('part')))})
 api.post('/api/inkwell/documents/fields',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);const input=object(await readJson(c.req.raw)),{document,pageSizes}=await parsePdf(input.uploadId?(await uploadedBytes(c.env,actor,input.uploadId)).bytes:fromBase64(input.pdfBase64));return c.json({fields:await documentFields(document,pageSizes,readAnchors(input.anchors))})})
+api.post('/api/inkwell/templates/word-preview', async c => {
+  sameOrigin(c.req.raw, c.env)
+  await requireActor(c.req.raw, c.env, ['owner', 'admin', 'sender'])
+  return previewWordTemplate(c.env, await readJson(c.req.raw))
+})
 api.post('/api/inkwell/templates/compose-preview',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await previewComposition(c.env,actor,await readJson(c.req.raw,16384)))})
 api.post('/api/inkwell/templates/match',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await matchTemplates(c.env,actor,await readJson(c.req.raw)))})
 api.get('/api/inkwell/templates/:id/proposals',async c=>{const actor=await requireActor(c.req.raw,c.env,['owner','admin','sender']);return c.json(await templateProposals(c.env,actor,c.req.param('id')))})

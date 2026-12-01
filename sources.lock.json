@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
   },
   "components": [
     {
@@ -733,7 +733,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "779941d5346ed6bd84320f5376822401216f6e743e5f3aaeba3af1c8c4bedc6f",
+      "sha256": "04e01f8a2cc123056de2adf6ee53336a775f9a47eeba88105e9212f2efc090af",
       "executable": false
     },
     "packaging.json": {
@@ -741,7 +741,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "5ac45dc8aa593ae7dc9e661eeccba7cc552787720439eecbd9fdcad1c26b8d0b",
+      "sha256": "e37aced06f3207ffd8ad8d88e685caf4c71c5060550d58276d850b5ef2dc40b2",
       "executable": false
     },
     "public/app/controls.css": {
@@ -1697,7 +1697,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "a89daef1dc521b5f00bcaf105e46a3601286a8e6807991434043d3e67f607708",
+      "sha256": "9d6cbafea4cc060990474e8dad5e2021f2ef47c8e3353161f59066ab5a12eb3f",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1901,7 +1901,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "1d7fb5732a17c06845a6dd8a67fe6ced3959f3cb650c26a4eef147e1b32f72c7",
+      "sha256": "e17859b601ff21ecc3fa221729c3ccdd1551c17aa606213887028ab108af4bbc",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -1913,7 +1913,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "6722f145e0a0c2dbf1d6f4953812b2296fdb217288ce89ea1df25537721f3b13",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -1929,7 +1929,7 @@
       "executable": false
     },
     "src/inkwell/body.ts": {
-      "sha256": "a46a6b27132c2b9d4a03da7b2220c57e68135aa9a624b42250551450517bdba0",
+      "sha256": "1aad3e4afa7d1bd331efde07c7654a080a766a63230ac1c878f046b983b40f3b",
       "executable": false
     },
     "src/inkwell/bounces.ts": {
@@ -2641,7 +2641,7 @@
       "executable": false
     },
     "src/inkwell/template-composition.ts": {
-      "sha256": "21802ffa700be58d25b746cfb12588ab4cad490c02644ed98954472d9ac2fd57",
+      "sha256": "7c87a32468894c6b6be737a37271bbd0b98310fba981b9f85f25401507bb411c",
       "executable": false
     },
     "src/inkwell/template-confirmation.ts": {
@@ -2653,11 +2653,11 @@
       "executable": false
     },
     "src/inkwell/template-maintenance.ts": {
-      "sha256": "8e25967dae3eabcce1bea5806da5e1ce40b38bf21be5f46b42b14556286efb2f",
+      "sha256": "dfb30457782de87f246c9aa714f960d93e656f7b3196a8662c100f9018b11cdd",
       "executable": false
     },
     "src/inkwell/template-match.ts": {
-      "sha256": "a16891bbe32d81776fe4064a54ae0abb01dc56b88356c20ceebeb8cc6f890eb7",
+      "sha256": "c04f41890ee1db674c44c9cbc8382058ee088c310552b5e8c0c96cff9193b028",
       "executable": false
     },
     "src/inkwell/template-record.d.mts": {
@@ -2677,7 +2677,7 @@
       "executable": false
     },
     "src/inkwell/templates.ts": {
-      "sha256": "94f40be5760497e9335b05d47d6267796df820170f6aa9dd88f14df96eae650a",
+      "sha256": "87664ef60f1832b88eff4b376d8de8901999acd59fdc4700c0a7d87541eab1c2",
       "executable": false
     },
     "src/inkwell/test-mode.ts": {

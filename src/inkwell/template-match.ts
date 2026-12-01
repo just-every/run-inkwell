@@ -25,6 +25,7 @@ export async function matchTemplates(env: Env, actor: Actor, input: Record<strin
   let upload: Set<string> | undefined
   const matches: { template: { id: string; title: string; version: number }; method: 'fingerprint' | 'text'; confidence: number }[] = []
   for (const template of await visibleTemplates(env, actor)) {
+    if (template.word) continue
     const candidates=template.documents?.map((d,i)=>({sha256:d.sha256,pageSizes:template.pageSizes.slice(d.pageStart,d.pageStart+d.pages),bytes:()=>templateOriginal(env,template,i),index:i}))??[{sha256:template.originalSha256,pageSizes:template.pageSizes,bytes:()=>templateBytes(env,template),index:undefined}];
     let best:typeof matches[number]|undefined;
     for(const candidate of candidates){
