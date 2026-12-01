@@ -21,6 +21,7 @@ export type PandaDocReport = {
   templateName: string
   recipients: string
   dates: Partial<Record<DateField, string>>
+  report: Record<string, string>
 }
 export type PandaDocArchive = {
   provider: 'pandadoc'
@@ -28,7 +29,7 @@ export type PandaDocArchive = {
   title: string
   completedAt?: string
   terminalAt?: string
-  metadata: PandaDocReport & { report: Record<string, string> }
+  metadata: PandaDocReport
   files: ArchiveFile[]
 }
 
@@ -59,16 +60,19 @@ function utcDate(value: string): string | undefined {
   if (iso.startsWith(date)) return iso
 }
 
-export function readPandaDocCsv(input: unknown): { source: SourceBundle; mapping: ImportMapping; digest: string } {
+export function readPandaDocCsv(input: unknown): { source: SourceBundle; mapping: ImportMapping; digest: string; unmappedColumns: string[] } {
   if (typeof input !== 'string' || !input.trim()) throw new Error('Choose a PandaDoc Document Analytics CSV.')
   const bytes = Buffer.from(input)
   if (bytes.length > MAX_ARCHIVE_BYTES) throw new Error('PandaDoc CSV is too large. Export a smaller date range.')
-  const rows = csvRows(input.replace(/^\uFEFF/, ''))
-  const headers = rows.shift()?.map(header => header.trim().toLowerCase()) ?? []
+  const rows = csvRows(input.replace(/^\uFEFF/, ''), true)
+  const names = rows.shift()?.map(header => header.trim()) ?? []
+  const headers = names.map(header => header.toLowerCase())
   if (new Set(headers).size !== headers.length || !required.every(field => headers.includes(field))) {
     throw new Error('Use the full PandaDoc Document Analytics CSV with Workspace, Document name, Document status and Document URL columns.')
   }
   if (rows.length > 100) throw new Error('Import at most 100 PandaDoc rows at a time. Export a smaller date range.')
+  const unmappedColumns = names.flatMap((name, index) =>
+    !fields.has(headers[index]) && rows.some(row => row[index]?.trim()) ? [name || `Unnamed column ${index + 1}`] : [])
 
   const digest = sha256(bytes)
   const source: SourceBundle = { records: [], diagnostics: [], artifacts: [{ name: artifact, sha256: digest, size: bytes.length,
@@ -117,7 +121,7 @@ export function readPandaDocCsv(input: unknown): { source: SourceBundle; mapping
     source.records.push({ namespace: PANDADOC_NAMESPACE, kind: 'document', sourceId: value?.sourceId ?? `rejected:${location.row}:${payloadHash}`,
       payload, payloadHash, artifactHash: digest, location })
   }
-  return { source, digest, mapping: { version: MAPPING, map(record) {
+  return { source, digest, unmappedColumns, mapping: { version: MAPPING, map(record) {
     const { value, rejection } = record.payload as unknown as { value: PandaDocArchive | null; rejection: string }
     return value ? { effects: [{ targetKind: 'archive', targetId: sha256(canonicalJson([PANDADOC_NAMESPACE, record.sourceId])), value: value as unknown as Json }] }
       : { effects: [], rejection }

@@ -84,6 +84,25 @@ try {
   await journal.getByRole('button', { name: 'Confirm undo' }).click()
   await page.getByRole('button', { name: 'Resume undo' }).click()
   await page.getByRole('heading', { name: 'Imported library (0)' }).waitFor()
+
+  const panda = page.getByRole('region', { name: 'Move in from PandaDoc' })
+  const analytics = [
+   'Workspace,Document name,Document status,Document URL,Template folder,Shared folder',
+   `People,Staff agreement,Completed,https://app.pandadoc.com/a/#/documents/StaffAgreement${width},Onboarding,Archive`,
+  ].join('\n')
+  await panda.getByLabel('PandaDoc Document Analytics CSV').setInputFiles({ name: 'analytics.csv', mimeType: 'text/csv', buffer: Buffer.from(analytics) })
+  await panda.getByRole('button', { name: 'Preview PandaDoc CSV' }).click()
+  await panda.getByText('Columns kept only in the original CSV: Shared folder.').waitFor()
+  await panda.getByRole('checkbox', { name: /I reviewed this CSV/ }).check()
+  await panda.getByRole('button', { name: 'Import reviewed PandaDoc CSV' }).click()
+  const document = page.locator('article').filter({ hasText: 'Staff agreement' })
+  await document.getByText('Source CSV fields', { exact: true }).click()
+  await document.getByText('Onboarding', { exact: true }).waitFor()
+  await capture('pandadoc-history')
+  await document.getByRole('button', { name: 'Erase imported record…', exact: true }).click()
+  await document.getByLabel('Type ERASE to confirm', { exact: true }).fill('ERASE')
+  await document.getByRole('button', { name: 'Permanently erase', exact: true }).click()
+  await page.getByRole('heading', { name: 'Imported library (0)' }).waitFor()
   await context.close()
  }
  console.log('RECORD-005 passed at 1440 and 390: DocuSeal retention and erasure; Adobe CSV preview, resume, history and undo')

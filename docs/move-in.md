@@ -33,9 +33,11 @@ the full CSV. Use the original UTF-8 export with its English headers. Keep each
 file within 100 rows and 750,000 bytes. [PandaDoc reporting instructions](https://support.pandadoc.com/en/articles/9714828-reporting)
 
 As the Inkwell owner, open **Move in → Move in from PandaDoc**. Upload the CSV,
-preview it, and review any row diagnostics. Approve the fingerprint and import
+preview it, and review the row diagnostics and any columns kept only in the
+original CSV. Approve the fingerprint and import
 the reviewed CSV. Open **Imported library** to see the provider's document status,
-workspace, creator, recipient text and dates. Use **Resume job** in the journal
+workspace, creator, recipient text and dates. Open **Source CSV fields** to see
+the original values for supported columns. Use **Resume job** in the journal
 to continue a partial import. Repeating an export creates no duplicate documents.
 A later export with changed details for a previously imported document is flagged
 as a conflict. An invalid date is kept as source text. Retention uses the source

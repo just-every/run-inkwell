@@ -36,7 +36,7 @@ export async function archiveLibrary(env:Bindings,session:Session) {
     signers:value.metadata.recipients,artifacts:[]}
   }
   if (value.provider==='pandadoc') {
-   const { report: _report, ...pandadoc } = value.metadata
+   const pandadoc = value.metadata
    return {...record,sourceId:pandadoc.documentId,completedAt:value.completedAt,pandadoc,signers:[],artifacts:[]}
   }
   return {...record,sourceId:value.sourceId,completedAt:value.completedAt,signers:value.metadata.submitters.map((s:any)=>({name:s.name,email:s.email,role:s.role,completedAt:s.completed_at})),artifacts:value.files.map((f,i)=>({role:f.role,name:f.name,sha256:f.sha256,size:f.size,url:`/api/inkwell/import/records/${r.id}/artifacts/${f.role}?index=${i}`}))}

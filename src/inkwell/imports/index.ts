@@ -53,7 +53,8 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
     const plan=await planD1Import(source,mapping,context)
     if(route.endsWith('preview'))return response({
      fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,
-     ...(upload.operation==='acrobat-csv' && {unmappedColumns:archive.unmappedColumns,omittedTransactionDates:archive.omittedTransactionDates,originalRetained:archive.originalRetained}),
+     ...(archive.unmappedColumns && {unmappedColumns:archive.unmappedColumns}),
+     ...(upload.operation==='acrobat-csv' && {omittedTransactionDates:archive.omittedTransactionDates,originalRetained:archive.originalRetained}),
     })
     if(typeof p.fingerprint!=='string'||p.fingerprint!==plan.fingerprint)throw new ImportError('Apply exactly the dry run you reviewed; its fingerprint changed.',409)
     if(upload.operation==='pandadoc-csv' && !plan.counts.mapped)throw new ImportError('There are no eligible PandaDoc documents to import.')

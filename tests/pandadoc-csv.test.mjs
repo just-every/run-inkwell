@@ -29,6 +29,11 @@ test('PandaDoc full analytics CSV previews and imports private history with row 
     await h.post(`${pandaDoc}/preview`, { csv }, member, 403)
     await h.post(`${pandaDoc}/preview`, { csv }, h.owner, 403, { origin: 'https://other.example.test' })
     await h.post(`${pandaDoc}/preview`, { csv: 'Name,Email\nAlex,alex@example.test' }, h.owner, 400)
+    const header = 'Workspace,Document name,Document status,Document URL,Shared folder,Empty column'
+    const documentUrl = 'https://app.pandadoc.com/a/#/documents/SampleDocument001'
+    const extra = await h.post(`${pandaDoc}/preview`, { csv: `${header}\nPeople,NDA,Completed,${documentUrl},Archive,` })
+    assert.deepEqual(extra.value.unmappedColumns, ['Shared folder'])
+    await h.post(`${pandaDoc}/preview`, { csv: `${header}\nPeople,"NDA"unquoted,Completed,${documentUrl},Archive,` }, h.owner, 400)
     const { value: preview } = await h.post(`${pandaDoc}/preview`, { csv })
     assert.equal(preview.counts.mapped, 13)
     assert.equal(preview.counts.duplicates, 1)
@@ -63,8 +68,11 @@ test('PandaDoc full analytics CSV previews and imports private history with row 
     assert.equal(services.pandadoc.templateName, 'Services Agreement')
     assert.equal(services.pandadoc.recipients, 'Núria Pérez <nuria@example.test> ✅; Zoë Chen <zoe@example.test> ✅')
     assert.equal(services.pandadoc.dates.created, '2026-10-01T09:30:00.000Z')
+    assert.equal(services.pandadoc.report['template folder'], 'Reusable agreements')
+    assert.equal(services.pandadoc.report.total, '4,250.00')
     assert.deepEqual(services.artifacts, [])
     assert.equal(records.find(r => r.title === 'Onboarding acknowledgment').completedAt, undefined)
+    assert.equal(records.find(r => r.title === 'Onboarding acknowledgment').pandadoc.report['completed date (utc+0)'], '2026-02-30 11:05:00')
     assert.equal(records.find(r => r.title === 'Employment offer').pandadoc.recipients, '')
     assert.ok(records.some(r => r.title === 'Enrollment packet\r\nOctober cohort'))
     assert.deepEqual((await h.send('/api/inkwell/envelopes', undefined, h.owner)).value.envelopes, [])

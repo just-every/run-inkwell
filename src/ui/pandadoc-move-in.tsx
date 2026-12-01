@@ -7,6 +7,7 @@ type Preview = {
   fingerprint: string
   counts: { mapped: number; duplicates: number; rejected: number }
   diagnostics: { code: string; message: string; location?: { row?: number } }[]
+  unmappedColumns: string[]
 }
 
 export function PandaDocMoveIn({ refresh }: { refresh: () => Promise<void> }) {
@@ -14,8 +15,8 @@ export function PandaDocMoveIn({ refresh }: { refresh: () => Promise<void> }) {
   const [preview, setPreview] = useState<Preview>()
   const [approved, setApproved] = useState(false)
   const action = useAction()
-  return <section className="iw-panel iw-stack">
-    <h2>Move in from PandaDoc</h2>
+  return <section className="iw-panel iw-stack" aria-labelledby="pandadoc-move-in">
+    <h2 id="pandadoc-move-in">Move in from PandaDoc</h2>
     <p>Upload the full CSV from PandaDoc Reports → Data analytics. It contains document history and recipient details.</p>
     <label className="iw-file">PandaDoc Document Analytics CSV
       <input type="file" accept="text/csv,.csv" disabled={action.busy} onChange={event => {
@@ -36,6 +37,7 @@ export function PandaDocMoveIn({ refresh }: { refresh: () => Promise<void> }) {
     {preview && <div className="iw-callout iw-stack" aria-live="polite">
       <p>{preview.counts.mapped} eligible · {preview.counts.duplicates} duplicate · {preview.counts.rejected} rejected</p>
       <dl className="iw-hashes"><dt>CSV fingerprint</dt><dd>{preview.fingerprint}</dd></dl>
+      {preview.unmappedColumns.length > 0 && <p>Columns kept only in the original CSV: {preview.unmappedColumns.join(', ')}.</p>}
       {preview.diagnostics.length > 0 && <ul>{preview.diagnostics.map((diagnostic, i) => <li key={i}>
         {diagnostic.location?.row ? `Row ${diagnostic.location.row} · ` : ''}{diagnostic.message}
       </li>)}</ul>}
@@ -63,6 +65,13 @@ export function PandaDocHistory({ document }: { document: PandaDocReport }) {
         {document.recipients && <><dt>Recipients as reported</dt><dd>{document.recipients}</dd></>}
         {Object.entries(document.dates).map(([kind, date]) => <div key={kind}>
           <dt>{kind[0].toUpperCase() + kind.slice(1)}</dt><dd>{dateTime(date)}</dd>
+        </div>)}
+      </dl>
+    </details>
+    <details><summary>Source CSV fields</summary>
+      <dl className="iw-hashes">
+        {Object.entries(document.report).filter(([, value]) => value).map(([field, value]) => <div key={field}>
+          <dt>{field[0].toUpperCase() + field.slice(1)}</dt><dd>{value}</dd>
         </div>)}
       </dl>
     </details>

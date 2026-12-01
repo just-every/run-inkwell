@@ -274,7 +274,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "2e37f3399a154254fa00c513c6ee3cf0319e0deca9d3cefeeefa08812c0dda5e",
+      "sha256": "6f3d9876b85b6a1f3dbefb1c6c7b8545beb78b8aa81b939766dd8bbccf25593e",
       "executable": false
     },
     "docs/overview.md": {
@@ -2410,15 +2410,15 @@
       "executable": false
     },
     "src/inkwell/imports/index.ts": {
-      "sha256": "89f61721cf0d9459ee169b8655259139c7713737006b3905c4b79426c6cb03f8",
+      "sha256": "79fd0f8a4dd67e471eb426abbca983983b8dc85f7f96642d369b4eb14df0d3e1",
       "executable": false
     },
     "src/inkwell/imports/library.ts": {
-      "sha256": "6b8bd0db64faf50ba240c4e828fb8e0eabb66a97ffa9392ed262a223e8d73242",
+      "sha256": "39ba801ef75854a6650225b2d6b858009ab66e2ab48f4590191c99ab219da590",
       "executable": false
     },
     "src/inkwell/imports/pandadoc-csv.ts": {
-      "sha256": "a7e5a2e80329c14efcebc05a8c6067130e02d252819ba7a88fad49f5ba05bf75",
+      "sha256": "1abd9d71d2e8c81c3784e262b41f465602f10a9d71e9200348b822b989d9582d",
       "executable": false
     },
     "src/inkwell/imports/providers.ts": {
@@ -5986,7 +5986,7 @@
       "executable": false
     },
     "src/ui/pandadoc-move-in.tsx": {
-      "sha256": "a968dcf4692ef7049224b5dee2047a2267f66b5172cc96c533a4f03abc27987f",
+      "sha256": "ec6b06bfa7448459620400b09fac61ebe6a496aaa691e91df3a680b7dc773e95",
       "executable": false
     },
     "src/ui/part11-settings.tsx": {
@@ -6422,7 +6422,7 @@
       "executable": false
     },
     "tests/journeys/import-retention.mjs": {
-      "sha256": "633a887e15e6f4b5d4c85c3c6312e066df92dcfe056221e14d2018867d4b0f6a",
+      "sha256": "6a1a01304bea28fa091b37904762936f41974cd577cc9a6b74d3c4050b374a28",
       "executable": false
     },
     "tests/journeys/in-person.mjs": {
@@ -6554,7 +6554,7 @@
       "executable": false
     },
     "tests/pandadoc-csv.test.mjs": {
-      "sha256": "07b09d61d58bc638a44c3c6732836b6d02960c49c640413a83158e41e8776083",
+      "sha256": "58812088daf6f5487c68bfe437b367a3f2ca73ad8b94c7d999d87fdf218cd847",
       "executable": false
     },
     "tests/payment-edge.mjs": {
