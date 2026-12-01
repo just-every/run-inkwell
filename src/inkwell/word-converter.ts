@@ -14,7 +14,7 @@ export async function wordPdf(env: Env, source: Uint8Array, values: unknown) {
   body.set('files', new File([new Uint8Array(docx)], 'agreement.docx', { type: DOCX_MEDIA_TYPE }))
   try {
     const response = await fetch(new URL('/forms/libreoffice/convert', origin), {
-      method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(30_000),
+      method: 'POST', body, redirect: 'manual', signal: AbortSignal.timeout(30_000),
       headers: { authorization: 'Basic ' + env.WORD_CONVERTER_AUTH },
     })
     if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/pdf') {

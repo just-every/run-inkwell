@@ -66,7 +66,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const [rejectReason, setRejectReason] = useState('')
   const [erasing, setErasing] = useState(false)
   const [confirmation, setConfirmation] = useState('')
-  const [showPdf, setShowPdf] = useState(false)
+  const [showPdf, setShowPdf] = useState(() => envelope.status === 'prepared' && Boolean(envelope.template?.wordSourceSha256))
   const [invitations, setInvitations] = useState<Invitation[]>([])
   const [copied, setCopied] = useState<string>()
   const base = `/api/inkwell/envelopes/${encodeURIComponent(envelope.id)}`

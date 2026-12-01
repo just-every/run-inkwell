@@ -6,6 +6,7 @@ export const DOCX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wo
 const MAX_SOURCE = 1024 * 1024
 const MAX_PACKAGE = 16 * 1024 * 1024
 const MAX_ROWS = 100
+const MAX_CENTS = 100_000_000_000_000
 const identifier = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
@@ -30,11 +31,11 @@ function pricing(data: Record<string, unknown>) {
   const items = rows.map((value, index) => {
     const row = object(value), { quantity, unitPriceCents } = row
     insist(typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity >= 0, `Provide a whole-number quantity for lineItems row ${index + 1}.`)
-    insist(typeof unitPriceCents === 'number' && Number.isSafeInteger(unitPriceCents) && unitPriceCents >= 0, `Provide whole USD cents in unitPriceCents for lineItems row ${index + 1}.`)
+    insist(typeof unitPriceCents === 'number' && Number.isSafeInteger(unitPriceCents) && unitPriceCents >= 0 && unitPriceCents <= MAX_CENTS, `Provide whole USD cents in unitPriceCents for lineItems row ${index + 1}.`)
     const subtotal = quantity * unitPriceCents
     total += subtotal
     // Bound cent values below the point at which converting to decimal dollars can round a cent away.
-    insist(total <= 100_000_000_000_000, 'The USD total is too large.')
+    insist(total <= MAX_CENTS, 'The USD total is too large.')
     return { ...row, unitPriceUsd: dollars(unitPriceCents), lineTotalUsd: dollars(subtotal) }
   })
   return { ...data, lineItems: items, usdTotal: dollars(total) }
@@ -44,7 +45,7 @@ export function mergeWord(bytes: Uint8Array, value: unknown) {
   let data = object(value ?? {})
   let usePricing = false
   let message: string | undefined
-  let work = 0
+  let work = 0, inserted = 0
   try {
     const zip = new PizZip(bytes)
     const entries = Object.values(zip.files)
@@ -85,7 +86,11 @@ export function mergeWord(bytes: Uint8Array, value: unknown) {
               return refuse(`Provide a boolean or up to ${MAX_ROWS} rows for Word section ${name}.`)
             }
             if (context.meta.part.module) return refuse('Use text merge fields and repeating or conditional sections in a Word template.')
-            if (typeof field === 'string' && field.length <= 4000 && !/[{}\x00-\x08\x0b\x0c\x0e-\x1f]/.test(field)) return field
+            if (typeof field === 'string' && field.length <= 4000 && !/[{}\x00-\x08\x0b\x0c\x0e-\x1f]/.test(field)) {
+              inserted += field.length
+              if (inserted > MAX_PACKAGE / 8) refuse('The Word template expands to too much text.')
+              return field
+            }
             if (typeof field === 'number' || typeof field === 'boolean') return String(field)
             return refuse(`Provide a plain text, number or boolean value for ${name}.`)
           },

@@ -133,7 +133,13 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
   insist(!before.imported && before.status === 'prepared', 'Only a draft that has not been approved can be edited.', 409)
   // ROUTE-004: a draft waiting for internal approval is locked; a rejected one keeps its rejection until it is sent again.
   insist(before.internalApproval?.state !== 'pending', 'This envelope is waiting for internal approval and cannot be edited.', 409)
-  const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor)
+  let source
+  if (before.template?.wordSourceSha256) {
+    insist(input.pdfBase64 === undefined && input.documents === undefined && input.microsoftUploadId === undefined && !input.freeForm,
+      'Generate a new Word draft to change its PDF.', 409)
+    source = await readBlob(env.DB, before.id, 'original', before.originalSha256)
+  }
+  const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor, undefined, undefined, undefined, undefined, source)
   const after: Envelope = { ...(before.microsoftSource ? {microsoftSource:structuredClone(before.microsoftSource)} : {}), folderId:before.folderId,id: before.id, version: before.version, status: 'prepared', createdAt: before.createdAt, createdBy: before.createdBy, ...(before.sendHold ? { sendHold: before.sendHold } : {}), ...(before.template ? { template: before.template } : {}), ...(before.templates ? { templates: structuredClone(before.templates) } : {}), ...(before.approvalRules ? { approvalRules: structuredClone(before.approvalRules) } : {}), ...(before.copiedFrom ? { copiedFrom: before.copiedFrom } : {}), ...(before.approvalRule ? { approvalRule: before.approvalRule } : {}), ...(before.internalApproval ? { internalApproval: before.internalApproval } : {}), events: structuredClone(before.events), ...(before.supplements ? { supplements: structuredClone(before.supplements) } : {}), ...draft }
   await appendEvent(after, 'envelope.updated', context.actor.id, draftDetail(draft))
   const result = { id: after.id }

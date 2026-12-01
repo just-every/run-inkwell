@@ -32,8 +32,8 @@ importers:
         specifier: 6.4.299
         version: 6.4.299
       pizzip:
-        specifier: 3.3.0
-        version: 3.3.0
+        specifier: 3.2.0
+        version: 3.2.0
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -1267,8 +1267,8 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  pizzip@3.3.0:
-    resolution: {integrity: sha512-seR2ALUYS4Z0GCs0sVwXWImhBsoCImXpHr+ExNfIZ9G0czvHqpUxlJgwHCl1BBHFyU3nUFmZJPFEEWbpY8cKRg==}
+  pizzip@3.2.0:
+    resolution: {integrity: sha512-X4NPNICxCfIK8VYhF6wbksn81vTiziyLbvKuORVAmolvnUzl1A1xmz9DAWKxPRq9lZg84pJOOAMq3OE61bD8IQ==}
 
   playwright-core@1.63.0:
     resolution: {integrity: sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg==}
@@ -2591,7 +2591,7 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pizzip@3.3.0:
+  pizzip@3.2.0:
     dependencies:
       pako: 2.2.0
 

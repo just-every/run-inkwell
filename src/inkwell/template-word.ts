@@ -24,13 +24,14 @@ export async function previewWordTemplate(env: Env, input: Record<string, unknow
 }
 
 export async function readWordTemplate(env: Env, id: string, word: WordTemplate) {
-  const { results } = await env.DB.prepare('SELECT part,data FROM iw_template_word_blobs WHERE template_id=? ORDER BY part').bind(id).all<{ part: number; data: number[] }>()
+  const { results } = await env.DB.prepare('SELECT part,data FROM iw_template_word_blobs WHERE template_id=? ORDER BY part').bind(id).all<{ part: number; data: number[] | ArrayBuffer }>()
   insist(results.length > 0 && results.every((row, i) => row.part === i), 'The stored Word template is incomplete.', 503)
-  const bytes = new Uint8Array(results.reduce((size, row) => size + row.data.length, 0))
+  const chunks = results.map(row => new Uint8Array(row.data))
+  const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0))
   let offset = 0
-  for (const row of results) {
-    bytes.set(row.data, offset)
-    offset += row.data.length
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
   }
   insist(await sha256(bytes) === word.sha256, 'The stored Word template failed its SHA-256 integrity check.', 503)
   return bytes
