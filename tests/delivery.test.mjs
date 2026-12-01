@@ -49,6 +49,7 @@ test('DELIV-003: Pacific reminders and follow-up windows skip the spring-forward
    await run(at)
    assert.deepEqual(delivered(), [], `no reminders on a Pacific weekend or before 9 am Pacific (${at})`)
   }
+  await h.command('envelope.remind', { id: followup }, h.owner, 409)
   const due = '2026-03-09T16:00:00.000Z'
   await run(due)
   await run(due)
@@ -926,22 +927,24 @@ test('SMS recipient verifies only an SMS code, corrects phone with audited rotat
 test('SMS follow-up inherits grant channels, phone authority, limits, windows, private authenticated reply custody and immediate revocation',async()=>{
  const {h,texts}=await smsHarness()
  try{
+  await h.command('account.envelope_defaults',{expectedVersion:0,expiryDays:120,reminders:null,timeZone:'America/Los_Angeles'})
+  const window={days:[1,2,3,4,5],startHour:9,endHour:11}
   const {id,person}=await prepareSmsEnvelope(h,{reminders:{afterDays:1,everyDays:1}})
   const editor=await h.invite('sms-folder-editor@harbour.example','member'),actor=(await h.send('/api/inkwell',undefined,editor)).value.actor
   await h.command('member.role',{operatorId:actor.id,role:'sender'})
   const folder=(await h.command('folder.change',{action:'create',name:'SMS follow-up folder'})).result
   await h.command('folder.change',{action:'share',id:folder.id,expectedVersion:folder.version,email:actor.email,access:'edit'})
   await h.command('envelope.folder',{id,expectedVersion:(await smsTestDetail(h,id)).version,folderId:folder.id})
-  await h.command('envelope.followup',{id,enabled:true,channels:['sms'],maxContacts:2,days:[1,2,3,4,5],startHour:9,endHour:17,escalationOwner:(await smsTestDetail(h,id)).createdBy},editor)
+  await h.command('envelope.followup',{id,enabled:true,channels:['sms'],maxContacts:2,...window,escalationOwner:(await smsTestDetail(h,id)).createdBy},editor)
   assert.equal((await h.send('/api/inkwell/envelopes/'+id+'/followup',undefined,editor)).value.grant.state,'active','folder-only authority also retains an SMS grant')
   h.advanceTo(Date.parse('2026-10-28T02:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-28T02:00:00Z');assert.equal(texts.length,0,'quiet hours send nothing')
-  h.advanceTo(Date.parse('2026-10-28T15:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-28T15:00:00Z');assert.equal(texts.length,1)
-  await h.scheduled('2026-10-28T16:00:00Z');assert.equal(texts.length,1,'one contact per business day')
+  h.advanceTo(Date.parse('2026-10-28T16:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-28T16:00:00Z');assert.equal(texts.length,1,'SMS dispatch honors 9 am Pacific even though the Eastern window is closed')
+  await h.scheduled('2026-10-28T17:00:00Z');assert.equal(texts.length,1,'one contact per business day')
   const capability=texts[0].body.match(/Reply ([A-Za-z0-9_-]{43})/)[1]
   async function reply(messageId,from,text,{tamper=false}={}){
    const url=h.origin+'/api/inkwell/sms/replies',fields={AccountSid:smsTestBindings.TWILIO_ACCOUNT_SID,MessageSid:messageId,From:from,To:smsTestBindings.TWILIO_FROM,Body:capability+' '+text,NumMedia:'0'}
    const canonical=url+Object.keys(fields).sort().map(k=>k+fields[k]).join(''),signature=createHmac('sha1',smsTestBindings.TWILIO_AUTH_TOKEN).update(canonical).digest('base64')
-   return h.mf.dispatchFetch(url,{method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded','x-twilio-signature':tamper?'invalid':signature,'x-inkwell-test-time':String(Date.parse('2026-10-28T15:00:00Z'))},body:new URLSearchParams(fields).toString()})
+   return h.mf.dispatchFetch(url,{method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded','x-twilio-signature':tamper?'invalid':signature,'x-inkwell-test-time':String(Date.parse('2026-10-28T16:00:00Z'))},body:new URLSearchParams(fields).toString()})
   }
   assert.equal((await reply('synthetic-inkwell-6',person.phone,'Private objection',{tamper:true})).status,401)
   assert.equal((await reply('synthetic-inkwell-7','+12025550104','Unverified objection')).status,200)
@@ -954,12 +957,12 @@ test('SMS follow-up inherits grant channels, phone authority, limits, windows, p
   assert.ok(!JSON.stringify((await smsTestDetail(h,id)).events).includes('Private objection'))
   await h.command('envelope.followup_resume',{id,signer:0})
   await h.command('envelope.correct',{id,signers:[{...person,phone:'+12025550105'}]})
-  h.advanceTo(Date.parse('2026-10-29T15:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-29T15:00:00Z');assert.equal(texts.length,1,'a corrected phone is outside the existing SMS grant')
-  await h.command('envelope.followup',{id,enabled:true,channels:['sms'],maxContacts:1,days:[1,2,3,4,5],startHour:9,endHour:17,escalationOwner:(await smsTestDetail(h,id)).createdBy})
-  await h.scheduled('2026-10-29T16:00:00Z');assert.equal(texts.length,2);assert.equal(texts.at(-1).to,'+12025550105','only a fresh explicit grant authorizes the corrected phone')
-  h.advanceTo(Date.parse('2026-10-30T15:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-30T15:00:00Z');assert.equal(texts.length,2,'contact cap includes all follow-ups')
+  h.advanceTo(Date.parse('2026-10-29T16:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-29T16:00:00Z');assert.equal(texts.length,1,'a corrected phone is outside the existing SMS grant')
+  await h.command('envelope.followup',{id,enabled:true,channels:['sms'],maxContacts:1,...window,escalationOwner:(await smsTestDetail(h,id)).createdBy})
+  await h.scheduled('2026-10-29T17:00:00Z');assert.equal(texts.length,2);assert.equal(texts.at(-1).to,'+12025550105','only a fresh explicit grant authorizes the corrected phone')
+  h.advanceTo(Date.parse('2026-10-30T16:00:00Z'));await smsTestDetail(h,id);await h.scheduled('2026-10-30T16:00:00Z');assert.equal(texts.length,2,'contact cap includes all follow-ups')
   await h.command('envelope.followup',{id,enabled:false})
-  h.advanceTo(Date.parse('2026-11-02T15:00:00Z'));await h.send('/not-a-route');await h.scheduled('2026-11-02T15:00:00Z');assert.equal(texts.length,2,'revocation stops the next action')
+  h.advanceTo(Date.parse('2026-11-02T17:00:00Z'));await h.send('/not-a-route');await h.scheduled('2026-11-02T17:00:00Z');assert.equal(texts.length,2,'revocation stops the next action')
   assert.ok(!h.logs().some(log=>JSON.stringify(log).includes('Private objection')))
  }finally{await h.close()}
 })

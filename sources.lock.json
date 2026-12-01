@@ -5917,7 +5917,7 @@
       "executable": false
     },
     "tests/delivery.test.mjs": {
-      "sha256": "9b66bbeef61c201755721f3402a56c543622ab824b0b9107f401274181f59749",
+      "sha256": "a5e0fe36ed02cb1d0c04a4267215e93664dd7a39476e74b10e51adc989743ac0",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
