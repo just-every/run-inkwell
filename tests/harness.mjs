@@ -8,6 +8,20 @@ import { build } from 'esbuild'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
 
+export function untar(bytes) {
+ const files = new Map()
+ for (let offset = 0; offset + 512 <= bytes.length;) {
+  const header = bytes.subarray(offset, offset + 512)
+  if (header.every(byte => byte === 0)) break
+  const name = Buffer.from(header.subarray(0, 100)).toString().split('\0')[0]
+  const size = parseInt(Buffer.from(header.subarray(124, 136)).toString().split('\0')[0], 8)
+  assert.ok(Number.isSafeInteger(size) && size >= 0 && offset + 512 + size <= bytes.length)
+  files.set(name, bytes.slice(offset + 512, offset + 512 + size))
+  offset += 512 + Math.ceil(size / 512) * 512
+ }
+ return files
+}
+
 // The paid mail edge, faked per provider: each accepted message is captured as {to, subject, text}. DELIV-001: SendGrid
 // messages keep their custom_args (rer_delivery_id), Resend and SendGrid return a message id, and failSends(n) makes the
 // next n requests answer 500, which the provider adapters classify as uncertain.

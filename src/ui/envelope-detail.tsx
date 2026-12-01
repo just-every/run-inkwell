@@ -6,6 +6,7 @@ import { Part11Profile } from './part11'
 import { Comments } from './comments'
 import { EnvelopeSupplements } from './supplements'
 import { EnvelopeFollowup } from './followup'
+import { EnvelopeInformation } from './envelope-information'
 import { displayFieldValue, displayReferencedValue } from '../inkwell/business-fields'
 import { HostSigning } from './host-signing'
 import { RoutingPreview, routingRuleText } from './routing-rules'
@@ -122,6 +123,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {envelope.bulkBatch&&<p>Batch {envelope.bulkBatch.name} · row {envelope.bulkBatch.row} · approved {dateTime(envelope.bulkBatch.approvedAt)}</p>}{envelope.testMode&&<p role="status">Test mode · non-binding · no invitations sent</p>}<h2>{name}</h2>{(envelope.part11 || envelope.status==='prepared' && ['owner','admin'].includes(actor.role)) && <Part11Profile id={envelope.id} enabled={Boolean(envelope.part11)} available={envelope.status==='prepared' && ['owner','admin'].includes(actor.role)} refresh={refresh} />}{envelope.freeForm && <p className="iw-muted">Free-form signing{envelope.freeFormSetting ? ` · setting version ${envelope.freeFormSetting.version}` : ' · signers place their own fields'}</p>}<p className="iw-detail-sub">{detail && <span>{detail}</span>}<span className="iw-detail-date">{report ? 'Imported' : 'Prepared'} {dateTime(envelope.createdAt)}</span>{['prepared', 'awaiting_signature', 'expired'].includes(envelope.status) && envelope.expiresAt && <span className="iw-detail-date">{envelope.status === 'expired' ? 'Expired' : 'Expires'} {dateTime(envelope.expiresAt)}</span>}{envelope.reminders && ['prepared', 'awaiting_signature'].includes(envelope.status) && <span>Reminders after {envelope.reminders.afterDays}, then every {envelope.reminders.everyDays} business days</span>}{envelope.copiedFrom && <span>Copied from envelope {envelope.copiedFrom.slice(0, 8)}</span>}</p>
 
     <EnvelopeSupplements envelope={envelope} editable={deciding} refresh={refresh} />
+    {mayEdit && canEdit(actor) && (envelope.status === 'prepared' || envelope.events.some(event => event.action === 'agent.information_requested')) && <EnvelopeInformation envelope={envelope} refresh={refresh} />}
     <Comments key={`comments-${envelope.id}-${envelope.status}`} base={base} />
     {report ? <section className="iw-stack" aria-label="Docusign report details">
       <h3>Docusign envelope history</h3>

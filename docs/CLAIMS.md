@@ -115,7 +115,7 @@ Inventory: 76 done, 43 partial, 11 missing; 130 total.
 | `COMPLY-001` | partial | `tests/compliance.test.mjs`, `tests/compliance.test.mjs`, `tests/journeys/healthcare.mjs`, `tests/compliance.test.mjs`, `scripts/qualify-part11.mjs`, `docs/part11/traceability.md` | [Contract status](../CONTRACT.md#status) |
 | `COMPLY-002` | done | `tests/compliance.test.mjs`, `tests/journeys/healthcare.mjs`, `src/inkwell/compliance/profile.ts`, `src/inkwell/compliance/requests.ts`, `src/ui/healthcare.tsx`, `docs/healthcare.md` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-001` | partial | `tests/agent-workflows.test.mjs`, `tests/journeys/deal-draft.mjs` | [Contract status](../CONTRACT.md#status) |
-| `AGENT-002` | partial | `tests/agent-workflows.test.mjs`, `docs/agent-workflows.md` | [Contract status](../CONTRACT.md#status) |
+| `AGENT-002` | partial | `tests/agent-workflows.test.mjs`, `tests/journeys/envelope-information.mjs`, `docs/agent-workflows.md` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-003` | done | `tests/delivery.test.mjs`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-004` | partial | `src/inkwell/approved-revision.ts`, `src/ui/revision-verification.tsx`, `tests/approved-revision.test.mjs`, `tests/journeys/approved-revision.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-005` | partial | `tests/onboarding-tasks.test.mjs`, `tests/journeys/onboarding-tasks.mjs` | [Contract status](../CONTRACT.md#status) |

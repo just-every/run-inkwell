@@ -153,7 +153,7 @@ try {
     await followup.getByText(/Grant version 1 · active/).waitFor();await capture('grant-active')
     for(const signer of [1,2])await inkwell.command('envelope.resend',{id,signer})
     let monday=new Date();monday.setUTCHours(14,0,0,0);do{monday.setUTCDate(monday.getUTCDate()+1)}while(monday.getUTCDay()!==1)
-    await inkwell.reply(inkwell.mail(emails[1],'Please sign:'),emails[1],`Out of office; returning ${monday.toISOString().slice(0,10)}`,'auto-replied')
+    await inkwell.reply(inkwell.mail(emails[1],'Please sign:'),emails[1],`Out of office; returning ${monday.toISOString().slice(0,10)}`,{autoSubmitted:'auto-replied'})
     await inkwell.reply(inkwell.mail(emails[2],'Please sign:'),emails[2],'Clause 4 needs review by our legal team.')
     await inkwell.deliver(inkwell.mail(emails[0],'Please sign:'),'email.bounced',Date.now())
     await inkwell.scheduled(monday.getTime()-3*86400000)
