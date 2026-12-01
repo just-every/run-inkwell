@@ -38,7 +38,7 @@ async function fixture(t, options) {
   }, cookie)).result.id
   const pin = async (id, extra = {}, cookie = h.owner, status = 200) => h.command('envelope.pin_revision', {
     id, version: (await read(id)).version, templateId: template, templateVersion: 1, entity,
-    emails: signers.map(signer => signer.email), confirmed: true, ...extra,
+    recipients: signers.map(({ name, email }) => ({ name, email })), confirmed: true, ...extra,
   }, cookie, status)
   return { h, template, approved, read, prepare, pin }
 }
@@ -145,8 +145,9 @@ test('AGENT-004: scheduled release rechecks the pin and a matching completion pe
   await h.scheduled(at)
   const heldRecord = await read(held)
   assert.equal(heldRecord.status, 'prepared')
-  assert.match(heldRecord.events.findLast(event => event.action === 'envelope.send_held').detail.reason, /approved roster/)
+  assert.match(heldRecord.events.findLast(event => event.action === 'envelope.send_held').detail.verificationIssue, /approved roster/)
   assert.equal(await h.mail(changed.signers[0].email, 'Please sign:'), undefined)
+  assert.doesNotMatch((await h.mail('owner@harbour.example', 'Sending held:')).text, /Harbour Services Ltd|Client representative/)
 
   const id = await prepare()
   await pin(id)

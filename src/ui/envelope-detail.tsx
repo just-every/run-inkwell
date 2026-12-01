@@ -74,7 +74,8 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   // ADMIN-001: the server says whether this person may change this envelope (theirs, shared to edit, or any for admins).
   const mayEdit = envelope.access === 'edit'
   const handoffHeld = envelope.events.some(event => event.action === 'envelope.handoff_held')
-  const sendHoldReason = envelope.events.findLast(event => event.action === 'envelope.send_held')?.detail?.reason
+  const sendHold = envelope.events.findLast(event => event.action === 'envelope.send_held')?.detail
+  const sendHoldReason = sendHold?.verificationIssue ?? sendHold?.reason
   const finished = ['completed', 'declined', 'voided', 'expired', 'imported'].includes(envelope.status)
   const copyable = ['awaiting_signature', 'completed', 'declined', 'voided', 'expired'].includes(envelope.status) && mayEdit
   const turn = envelope.status === 'awaiting_signature' ? currentSigners(envelope) : []

@@ -117,7 +117,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `AGENT-001` | partial | `src/inkwell/agents.ts`, `tests/api.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-002` | partial | `tests/agent-workflows.test.mjs`, `docs/agent-workflows.md` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-003` | done | `tests/delivery.test.mjs`, `tests/journeys/envelope-detail.mjs` | [Contract status](../CONTRACT.md#status) |
-| `AGENT-004` | partial | `src/inkwell/approved-revision.ts`, `src/ui/revision-verification.tsx`, `tests/approved-revision.test.mjs` | [Contract status](../CONTRACT.md#status) |
+| `AGENT-004` | partial | `src/inkwell/approved-revision.ts`, `src/ui/revision-verification.tsx`, `tests/approved-revision.test.mjs`, `tests/journeys/approved-revision.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-005` | missing |  | [Contract status](../CONTRACT.md#status) |
 | `AGENT-006` | done | `tests/hubspot-envelope.test.mjs`, `tests/delivery.test.mjs`, `tests/journeys/hubspot.mjs`, `tests/journeys/filing.mjs`, `tests/delivery.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `AGENT-007` | done | `src/inkwell/template-maintenance.ts`, `src/ui/template-maintenance.tsx`, `tests/template-maintenance.test.mjs` | [Contract status](../CONTRACT.md#status) |

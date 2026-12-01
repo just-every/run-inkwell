@@ -21,6 +21,7 @@ const groups = [[
  "tests/journeys/provider-auth.mjs"
 ], [
  "tests/journeys/envelope-detail.mjs",
+ "tests/journeys/approved-revision.mjs",
  "tests/journeys/field-placement.mjs",
  "tests/journeys/filing.mjs"
 ]]

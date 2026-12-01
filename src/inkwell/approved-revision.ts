@@ -2,7 +2,7 @@ import { PDFDocument } from 'pdf-lib'
 import { readBlob } from './blobs'
 import type { CommandContext } from './envelopes'
 import { insistAccess } from './members'
-import { appendEvent, canonical, insist, Refusal, sha256, text, type Envelope, type Env } from './model'
+import { appendEvent, canonical, insist, object, Refusal, sha256, text, type Envelope, type Env } from './model'
 import { parsePdf } from './pdf'
 import { pageText } from './pdf-text'
 import { commitEnvelope, commandWrite, getEnvelope } from './storage'
@@ -12,13 +12,17 @@ import { loadTemplate, templateBytes } from './templates'
 export type RevisionPin = {
   template: { id: string; title: string; version: number; sha256: string }
   entity: string
-  roster: { capacity: string; email: string }[]
+  roster: { capacity: string; name?: string; email: string }[]
   pages: string[]
   fieldsSha256: string
 }
 
+export function revisionPinEvent(envelope: Envelope) {
+  return envelope.events.findLast(event => event.action === 'envelope.revision_pinned')
+}
+
 function pinOf(envelope: Envelope) {
-  return envelope.events.findLast(event => event.action === 'envelope.revision_pinned')?.detail as RevisionPin | undefined
+  return revisionPinEvent(envelope)?.detail as RevisionPin | undefined
 }
 
 const words = (value: string) => value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
@@ -46,16 +50,19 @@ export async function pinRevision(env: Env, context: CommandContext, input: Reco
   insist(input.templateVersion === version, 'The template was revised. Review the current version before pinning.', 409)
   insist(!template.documents && !template.supplements?.length && !before.documents && !before.supplements?.length && !before.freeForm && !before.allowPaper,
     'Revision verification requires a single PDF, fixed fields, and electronic signing.', 409)
-  insist(template.roles.every(role => (!role.action || role.action === 'signer') && !role.includeWhen && !role.witnesses && !role.unresolvedIdentity),
-    'Choose a template with a fixed roster of individual signers.', 409)
+  insist(template.roles.every(role => (!role.action || role.action === 'signer') && !role.includeWhen && !role.witnesses && !role.unresolvedIdentity && !role.linkOnly),
+    'Choose a template with a fixed roster of individual signers who verify their identity.', 409)
   const entity = text(input.entity, 'the legal entity', 160)
   insist(input.confirmed === true, 'Confirm the signers are approved to act for this entity in the listed capacities.')
-  const emails = input.emails
-  insist(Array.isArray(emails) && emails.length === template.roles.length, 'Approve one email address per template capacity.')
+  const recipients = input.recipients
+  insist(Array.isArray(recipients) && recipients.length === template.roles.length, 'Approve one signer per template capacity.')
   const roster = template.roles.map((role, index) => {
-    const email = text(emails[index], 'an approved signer email', 254).toLowerCase()
+    const person = object(recipients[index])
+    const name = text(person.name, 'an approved signer name', 120)
+    const email = text(person.email, 'an approved signer email', 254).toLowerCase()
+    insist(!/[\r\n\t]/.test(name), 'Use a single line for each signer name.')
     insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Enter a valid email address for every capacity.')
-    return { capacity: role.role, email }
+    return { capacity: role.role, name, email }
   })
   const { document } = await parsePdf(await templateBytes(env, template))
   const pages: RevisionPin['pages'] = []
@@ -78,11 +85,15 @@ export async function pinRevision(env: Env, context: CommandContext, input: Reco
 function rosterIssue(envelope: Envelope, pin: RevisionPin, completed: boolean) {
   for (const [index, expected] of pin.roster.entries()) {
     const signer = envelope.signers[index]
+    const signing = completed && envelope.events.findLast(event => event.action === 'signer.signed' && event.detail.signer === index)
     if (!signer || signer.email.toLowerCase() !== expected.email || signer.removedAt || signer.group ||
-        signer.role && signer.role !== 'signer' || signer.includeWhen || signer.witnesses || signer.unresolvedIdentity ||
-        completed && (!signer.signedAt || signer.paper)) {
+        (expected.name && signer.name.toLowerCase() !== expected.name.toLowerCase()) ||
+        (signer.role && signer.role !== 'signer') || signer.includeWhen || signer.witnesses || signer.unresolvedIdentity ||
+        (completed && (!signing || !signer.signedAt || signer.paper || signing.detail.email !== expected.email ||
+          signing.detail.originalSha256 !== pin.template.sha256))) {
       return `The signer in the ${expected.capacity} capacity does not match the approved roster for ${pin.entity}.`
     }
+    if (signer.linkOnly) return `The signer in the ${expected.capacity} capacity must verify their identity before signing.`
   }
   if (envelope.signers.length !== pin.roster.length) return `The envelope has recipients outside the approved signer roster for ${pin.entity}.`
 }
@@ -144,6 +155,6 @@ export async function verifyCompletedRevision(env: Env, envelope: Envelope) {
   if (!pin) return
   const reason = await revisionIssue(env, envelope, true)
   await appendEvent(envelope, reason ? 'envelope.handoff_held' : 'envelope.revision_verified', 'inkwell', {
-    template: pin.template, entity: pin.entity, ...(reason ? { reason } : {}),
+    template: pin.template, entity: pin.entity, pinHash: revisionPinEvent(envelope)!.hash, ...(reason ? { reason } : {}),
   })
 }
