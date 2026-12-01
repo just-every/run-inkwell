@@ -4,6 +4,7 @@
 // (DELIV-001) and the audit trail, says what each recipient is waiting on, and its Remind action sends exactly one
 // reminder, to the current signer only; its Resend actions send the same link again or a new one (DELIV-005).
 import assert from 'node:assert/strict'
+import branding from '../../src/branding.json' with { type: 'json' }
 import { mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { axe } from './a11y.mjs'
@@ -197,7 +198,15 @@ try {
     const context=await inkwell.browser.newContext({viewport:{width,height:width===390?844:1000}});await context.addCookies([inkwell.ownerCookie()])
     const page=await context.newPage();page.setDefaultTimeout(20000)
     const capture=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}: organization has no sideways scroll`);await axe(page,`${width}: ${name}`);await page.screenshot({path:`${organizationImages}/${width}-${name}.png`,fullPage:true})}
-    await page.goto(inkwell.origin+'/app');await page.getByRole('button',{name:'Templates',exact:true}).click()
+    await page.goto(inkwell.origin+'/app')
+    await page.locator('.iw-brand').getByText(branding.name, { exact: true }).waitFor()
+    const create = page.getByRole('button', { name: 'New envelope', exact: true })
+    await create.waitFor()
+    if (branding.primaryColor.toLowerCase() !== '#0a9e6c') {
+      const rgb = [1, 3, 5].map(offset => parseInt(branding.primaryColor.slice(offset, offset + 2), 16))
+      assert.equal(await create.evaluate(button => getComputedStyle(button).backgroundColor), `rgb(${rgb.join(', ')})`)
+    }
+    await page.getByRole('button',{name:'Templates',exact:true}).click()
     await page.getByRole('button',{name:`Edit ${title}`,exact:true}).click()
     await page.getByLabel('Template name').waitFor();await page.getByRole('button',{name:'Add custom field',exact:true}).click()
     await page.getByLabel('Custom field 1 name',{exact:true}).fill('Cost center')
@@ -226,7 +235,9 @@ try {
     await detail.getByLabel('Move to folder',{exact:true}).selectOption({label:folderName});await detail.getByRole('button',{name:'Save envelope folder',exact:true}).click()
     await detail.getByRole('heading',{name:'Custom envelope fields',exact:true}).scrollIntoViewIfNeeded();await capture('filed-envelope');await detail.getByRole('button',{name:'Close',exact:true}).click()
     await page.getByLabel('Custom field name',{exact:true}).fill('Cost center');await page.getByLabel('Custom field value',{exact:true}).fill(`Finance ${width}`);await page.getByLabel('Envelope tag',{exact:true}).fill('finance')
-    await page.getByRole('row',{name:new RegExp(title)}).waitFor();await page.getByText('Showing 1 of 1',{exact:true}).waitFor()
+    const row = page.getByRole('row',{name:new RegExp(title)})
+    await row.getByText(`Cost center: Finance ${width}`, { exact: true }).waitFor()
+    await page.getByText('Showing 1 of 1',{exact:true}).waitFor()
     const downloadPromise=page.waitForEvent('download');await page.getByRole('link',{name:'Export matching envelopes',exact:true}).click();const download=await downloadPromise
     const {readFile}=await import('node:fs/promises');const csv=await readFile(await download.path(),'utf8');assert.ok(csv.includes(`Finance ${width}`)&&csv.includes('Cost center'))
     await capture('filtered-export')

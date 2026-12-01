@@ -32,7 +32,8 @@ try {
   assert.equal(document.status, 200)
   const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url)))
   const escapedName = branding.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-  assert.ok((await document.text()).includes(escapedName))
+  const lobbyName = escapedName.replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+  assert.ok((await document.text()).includes(lobbyName))
   for (const path of ['/missing', '/health/extra', '/api', '/api/missing']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path)
   }
@@ -41,7 +42,8 @@ try {
   assert.equal(verifyPage.status, 200)
   const verificationHtml = await verifyPage.text()
   assert.ok(verificationHtml.includes('Check a signed document'))
-  assert.ok(verificationHtml.includes(`<title>${escapedName} · Verify a signed document</title>`))
+  const verifyName = escapedName.replaceAll('"', '&quot;').replaceAll("'", '&#x27;')
+  assert.ok(verificationHtml.includes(`<title>${verifyName} · Verify a signed document</title>`))
   console.log('HTTP-001 passed against emitted local Worker: health, the installed homepage, HTTP and document 404s')
 } finally {
   if (worker) {

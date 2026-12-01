@@ -14,6 +14,9 @@ export const installationAccentCss = installationAccent
   ? `:root{--iw-brand-button:${installationAccent};--iw-brand-button-text:${ink(installationAccent)}}`
   : ''
 
+// Leave room for the verification subject even with the managed relay's 200-character limit.
+export const verificationBrand = branding.name.replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, 150) || 'Inkwell'
+
 export const identity: EditionIdentity = {
   product: branding.name,
   deployment: branding.name,

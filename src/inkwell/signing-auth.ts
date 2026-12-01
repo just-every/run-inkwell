@@ -1,3 +1,4 @@
+import { verificationBrand } from '../identity'
 import { admitSmsUsage } from './usage'
 import { appendEvent, insist, randomCode, Refusal, secret, sha256, text, type Env } from './model'
 import { commitEnvelope } from './storage'
@@ -19,7 +20,7 @@ export async function requestCode(env: Env, context: SigningContext) {
   if (sms) await admitSmsUsage(env)
   const code = randomCode(), generation = r.code_generation + 1, hash = await sha256(`${env.SESSION_SECRET}:${r.token_hash}:${generation}:${code}`), after = structuredClone(context.envelope)
   await appendEvent(after, 'signer.code_requested', `signer:${r.signer + 1}`, { signer: r.signer, ...(r.member === undefined ? {} : { member: r.member }), ...(sms ? { method: 'sms', maskedPhone: maskedMobile(person.phone!) } : {}) })
-  const body = `Your Inkwell verification code is ${code}.\n\nIt expires in 10 minutes. Do not share it.\nDocument: ${after.title}`
+  const body = `Your ${sms ? 'Inkwell' : verificationBrand} verification code is ${code}.\n\nIt expires in 10 minutes. Do not share it.\nDocument: ${after.title}`
   await commitEnvelope(env, context.envelope, after, null, [
     env.DB.prepare('UPDATE iw_signers SET code_hash=?,code_expires=?,code_attempts=0,code_sent_at=?,code_generation=?,code_channel=? WHERE envelope_id=? AND signer=?')
       .bind(hash, at + 10 * 60_000, at, generation, sms ? 'sms' : 'email', after.id, r.row),

@@ -341,11 +341,11 @@
       "executable": false
     },
     "examples/harbour-and-vine/check.mjs": {
-      "sha256": "f9b35ea9c7807617da058cc052870b7673deb455d2be08ea91af1a38fc453211",
+      "sha256": "f1464c8bfacb085b8f23198567ba43a6e1fb0946f582c874ad875712297b2f05",
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "e34b7a138484984cacf3ff05bd8e41c16a1eadeecf61f417ac6306c566a6036d",
+      "sha256": "d3e67b57b1df06ffbf29430b32655c7db1881ad32a2004113cc83dd421da315a",
       "executable": false
     },
     "examples/harbour-and-vine/setup.json": {
@@ -745,7 +745,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "467125d54d6f2e7f7caa91b61657a0ce0a3a51412a7a95531d3b92e12f34d902",
+      "sha256": "15d3502fff89c327b45edaea5a8e8a7ce24c08aed7613a8bc97f2e41c9e6d8d3",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -933,7 +933,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "868f9f518e46271f60cb7e4c0c4391fe563d8001a338fd5b6edfcb5ec60eca60",
+      "sha256": "78ac835eb4b0cc3865e23c36294fae09fb1bd0a7b9bb9019493cae67de7a7d02",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1885,7 +1885,7 @@
       "executable": false
     },
     "src/identity.ts": {
-      "sha256": "9c7191504aeb399ffa6f712014c5de0ec0104679e3a4caac7f88706b7964d87d",
+      "sha256": "5e14b1edf33da346da2934e999c2ae4c9d35eee01454fd60076673d0b84c43b9",
       "executable": false
     },
     "src/inkwell/account-audit-db.ts": {
@@ -2341,7 +2341,7 @@
       "executable": false
     },
     "src/inkwell/mail.ts": {
-      "sha256": "29adcda41ce40bcafe16e92bd8ae13ed0e4797a7b73fa1488a4c6da76497e52b",
+      "sha256": "9e7ff18512c1c7bb233597c3073168c892c12b8c5db03715dc699cb5e19f8573",
       "executable": false
     },
     "src/inkwell/manual-invitations.ts": {
@@ -2605,7 +2605,7 @@
       "executable": false
     },
     "src/inkwell/signing-auth.ts": {
-      "sha256": "13e45f1acc50a6136ededa80c00619d5ac1b99f09cde705ed553f8e28fc7b3c3",
+      "sha256": "5249bb5b7119f50d2baf1d765f525b9c0c50952ce581ac961971c27fff40b026",
       "executable": false
     },
     "src/inkwell/signing-groups.ts": {
@@ -5345,7 +5345,7 @@
       "executable": false
     },
     "src/routes/payment-return.tsx": {
-      "sha256": "10c39a8a5b88323b919771a4f0e8d34705d819c35de9b2fcc4d5c3df2385c320",
+      "sha256": "af7f33216b0ed410d3f4387b4af73b64253625e9feae0aa2f6b7f07a672f0cb7",
       "executable": false
     },
     "src/routes/sign.$token.tsx": {
@@ -5993,7 +5993,7 @@
       "executable": false
     },
     "tests/fixtures/mail-subjects.mjs": {
-      "sha256": "39fe33c2c3ff73f4295358787a0d35635c7ac3b2541c518555ccae1643226768",
+      "sha256": "61acd908ee18eeada716b588deaadb20863168f4e6de94fff3344fcb82f121f1",
       "executable": false
     },
     "tests/fixtures/remote-import.mjs": {
@@ -6085,7 +6085,7 @@
       "executable": false
     },
     "tests/journeys/envelope-detail.mjs": {
-      "sha256": "16fb8c590070b76c87efdae42390b2b248bbc7dfa43ef1e7af50ced5ea39f41a",
+      "sha256": "257c2274c488a5505bd04b79030eab669393b97090e4b21a3aed2406c98a9db9",
       "executable": false
     },
     "tests/journeys/field-placement.mjs": {
@@ -6245,7 +6245,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "91737508225b6087ea07251a7c51eab37221831d90f5307ad2bb5eda0db8297e",
+      "sha256": "dc877dcb6f65c7fa82598eb5a8c4fe4f40fb666e0bf3611b26dfe5611d0f19c4",
       "executable": false
     },
     "tests/salesforce-edge.mjs": {

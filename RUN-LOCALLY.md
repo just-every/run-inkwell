@@ -118,9 +118,10 @@ and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. With `rer dev --login`,
 open the printed `RER_OPEN` URL at `/__dev/key`: it exchanges the fragment's dev
 key for a cookie, then opens `/__dev/outbox`. Treat `RER_OPEN` as a credential;
-do not share it. The launcher's readable sign-in line can contain the same URL.
-When recording a launch check, report the `RER_READY` address and keep sign-in
-links private. A fresh browser needs that exchange before the outbox can open.
+do not share it. The launcher also includes it in its human-readable output.
+Keep the launch terminal private. For a recorded launch check, capture only the
+standalone `RER_READY` line with the loopback address. A fresh browser needs the
+key exchange before the outbox can open.
 For seeds without dev identity, open the printed `RER_SIGN_IN` URL directly.
 In the outbox, follow the newest ordinary sign-in link and finish first-run setup
 at `/setup`. Until first-run completion is stored durably, app routes send the

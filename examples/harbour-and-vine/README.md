@@ -14,6 +14,7 @@ install RER or recover its pinned tools. Then run:
 
 ```sh
 rer install
+mkdir -p .seed
 answers="$(mktemp .seed/harbour-and-vine-answers.XXXXXX)"
 install -m 600 examples/harbour-and-vine/setup.json "$answers"
 rer setup --answers "$answers" --non-interactive
@@ -39,7 +40,7 @@ up the account default.
    **14** and select **Save envelope defaults**. Existing envelopes and saved
    templates keep their earlier expiry settings.
 2. Generate the example PDF with
-   `node examples/harbour-and-vine/agreement.mjs /tmp/private-tasting-booking.pdf`.
+   `node examples/harbour-and-vine/agreement.mjs .seed/private-tasting-booking.pdf`.
    Open **Templates → New template**, name it **Private tasting booking**, and
    upload the PDF.
 3. Keep one role, **Booking contact**, and place their Signature field below
@@ -66,8 +67,8 @@ in the [local outbox](../../README.md#send-an-agreement).
 node --test examples/harbour-and-vine/check.mjs
 ```
 
-The check creates a temporary database and exercises the same commands as the
-workspace. It verifies that old drafts keep their expiry, the new booking gets
-14 days, the venue is required and returned in the list, search and CSV, and an
-invitation contains the customer wording after human approval. It uses a test
-mail edge.
+The check creates temporary databases and exercises the same commands as the
+workspace. It verifies that old drafts keep their expiry, new bookings get
+14 days, the required venue appears in the list, search and CSV, and the archive
+restores the bookings and template with their original settings. The check uses
+a test mail edge to verify the customer wording after human approval.

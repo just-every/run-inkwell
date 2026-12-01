@@ -6,10 +6,11 @@ by `rer setup` for a named owner. To start from another directory, use
 [RUN-LOCALLY.md](RUN-LOCALLY.md) for the workflow and
 [SEED-COMMAND-CONTRACT.md](SEED-COMMAND-CONTRACT.md) for flags and exits.
 
-**Move in** in the owner workspace is the DocuSeal archive import. See the
-[archive format](docs/import-docuseal.md) for a dry-run and approved import.
-Use **Archive** to restore an Inkwell backup. Transfer formats and commands
-are in [Backup, restore and erasure](README.md#backup-restore-and-erasure).
+Open **Move in** in the owner workspace to preview and approve either a
+[DocuSeal archive](docs/import-docuseal.md) or an Adobe Acrobat Sign or Dropbox
+Sign API import. The preview lists rejected records and unmapped items. Use
+**Archive** to restore an Inkwell backup. Transfer formats and commands are
+in [Backup, restore and erasure](README.md#backup-restore-and-erasure).
 
 ## Edition-owned inputs
 
