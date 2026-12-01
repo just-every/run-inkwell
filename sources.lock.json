@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f7b1299c359e464568acf6f61699aa903cdd83de2bea3da49bd7052aa34cfae4",
+      "sha256": "4f58a76380fd9e629ff5d13af91a375e04aa91c1463c4c9335c2e70d1991cddf",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "401dcf42ac8ec90e9f8b959cae54985e485857e76abf7877104b5d35ea5b7224",
+      "sha256": "fb32f63fb02ba16d1cc6e6a35b349e63976a506f3839ade32d3f06039c51e52f",
       "executable": false
     },
     "DEMO.md": {
@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "bc5738c0a94e06070c19a42a809c866e2428359b6af35d595214f435980b43e7",
+      "sha256": "f6dbc02f18309103226c2b13b06bece9f7638380a60b17b28129776de821053f",
       "executable": false
     },
     "docs/deploy.md": {
@@ -5613,7 +5613,7 @@
       "executable": false
     },
     "src/ui/comments.tsx": {
-      "sha256": "a5827ce16bc90194dd92c0eb041134cc9232b925fb2d8d16c4ec9d2d9de4faa2",
+      "sha256": "2339bb168242d18b958a1846a879c0459250ff98d22a1f8f61d4a459862d847b",
       "executable": false
     },
     "src/ui/completed-copy.tsx": {
@@ -5705,7 +5705,7 @@
       "executable": false
     },
     "src/ui/freeform-editor.tsx": {
-      "sha256": "b90a0ed7ffb7cd30ede7274c9e83ab8e6096168f17d7cbf5fd57e565a1821701",
+      "sha256": "5bccc1f840fce3bf4a6dea1e4d67ed27b46c3bd75d968eba918cf6755c88c120",
       "executable": false
     },
     "src/ui/freeform-settings.tsx": {
@@ -5785,7 +5785,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "63d2854cb3c4767b7d650a3a72b35e2081c4920258a369476e668692809ec752",
+      "sha256": "ca21ad480d5bb8d81059b2345b572417b99204030b90b2e48588a073017cc89e",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5849,7 +5849,15 @@
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "c8573010d2564931e0a232146fc8b247664e430ef5201d6170e0cdfda82330da",
+      "sha256": "cf3fd1b5d847e8ff69efba14667733002b8ee39bde7b9d0c1cf79fb179a5542d",
+      "executable": false
+    },
+    "src/ui/signer-assistant-answer.ts": {
+      "sha256": "4bdf19c2cb927e3655a4fb4fa2f82c4eeedf17febec4c9e6b7ed40d885a2d617",
+      "executable": false
+    },
+    "src/ui/signer-assistant.tsx": {
+      "sha256": "70dca7dd5658979ad5f537d2501a3c1b36957a8d8e9ae745c8cdbd0e0d118ee7",
       "executable": false
     },
     "src/ui/signing-field-input.tsx": {
@@ -6205,11 +6213,15 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "6b1f090eeb8a7cf35195270e06602fa33bcbc67f37452bdbe8a3fbced0f70db2",
+      "sha256": "63d3ff609669c3559c14c579016b10cbfed1fcdc1f8517756baa7d1450d6c2ec",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
       "sha256": "6a66131a7fa868c8271a427c5542e4ed5682057efcedb499df7fbfd13ce87d8f",
+      "executable": false
+    },
+    "tests/journeys/signer-assistant.mjs": {
+      "sha256": "4b8b099d434cc956ba7a81d81115c8dbe51fa5d0cc6f9a244d253345b7099379",
       "executable": false
     },
     "tests/journeys/signing-mobile.mjs": {

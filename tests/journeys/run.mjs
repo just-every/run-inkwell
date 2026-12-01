@@ -21,6 +21,7 @@ export const journeyGroups = [[
  "tests/journeys/provider-auth.mjs"
 ], [
  "tests/journeys/envelope-detail.mjs",
+ "tests/journeys/signer-assistant.mjs",
  "tests/journeys/field-placement.mjs",
  "tests/journeys/filing.mjs"
 ]]
