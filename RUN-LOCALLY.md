@@ -43,6 +43,27 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a pinned tool download
+
+If rer cannot fetch pnpm but npm can reach its configured registry, install
+the same pin in a user-owned directory and put that binary on PATH:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.local/bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+rer dev
+```
+
+If rer also cannot retrieve the exact Node release, use npm to put the
+checkout's Node pin on PATH for the same command:
+
+```sh
+npm exec --yes --package=node@22.20.0 -- rer dev
+```
+
+Keep the pnpm PATH entry for later commands. Use the versions in this
+checkout's `package.json` if the pins change.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

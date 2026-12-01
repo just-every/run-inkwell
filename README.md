@@ -17,13 +17,15 @@ rer dev just-every/run-inkwell
 
 The first line installs `rer` for you alone (with its own Node if you have no Node 22 or later); the second clones,
 installs and starts Inkwell. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-inkwell` does
-both in one line. To start it again later, run `cd run-inkwell && rer dev`. The checkout pins rer **0.2.45**, Node
-**22.20.0** and pnpm **10.12.4**. Rer installs the pinned dependencies and selects
-the pinned tools itself. First launch builds and migrates the local D1 database.
+both in one line. From an existing clone, run `rer dev` at its root. The checkout
+pins rer **0.2.134**, Node **22.20.0** and pnpm **10.12.4** in `package.json`.
+Rer installs locked dependencies and selects those tools. First launch builds
+and migrates the local D1 database. If a tool download fails, use the
+[pinned-tool recovery commands](RUN-LOCALLY.md#recover-a-pinned-tool-download).
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
 No external email is sent in local mode. Stop with `rer dev --stop` (or
-`npx --yes @runeditrun/rer@0.2.45 dev --stop`).
+`npx --yes @runeditrun/rer@0.2.134 dev --stop`).
 
 For ordinary email-link sign-in, use `rer dev --login`, open the local outbox
 address it prints, and follow the newest sign-in message. Confirm the link.
@@ -159,10 +161,13 @@ pnpm run typecheck
 rer verify
 ```
 
-Stop dev before builds or verification. Verify builds the real Worker, runs
-public-route integration tests and ordinary email-link sign-in, then checks the
-hosted output and hydration. GitHub runs one Verify workflow per main commit.
-The suite stays below the [200-test budget](test-budget.json).
+Stop dev before builds or verification. `rer verify` runs all partitions in
+[verification.json](verification.json), including the production Worker build,
+typecheck, API tests, runtime tests and Chromium journeys. Install the test
+browser with `pnpm exec playwright install chromium`, or set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a compatible installed Chromium.
+For a quick configuration check, run `rer check --profile first-party`.
+See [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the CI partitions and test budget.
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see
 [reuse and trust boundaries](docs/provenance.md). The run site's look (the design desk's
