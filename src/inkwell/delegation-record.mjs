@@ -61,7 +61,7 @@ export function validDelegationRecord(envelope, canonical) {
       const original=fields.find(old=>old.id===field.id);if(original&&same(original,field))continue;
       if(original&&(!targetAllowed(actor,original.signer)||!shared(actor,original.signer,original.page)))return false;
       if(!targetAllowed(actor,field.signer)||!shared(actor,field.signer,field.page))return false;
-      const targetRole=people[field.signer].role??'signer';if(!['signer','form_filler'].includes(targetRole)||targetRole==='form_filler'&&['signature','initials','stamp'].includes(field.type))return false;
+      const targetRole=people[field.signer].role??'signer';if(!['signer','form_filler'].includes(targetRole)||targetRole==='form_filler'&&['signature','initials','stamp','attachment'].includes(field.type))return false;
       const dependencies=[field.condition?.field,field.requiredWhen?.field,...(field.calculation?.fields??[])].filter(Boolean);
       if(dependencies.some(id=>!change.after.some(source=>source.id===id&&targetAllowed(actor,source.signer)&&shared(actor,source.signer,source.page))))return false;
      }

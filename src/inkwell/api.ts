@@ -1,3 +1,5 @@
+import { changeAttachment, pendingAttachments, recordAttachment, signerAttachment } from './signer-attachments'
+import { signedAttachments } from './attachment-record.mjs'
 import { inkwellAgentDoor } from './door/index.ts'
 import { prepareSalesforceEnvelope } from './salesforce'
 import { getSalesforceWriteback, retrySalesforceWriteback } from './salesforce-writeback'
@@ -274,6 +276,11 @@ api.post('/api/inkwell/agent/prepare',async c=>{
  return c.json({code:result.code??'approval_required',...result.fields,...(result.approval?{approval:result.approval,requestState:result.requestState}:{})},result.code==='unauthenticated'?401:result.code==='invalid_arguments'?400:result.code==='idempotency_conflict'||result.code==='revision_conflict'?409:403)
 })
 api.get('/api/inkwell/envelopes/:id/artifacts/:kind',async c=>{const actor=await requireActor(c.req.raw,c.env),envelope=await getEnvelope(c.env.DB,c.req.param('id'));await insistAccess(c.env,actor,envelope,'view');return envelopeArtifact(c.env,envelope,c.req.param('kind'))})
+api.get('/api/inkwell/envelopes/:id/attachments/:field', async c => {
+  const actor = await requireActor(c.req.raw, c.env), envelope = await getEnvelope(c.env.DB, c.req.param('id'))
+  await insistAccess(c.env, actor, envelope, 'view')
+  return recordAttachment(c.env, envelope, c.req.param('field'))
+})
 api.get('/api/inkwell/envelopes/:id/verify',async c=>{const actor=await requireActor(c.req.raw,c.env),envelope=await getEnvelope(c.env.DB,c.req.param('id'));await insistAccess(c.env,actor,envelope,'view');return c.json(await verifyEnvelope(c.env,envelope))})
 // DELIV-001: the mail provider's signed delivery webhook (Resend or SendGrid), verified by Base's intake. No session.
 // DELIV-002: a stored bounce alerts the sender before the provider is answered; a failed alert makes the provider retry.
@@ -295,7 +302,10 @@ api.post('/api/inkwell/inbound-grant',async c=>{sameOrigin(c.req.raw,c.env);retu
 api.post('/api/inkwell/mail/replies',async c=>receiveFollowupReply(c.env,c.req.raw))
 api.post('/api/verify',async c=>c.json(await publicVerification(c.env,c.req.raw)))
 // ROUTE-009: a member signing with their session is offered the signature they saved.
-api.get('/api/sign/:token',async c=>{const context=await signingContext(c.env,c.req.param('token'),c.req.raw),member=context.verified?sessionMember(context.envelope,context.recipient.signer):undefined;const view=signingView(context);return c.json({...view,...(view.payment?{payment:{...view.payment,...await paymentSessionState(c.env,context)}}:{}),...await providerAuthView(c.env,context),...(context.verified&&context.envelope.part11?{signingMeanings:await signingMeanings(c.env)}:{}),mailSuppressed:mailSuppressed(c.env),...(member?await savedMarkView(c.env,member):{})})})
+api.get('/api/sign/:token',async c=>{const context=await signingContext(c.env,c.req.param('token'),c.req.raw),member=context.verified?sessionMember(context.envelope,context.recipient.signer):undefined;const view=signingView(context);const attachmentFields=view.fields.filter(field=>field.type==='attachment');
+const uploads=view.progress&&attachmentFields.length?(await pendingAttachments(c.env,context)).filter(file=>attachmentFields.some(field=>field.id===file.field)):[];
+const attachments=context.verified&&view.signedAt&&(!view.access||view.access.passed)&&(!view.group||view.group.signedBy?.byYou)?signedAttachments(context.envelope).filter(file=>attachmentFields.some(field=>field.id===file.field)):[];
+return c.json({...view,...(uploads.length?{progress:{...view.progress,...Object.fromEntries(uploads.map(file=>[file.field,file.sha256]))}}:{}),...(attachments.length?{attachments}:{}),...(view.payment?{payment:{...view.payment,...await paymentSessionState(c.env,context)}}:{}),...await providerAuthView(c.env,context),...(context.verified&&context.envelope.part11?{signingMeanings:await signingMeanings(c.env)}:{}),mailSuppressed:mailSuppressed(c.env),...(member?await savedMarkView(c.env,member):{})})})
 api.get('/api/sign/:token/documents/:index',async c=>signingDocument(c.env,await signingContext(c.env,c.req.param('token'),c.req.raw),Number(c.req.param('index'))))
 api.get('/api/sign/:token/supplements/:id/document',async c=>supplementDocument(c.env,await signingContext(c.env,c.req.param('token'),c.req.raw),c.req.param('id')))
 api.post('/api/sign/:token/supplements/:id/acknowledge',async c=>{sameOrigin(c.req.raw,c.env);return c.json({ok:true,result:await acknowledgeSupplement(c.env,await signingContext(c.env,c.req.param('token'),c.req.raw),c.req.param('id'),await readJson(c.req.raw,4096))})})
@@ -320,6 +330,13 @@ api.post('/api/sign/:token/identity/end',async c=>{sameOrigin(c.req.raw,c.env);c
 api.post('/api/sign/:token/signature-code',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await requestSignatureCode(c.env,await signingContext(c.env,c.req.param('token'),c.req.raw),c.req.raw))})
 api.post('/api/sign/:token/progress',async c=>{sameOrigin(c.req.raw,c.env);const context=await signingContext(c.env,c.req.param('token'),c.req.raw),body=await readJson(c.req.raw,128000);return c.json({ok:true,result:await saveProgress(c.env,context,body)})})
 api.post('/api/sign/:token/withdraw',async c=>{sameOrigin(c.req.raw,c.env);const context=await signingContext(c.env,c.req.param('token'),c.req.raw),body=await readJson(c.req.raw,4096);const result=await withdrawConsent(c.env,context,body,c.req.raw);const hosted=context.envelope.signers[context.recipient.signer].inPerson;if(hosted){c.header('set-cookie',hostedCookie(c.env));c.header('set-cookie',await endSignerIdentity(c.env,c.req.raw),{append:true})}return c.json({ok:true,result,...(hosted?{returnTo:'/signin'}:{})})})
+api.on(['PUT', 'DELETE'], '/api/sign/:token/attachments/:field', async c => {
+  sameOrigin(c.req.raw, c.env)
+  const context = await signingContext(c.env, c.req.param('token'), c.req.raw)
+  return c.json(await changeAttachment(c.env, context, c.req.param('field'), c.req.raw))
+})
+api.get('/api/sign/:token/attachments/:field', async c =>
+  signerAttachment(c.env, await signingContext(c.env, c.req.param('token'), c.req.raw), c.req.param('field')))
 api.get('/api/sign/:token/artifacts/:kind',async c=>signerArtifact(c.env,await signingContext(c.env,c.req.param('token'),c.req.raw),c.req.param('kind')))
 // DELIV-007: a party's completed copy, opened with a code sent to their own mailbox.
 api.get('/api/copy/:token',async c=>c.json(copyView(await copyContext(c.env,c.req.param('token'),c.req.raw))))

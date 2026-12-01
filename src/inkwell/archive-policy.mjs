@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { validDocumentRecord } from './document-record.mjs';
 import { validCommentRecords } from './comment-record.mjs';
 import { validSupplementRecord } from './supplement-record.mjs';
+import { attachmentKind, signedAttachments, validAttachmentRecord } from './attachment-record.mjs';
 import { stampEvidence } from './stamp-evidence.mjs';
 import { canonicalJson, sha256 } from '@runeditrun/rer/modules/portability';
 
@@ -17,7 +18,7 @@ import { canonicalJson, sha256 } from '@runeditrun/rer/modules/portability';
 // document custody travels. A restored member is a viewer until an owner or admin chooses.
 export default {
   product: 'signatures/inkwell',
-  excludeTables: ['agent_door_%','bs_%','iw_remote_read_cache','iw_remote_job_sources','iw_remote_read_windows','iw_remote_jobs','iw_remote_job_pages','iw_remote_limits','iw_remote_previews','iw_remote_preview_parts','iw_remote_imports','iw_microsoft_uploads','iw_google_reply_state','iw_agent_work_%','iw_hubspot_%','iw_salesforce_%','iw_bulk_%','iw_account_audit_context','iw_account_audit_redactions','iw_account_audit','iw_payments','iw_embed_%','iw_filing_rules','iw_filing_history','iw_filing_jobs','iw_provider_auth','iw_usage_notices','iw_usage_envelopes','iw_usage_policy','iw_usage_policy_history','iw_usage_sms','iw_envelope_folders','iw_envelope_folder_shares','iw_envelope_folder_events','iw_form_daily_counts','iw_form_submissions','iw_form_permissions','iw_form_permission_versions','iw_forms','iw_form_versions','iw_form_challenges','iw_api_key_permissions','iw_api_key_permission_versions','iw_api_key_warnings','iw_api_request_events','iw_policy_send_usage','iw_send_policy_scopes','iw_send_policy_scope_versions','iw_envelope_default_versions','iw_sms','iw_part11_identities','iw_part11_sessions','iw_part11_password_attempts','iw_part11_challenges','iw_exit_%','iw_pdf_uploads','iw_pdf_upload_parts','iw_blob_staging','iw_followup_capabilities', 'iw_followup_receipts', 'iw_api_keys', 'iw_template_revisions', 'iw_member_access', 'iw_import_retention_mail', 'iw_guards', 'iw_commands', 'iw_agents', 'iw_mail', 'iw_access_codes', 'iw_member_roles', 'iw_copy_links', 'iw_settings', 'iw_freeform_history', 'iw_freeform_policy', 'iw_member_marks', 'iw_shares', 'iw_template_shares', 'iw_contacts', 'iw_notices', 'iw_notice_posts', 'iw_notice_prefs', 'iw_notice_channels', 'iw_retention_purges', 'ik_d1_assertions', 'rer_mail_event_receipts', 'rer_mail_event_states'],
+  excludeTables: ['agent_door_%','bs_%','iw_remote_read_cache','iw_remote_job_sources','iw_remote_read_windows','iw_remote_jobs','iw_remote_job_pages','iw_remote_limits','iw_remote_previews','iw_remote_preview_parts','iw_remote_imports','iw_microsoft_uploads','iw_google_reply_state','iw_agent_work_%','iw_hubspot_%','iw_salesforce_%','iw_bulk_%','iw_account_audit_context','iw_account_audit_redactions','iw_account_audit','iw_payments','iw_embed_%','iw_filing_rules','iw_filing_history','iw_filing_jobs','iw_provider_auth','iw_usage_notices','iw_usage_envelopes','iw_usage_policy','iw_usage_policy_history','iw_usage_sms','iw_envelope_folders','iw_envelope_folder_shares','iw_envelope_folder_events','iw_form_daily_counts','iw_form_submissions','iw_form_permissions','iw_form_permission_versions','iw_forms','iw_form_versions','iw_form_challenges','iw_api_key_permissions','iw_api_key_permission_versions','iw_api_key_warnings','iw_api_request_events','iw_policy_send_usage','iw_send_policy_scopes','iw_send_policy_scope_versions','iw_envelope_default_versions','iw_sms','iw_part11_identities','iw_part11_sessions','iw_part11_password_attempts','iw_part11_challenges','iw_exit_%','iw_pdf_uploads','iw_pdf_upload_parts','iw_blob_staging','iw_signer_attachment_parts','iw_followup_capabilities', 'iw_followup_receipts', 'iw_api_keys', 'iw_template_revisions', 'iw_member_access', 'iw_import_retention_mail', 'iw_guards', 'iw_commands', 'iw_agents', 'iw_mail', 'iw_access_codes', 'iw_member_roles', 'iw_copy_links', 'iw_settings', 'iw_freeform_history', 'iw_freeform_policy', 'iw_member_marks', 'iw_shares', 'iw_template_shares', 'iw_contacts', 'iw_notices', 'iw_notice_posts', 'iw_notice_prefs', 'iw_notice_channels', 'iw_retention_purges', 'ik_d1_assertions', 'rer_mail_event_receipts', 'rer_mail_event_states'],
   // SIGNX-001: a signer's saved, unsigned entries stay behind like their codes and sessions; DELIV-005: so does the sealed link.
   secretColumns: { iw_signers: ['code_hash', 'session_hash', 'progress', 'link_sealed'] },
   requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'AUTH_ORIGIN', 'MAIL_PROVIDER', 'MAIL_FROM'],
@@ -32,12 +33,12 @@ export default {
       const source=table(name);if(!source)return;
       for(let offset=0;;offset+=2){const batch=(await db.prepare(`SELECT * FROM ${source}${where?' WHERE '+where:''} ORDER BY rowid LIMIT 2 OFFSET ?`).bind(...values,offset).all()).results;if(!batch.length)break;yield* batch;}
     }
-    async function fingerprint(name,where,values,expected,partColumn='part',dataColumn='data',base64Chunks=false) {
+    async function fingerprint(name,where,values,expected,partColumn='part',dataColumn='data',base64Chunks=false, expectedBytes) {
       const source=table(name);if(!source)return false;
-      const digest=createHash('sha256');let part=0;
+      const digest=createHash('sha256');let part=0, bytes=0;
       for(;;){const batch=(await db.prepare(`SELECT ${partColumn} AS part,${dataColumn} AS data FROM ${source} WHERE ${where} AND ${partColumn}>=? ORDER BY ${partColumn} LIMIT 4`).bind(...values,part).all()).results;if(!batch.length)break;
-       for(const row of batch){if(row.part!==part++)return false;digest.update(base64Chunks?Buffer.from(row.data,'base64'):new Uint8Array(row.data));}}
-      return part>0&&digest.digest('hex')===expected;
+       for(const row of batch){if(row.part!==part++)return false;const chunk=base64Chunks?Buffer.from(row.data,'base64'):new Uint8Array(row.data);bytes+=chunk.length;digest.update(chunk);}}
+      return part>0&&(expectedBytes===undefined||bytes===expectedBytes)&&digest.digest('hex')===expected;
     }
     for await(const row of rows('iw_envelopes')) {
       const e=JSON.parse(row.data);
@@ -55,6 +56,15 @@ export default {
         const {hash,...body}=event;if(body.previousHash!==previousHash||hash!==await sha256(canonicalJson(body)))return false;previousHash=hash;
       }
       if(index!==e.events.length)return false;
+      if (!await validAttachmentRecord(e, canonicalJson, sha256)) return false;
+      const attachments = signedAttachments(e);
+      const kinds = new Set(attachments.map(file => attachmentKind(file.field)));
+      for (const file of attachments) {
+        if (!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,attachmentKind(file.field)],file.sha256,'part','data',false,file.bytes)) return false;
+      }
+      for await (const blob of rows('iw_blobs',"envelope_id=? AND kind GLOB 'attachment-*' AND part=0",[e.id])) {
+        if (!kinds.has(blob.kind)) return false;
+      }
       const artifacts=[['original',e.originalSha256],['signed',e.signedSha256],['certificate',e.certificateSha256],...(e.supplements??[]).map(s=>[`supplement-${s.id}`,s.sha256]),...(e.documents??[]).flatMap((d,i)=>[[`document-${i}`,d.sha256],[`executed-${i}`,d.signedSha256]]),...e.signers.flatMap((s,i)=>[...(s.paper?[['paper-'+i,s.paper.sha256]]:[]),...(s.adoption?.sha256?[['mark-'+i,s.adoption.sha256]]:[]),...(s.initialsAdoption?.sha256?[['initials-'+i,s.initialsAdoption.sha256]]:[])])];
       for(const [kind,hash] of artifacts){if(!hash){if(kind==='original'||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
     }

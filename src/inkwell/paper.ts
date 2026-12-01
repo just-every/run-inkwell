@@ -1,3 +1,4 @@
+import { clearPlaceAttachments } from './signer-attachments'
 import { requireSupplements } from './supplements'
 import { active, appendEvent, currentSigners, insist, now, sha256, text, type Env } from './model'
 import { commandWrite, commitEnvelope, getEnvelope } from './storage'
@@ -23,6 +24,8 @@ export async function uploadPaper(env: Env, context: SigningContext, request: Re
   insist(currentSigners(before).includes(index), 'This invitation is waiting for an earlier signer, or you have already signed.', 409)
   accessGate(context)
   disclosureGate(signer, 'uploading a paper signature', context.envelope.consumerDisclosure)
+  insist(!before.fields.some(field => field.signer === index && field.type === 'attachment' && (field.required !== false || field.requiredWhen)),
+    'Sign electronically to supply the required attachments.', 409)
   requireSupplements(before, index, context.recipient.member)
   insist(signer.paper?.status !== 'pending', 'Your paper signature is already waiting for the sender’s review.', 409)
   const mediaType = request.headers.get('content-type')?.split(';')[0].trim() ?? ''
@@ -36,6 +39,7 @@ export async function uploadPaper(env: Env, context: SigningContext, request: Re
   await commitEnvelope(env, before, after, null, [
     env.DB.prepare('DELETE FROM iw_blobs WHERE envelope_id=? AND kind=?').bind(after.id, paperKind(index)),
     ...blobWrites(env.DB, after.id, paperKind(index), bytes),
+    clearPlaceAttachments(env, after.id, index),
     ...(sender && !mailSuppressed(env) ? [noticeWrite(env.DB, after, index, sender.email, `Paper signature to review: ${after.title}`, `${sender.display_name},\n\n${signer.name} signed ${after.title} on paper and uploaded ${pages} page(s).\nOpen the envelope in Inkwell to accept or reject the upload.`)] : []),
   ], [{ sql: 'EXISTS(SELECT 1 FROM iw_signers WHERE envelope_id=? AND signer=? AND session_hash=? AND session_expires>?)', values: [after.id, context.recipient.row, context.recipient.session_hash, Date.now()] }])
   await readBlob(env.DB, after.id, paperKind(index), fingerprint)

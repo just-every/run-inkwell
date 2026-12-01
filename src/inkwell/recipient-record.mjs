@@ -10,7 +10,7 @@ export async function validRecipientRecord(e, canonical, sha256) {
    if(s.role && !['signer','witness','form_filler'].includes(s.role) && (s.signedAt||fields.length||s.values||s.adoption||s.paper))return false;
    if(s.unresolvedIdentity && (s.name||s.email||s.signedAt||s.completedAt))return false;
    if (s.role==='approver' && (s.signedAt||fields.length||s.values)) return false;
-   if (s.role==='form_filler' && (s.signedAt||fields.some(f=>['signature','initials','stamp'].includes(f.type)))) return false;
+   if (s.role==='form_filler' && (s.signedAt||fields.some(f=>['signature','initials','stamp','attachment'].includes(f.type)))) return false;
    if (s.completedAt && !['needs_to_view','certified_delivery'].includes(s.role)) {
     const event=e.events.findLast(v=>v.detail.signer===i&&v.action===({approver:'recipient.approved',form_filler:'recipient.filled',specify_recipients:'recipient.specified',editor:'recipient.edited'}[s.role]));
     if(!event||event.at!==s.completedAt||event.detail.consent!==true||event.detail.role!==s.role||event.detail.email!==s.email) return false;

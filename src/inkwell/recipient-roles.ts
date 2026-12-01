@@ -32,7 +32,7 @@ export function validateRoleFields(signers: Signer[], fields: Field[]) {
   for (const [i, s] of signers.entries()) {
     const own = fields.filter(f => f.signer === i)
     if (s.role && !['signer','form_filler','witness'].includes(s.role)) insist(own.length === 0, 'This recipient acts without signing or filling fields.')
-    if (s.role === 'form_filler') insist(own.length > 0 && own.every(f => !['signature', 'initials', 'stamp'].includes(f.type)), 'A form filler needs business fields and cannot sign or adopt a mark.')
+    if (s.role === 'form_filler') insist(own.length > 0 && own.every(f => !['signature', 'initials', 'stamp', 'attachment'].includes(f.type)), 'A form filler needs business fields and cannot sign or adopt a mark.')
   }
 }
 

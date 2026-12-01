@@ -23,6 +23,7 @@ export async function saveProgress(env: Env, context: SigningContext, input: Rec
     const field = fields.find(candidate => candidate.id === id)
     insist(field, 'Save only the fields assigned to you.')
     insist(typeof value === 'string' && value.length <= (field.type === 'stamp' ? MAX_STAMP_VALUE : 500) && !/[\r\n\t]/.test(value), field.type === 'stamp' ? `Upload a stamp of at most 512 KiB for ${field.label}.` : `${field.label} must be one line of at most 500 characters.`)
+    if (field.type === 'attachment') continue // The upload route owns this entry.
     if (field.type === 'stamp') validateBusinessValue(field, value)
     if (value.trim() || field.prefill) values[id] = value
   }

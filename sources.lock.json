@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
   },
   "components": [
     {
@@ -718,6 +718,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_signer_attachments.sql": {
+      "sha256": "79124ce96488be5da6105e9bd06be2f39acc95219686bdec3b1a528f5657e43a",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1901,7 +1905,7 @@
       "executable": false
     },
     "src/inkwell/api.ts": {
-      "sha256": "1d7fb5732a17c06845a6dd8a67fe6ced3959f3cb650c26a4eef147e1b32f72c7",
+      "sha256": "1177a425a0a0bcda47f5b5f978f2bb87bdddbb5b8cce1ef96b0b3e8dd85b461c",
       "executable": false
     },
     "src/inkwell/archive-ordering.ts": {
@@ -1913,7 +1917,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "c4134c4a4efc5aa2639a72a2b9b51f4ab0200597a95cee53f4bb246911becbf7",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -1924,12 +1928,24 @@
       "sha256": "58d308a09e5c7f06e44d525817309b57178dc4a7a7e9eda996306b0699e46380",
       "executable": false
     },
+    "src/inkwell/attachment-file.ts": {
+      "sha256": "8b1de1b4d84750d6bae7eed8b8b04b5da3ba23cb1a5a6b6c7c137f8d1e163074",
+      "executable": false
+    },
+    "src/inkwell/attachment-record.d.mts": {
+      "sha256": "a935b0fcea92db05a6eeca0788d0be0312f1dae756803153bcce2cbd883ebb65",
+      "executable": false
+    },
+    "src/inkwell/attachment-record.mjs": {
+      "sha256": "86fce502b733584bb1349aecad64d501a0387d299a50da832abcecd55e139185",
+      "executable": false
+    },
     "src/inkwell/blobs.ts": {
-      "sha256": "e555c892905a35228a7f7626751f7fdfa4df9709d4d18860f509d878cd13e0c1",
+      "sha256": "4a2efe380a865ad923c6928778f4075848063d49eca850233690aa6a17a1c30a",
       "executable": false
     },
     "src/inkwell/body.ts": {
-      "sha256": "a46a6b27132c2b9d4a03da7b2220c57e68135aa9a624b42250551450517bdba0",
+      "sha256": "21313021b32eb73491ee3f90b1b8a6e9b0cf6f3eefdc9b9d68b2449500fdaac3",
       "executable": false
     },
     "src/inkwell/bounces.ts": {
@@ -1945,7 +1961,7 @@
       "executable": false
     },
     "src/inkwell/business-fields.ts": {
-      "sha256": "0f253f6c28aac51ef7276e876c031d5fc5418b173225a5c47d0c49ddb8b50bf1",
+      "sha256": "c64b090ef3bec595aa0503d7bbbda61dca2c311c83fc5d26450ad68e9297eb5d",
       "executable": false
     },
     "src/inkwell/certificate.ts": {
@@ -2029,7 +2045,7 @@
       "executable": false
     },
     "src/inkwell/delegation-record.mjs": {
-      "sha256": "e836444de5acbe5945fac5ec324a3966733d2461a709b7fb527f71af2a6ed4a2",
+      "sha256": "b07525c302b8eb3acf90b2f71b14e00306e39b1474ee4c48818fa0df7b7b1aa4",
       "executable": false
     },
     "src/inkwell/delivery-reconciliation.ts": {
@@ -2137,7 +2153,7 @@
       "executable": false
     },
     "src/inkwell/field-rules.ts": {
-      "sha256": "c09325252de2209cde3ccfd9681735413440065e0e88c9a0e769d12db265bba6",
+      "sha256": "b06b79f7f9fb73f8edb85d95eff28a8474fb921f64918fa8ed0750a4adbaea7d",
       "executable": false
     },
     "src/inkwell/filing-provider.ts": {
@@ -2337,7 +2353,7 @@
       "executable": false
     },
     "src/inkwell/model.ts": {
-      "sha256": "8450e4ea83903307aa7e57dd4b42b9b3be2dc7dbcd88413d737595ff22433a75",
+      "sha256": "aada849f8f4b74aa43fd888fe016299151e3d25291c5de76ec282f04df459a46",
       "executable": false
     },
     "src/inkwell/notice-reconciliation.ts": {
@@ -2353,7 +2369,7 @@
       "executable": false
     },
     "src/inkwell/paper.ts": {
-      "sha256": "03a613ed89be8420d766b68a30ff969d8bf3a544b2e3bb281abf99a3ac58160d",
+      "sha256": "c6abf448ad041e6fee1184b100bf602a84e62df4769fbb0c03efe964645f3bf7",
       "executable": false
     },
     "src/inkwell/part11-record.d.mts": {
@@ -2409,11 +2425,11 @@
       "executable": false
     },
     "src/inkwell/prefill.ts": {
-      "sha256": "7c59057841d175cdb7a1b472d3a8e5b3cb01b881694734ebd45b2e6d5ffb2803",
+      "sha256": "51ad028236a0b21d27fdb3132e87d189c652882a2cfca62b47c466b2cb5d9bc8",
       "executable": false
     },
     "src/inkwell/progress.ts": {
-      "sha256": "9da319d86b6eb66e95bfd6ea98c6ff9f5b1f28794685f9a8a282cde0e7bfc3d2",
+      "sha256": "26763f0261d36625c568afa4c13a444bb7f2525cdb50bbf0ca6334ba51538d00",
       "executable": false
     },
     "src/inkwell/provider-auth.ts": {
@@ -2445,11 +2461,11 @@
       "executable": false
     },
     "src/inkwell/recipient-record.mjs": {
-      "sha256": "2ad35c19853f4b2ef73c42fb8328dd6467c98d557589600eb57cc0270800fef7",
+      "sha256": "09985152ae7a7c47e70410967bd383bc2ea963bd1554770c99e79a65afbbbe5b",
       "executable": false
     },
     "src/inkwell/recipient-roles.ts": {
-      "sha256": "ecde686a35462112d787c81f7e77faef30da14c9eeef7581ff983cacf427d712",
+      "sha256": "28a111d25045846c9285a8a8cbc3608f33617b30fa0183c260cf14062b771807",
       "executable": false
     },
     "src/inkwell/recipient-view-record.d.mts": {
@@ -2576,6 +2592,10 @@
       "sha256": "571ca24677ec91e431d4c8035e71a80d2d10dfdeb8308324fabb5c918fb823ef",
       "executable": false
     },
+    "src/inkwell/signer-attachments.ts": {
+      "sha256": "c39208557c8c81cce8ce5d8644160e39b82351c80983b1e60871eb6ca0b6f9c0",
+      "executable": false
+    },
     "src/inkwell/signing-auth.ts": {
       "sha256": "13e45f1acc50a6136ededa80c00619d5ac1b99f09cde705ed553f8e28fc7b3c3",
       "executable": false
@@ -2585,7 +2605,7 @@
       "executable": false
     },
     "src/inkwell/signing.ts": {
-      "sha256": "ab50388f7a5f9a3798bd7d25b9f89e125720160b29337e59d9ec9ff28979ec66",
+      "sha256": "5adae438df9576255bac5b922457d3b55d0f5ba599ff76469e81aa1f87178015",
       "executable": false
     },
     "src/inkwell/sms-record.d.mts": {
@@ -5769,7 +5789,7 @@
       "executable": false
     },
     "src/ui/recipient-delegation.tsx": {
-      "sha256": "89e69c1fab281f3bfdf8a99e001ff2c0c07eee8f401156a937ff946d109b6971",
+      "sha256": "e488ff7fa6f08098b457d3e96527b09c389ce68799116e2606ca37556894f93b",
       "executable": false
     },
     "src/ui/recipient-role-controls.tsx": {
@@ -6226,6 +6246,10 @@
     },
     "tests/send-policies.test.mjs": {
       "sha256": "cf2ea20139e0fac0ea9b1816749f63d2127d549f6fe503063c28a87fbff2a3cf",
+      "executable": false
+    },
+    "tests/signer-attachments.test.mjs": {
+      "sha256": "a43437cf6e9456cc65f5e895488216ab7fc57f834bce7de958912e2b6a415c93",
       "executable": false
     },
     "tests/supplements.test.mjs": {

@@ -62,7 +62,7 @@ export function RecipientDelegation({ base, role, targets, fields, sourceURL, ca
       const target = targets[field.signer]
       if (!target || canonicalPages?.[field.page] === undefined || target.visiblePages && !target.visiblePages.includes(field.page)) return 'Place fields only on documents visible to both you and the chosen recipient.'
       if (target.role === 'approver' || target.role === 'specify_recipients' || target.role === 'editor' || target.role === 'needs_to_view' || target.role === 'certified_delivery') return 'This recipient action does not accept document fields.'
-      if (target.role === 'form_filler' && ['signature', 'initials', 'stamp'].includes(field.type)) return 'A form filler can complete business fields, without a signature, initials or stamp.'
+      if (target.role === 'form_filler' && ['signature', 'initials', 'stamp', 'attachment'].includes(field.type)) return 'A form filler can complete business fields, without a signature, initials or stamp.'
     }
     return ''
   }

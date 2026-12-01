@@ -59,14 +59,15 @@ export function normalizeFieldSchema(value: unknown): Field[] {
       } else insist(f.minimum === undefined && f.maximum === undefined, `Only checkbox groups have selection bounds: ${field.label}.`)
     } else insist(f.options === undefined && f.minimum === undefined && f.maximum === undefined, `Only choice fields have options or selection bounds: ${field.label}.`)
     if (f.pattern !== undefined) {
-      insist(typeof f.pattern === 'string' && Object.hasOwn(patterns, f.pattern) && !generatedField(field) && !choiceField(field) && !['checkbox', 'number', 'stamp'].includes(field.type), `Choose a text validation pattern for ${field.label}.`)
+      insist(typeof f.pattern === 'string' && Object.hasOwn(patterns, f.pattern) && !generatedField(field) && !choiceField(field) && !['checkbox', 'number', 'stamp', 'attachment'].includes(field.type), `Choose a text validation pattern for ${field.label}.`)
       field.pattern = f.pattern
     }
-    if (f.masked !== undefined) { insist(typeof f.masked === 'boolean' && !generatedField(field) && !choiceField(field) && field.type !== 'checkbox', 'Mask only business-data fields.'); field.masked = f.masked }
+    if (f.masked !== undefined) { insist(typeof f.masked === 'boolean' && !generatedField(field) && !choiceField(field) && !['checkbox', 'attachment'].includes(field.type), 'Mask only business-data fields.'); field.masked = f.masked }
     normalizePrefill(field, f)
     if (field.prefill) validateBusinessValue(field, field.prefill.value)
     return field
   })
+  insist(fields.filter(field => field.type === 'attachment').length <= 20, 'Place at most 20 attachment upload fields.')
   const byId = new Map(fields.map(field => [field.id, field]))
   for (const field of fields) {
     const reference = (id: string) => {
@@ -74,7 +75,7 @@ export function normalizeFieldSchema(value: unknown): Field[] {
       insist(target, `${field.label} refers to an unknown field: ${id}.`)
       insist(target.id !== field.id, `${field.label} cannot refer to itself.`)
       insist(target.signer === field.signer, `${field.label} can only refer to the same signer's fields.`)
-      insist(!markField(target), `${field.label} cannot refer to a signature field.`)
+      insist(!markField(target) && target.type !== 'attachment', `${field.label} cannot refer to a signature field.`)
       return target
     }
     for (const condition of [field.condition, field.requiredWhen]) if (condition) {

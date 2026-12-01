@@ -6,6 +6,10 @@ import { insist, object, type Field } from './model'
  * A source is a caller-reported label, not a provider verification. Existing document access gates protect it. */
 export function normalizePrefill(field: Field, raw: Field) {
   insist(raw.readOnly === undefined || typeof raw.readOnly === 'boolean', 'Read-only must be true or false.')
+  if (field.type === 'attachment') {
+    insist(raw.prefill === undefined && !raw.readOnly, 'The signer supplies the attachment.')
+    return
+  }
   if (raw.prefill !== undefined) {
     insist(!generatedField(field) && !field.calculation, 'Signatures, initials, date signed and calculated fields cannot be prefilled.')
     const prefill = object(raw.prefill)
