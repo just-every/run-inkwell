@@ -52,6 +52,11 @@ document stops preparation and names the tag. Review the generated PDF and
 approve it as you would any draft. Signing uses the frozen PDF and its
 fingerprint. To change the merged content, generate a new draft.
 
+In **Settings → HubSpot → Prepare from a CRM record**, choose a Word template.
+Map a property from the selected record to a Word tag using **Add CRM field
+mapping**. Supply line items and flags in **Word merge values (JSON)**.
+Prepare the CRM draft, then review the PDF before approving it.
+
 The installation needs a private Word converter. [Configure Word conversion](deploy.md#word-conversion).
 
 ## Edit a draft and add messages

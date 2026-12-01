@@ -173,7 +173,12 @@ export async function updateTemplate(env: Env, context: CommandContext, input: R
   const moving = input.folderId !== undefined && (input.folderId || null) !== row.folder_id
   if (moving) await loadTemplate(env, context.actor, before.id, 'manage')
   const folder = moving ? await targetFolder(env, context.actor, input.folderId) : row.folder_id, result = { id: after.id, version: after.version }
-  await atomic(env.DB, [roleGuard(context.actor), ...(review?.guards ?? []), { sql: 'EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)', values: [before.id, JSON.stringify(before)] }], [env.DB.prepare('UPDATE iw_templates SET data=?,folder_id=? WHERE id=?').bind(JSON.stringify(after), folder, after.id), ...(before.word && !wordBytes ? [] : [env.DB.prepare('DELETE FROM iw_template_blobs WHERE template_id=?').bind(after.id), ...(wordBytes ? await samplePdfWrites(env, after.id, bytes) : blobInserts(env, after.id, bytes))]), ...(wordBytes ? await wordTemplateWrites(env, after.id, wordBytes) : []), env.DB.prepare('DELETE FROM iw_template_document_blobs WHERE template_id=?').bind(after.id),...await templateDocumentWrites(env,after.id,originals),...consumedUploadWrites(env,input), commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)])
+  const edit = visibleSql(context.actor, 'edit')
+  const currentTemplate: Guard = {
+    sql: `EXISTS(SELECT 1 FROM iw_templates t WHERE t.id=? AND t.data=? AND t.folder_id IS ? AND ${edit.sql.replaceAll('?1', '?')})`,
+    values: [before.id, row.data, row.folder_id, ...Array.from(edit.sql.matchAll(/\?1/g), () => context.actor.id)],
+  }
+  await atomic(env.DB, [roleGuard(context.actor), ...(review?.guards ?? []), currentTemplate], [env.DB.prepare('UPDATE iw_templates SET data=?,folder_id=? WHERE id=?').bind(JSON.stringify(after), folder, after.id), ...(before.word && !wordBytes ? [] : [env.DB.prepare('DELETE FROM iw_template_blobs WHERE template_id=?').bind(after.id), ...(wordBytes ? await samplePdfWrites(env, after.id, bytes) : blobInserts(env, after.id, bytes))]), ...(wordBytes ? await wordTemplateWrites(env, after.id, wordBytes) : []), env.DB.prepare('DELETE FROM iw_template_document_blobs WHERE template_id=?').bind(after.id),...await templateDocumentWrites(env,after.id,originals),...consumedUploadWrites(env,input), commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)])
   return result
 }
 

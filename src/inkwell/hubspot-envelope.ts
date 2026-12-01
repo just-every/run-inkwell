@@ -29,7 +29,7 @@ export async function prepareHubspotEnvelope(env:Env,context:CommandContext,inpu
   const previous=await previousCommand(env.DB,actor.id,context.commandId,context.fingerprint);if(previous)return previous
   insist(input.recordType==='deals'||input.recordType==='contacts','Choose a deal or contact.')
   const type=input.recordType,record=recordId(input.recordId),templateId=text(input.templateId,'a template ID'),mappings=mappingsOf(input.mappings??[])
-  const {template}=await loadTemplate(env,actor,templateId,'use')
+  const {template,row}=await loadTemplate(env,actor,templateId,'use')
   insist(template.word || (input.merge === undefined && input.mergeMappings === undefined), 'Merge values require a Word template.')
   insist(!template.word || !input.send, 'Prepare a draft and review the generated PDF before sending a Word template.', 409)
   const mergeMappings: HubspotMergeMapping[] = mappingsOf(input.mergeMappings ?? []).map(({ field, object, property, readOnly }) => {
@@ -57,6 +57,7 @@ export async function prepareHubspotEnvelope(env:Env,context:CommandContext,inpu
   })) } : undefined
   const scope={version:1,accountId:credential.accountId,recordType:type,recordId:record,...(contactId?{contactId}:{}),templateId,mappings,...(mergeMappings.length ? {mergeMappings} : {}),writeback:{properties:['inkwell_status','inkwell_envelope_id','inkwell_completed_at','inkwell_signed_sha256','inkwell_key_fields','inkwell_custom_fields'],timelineNote:true,executedPdf:true}}
   const guards:Guard[]=[...(context.guards??[]),roleGuard(actor,['owner','admin']),await hubspotPreparationGuard(env,credential)]
+  if (template.word) guards.push({ sql: 'EXISTS(SELECT 1 FROM iw_templates WHERE id=? AND data=?)', values: [templateId, row.data] })
   if(input.send)await atomic(env.DB,guards,[env.DB.prepare('INSERT INTO iw_hubspot_send_bindings(id,credential_version,account_id,principal,member_version,member_role) VALUES(?,?,?,?,?,?)').bind(binding,credential.version,credential.accountId,actor.id,actor.version,actor.role)])
   return useTemplate(env,{...context,guards,crm:{
     ...(input.send?{origin:{source:'integration' as const,principal:actor.id,credential:{kind:'hubspot' as const,id:binding}}}:{}),

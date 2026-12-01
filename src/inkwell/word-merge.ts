@@ -24,11 +24,12 @@ export function wordSource(value: unknown) {
 
 const dollars = (cents: number) => usd.format(cents / 100)
 
-function pricing(data: Record<string, unknown>) {
-  const rows = data.lineItems
+function pricing(rows: unknown) {
+  insist(rows !== undefined && rows !== null, 'Missing required Word merge value: lineItems.')
   insist(Array.isArray(rows) && rows.length <= MAX_ROWS, 'Provide up to 100 lineItems for usdTotal.')
   let total = 0
-  const items = rows.map((value, index) => {
+  const items = new Map<Record<string, unknown>, { unitPriceUsd: string; lineTotalUsd: string }>()
+  rows.forEach((value, index) => {
     const row = object(value), { quantity, unitPriceCents } = row
     insist(typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity >= 0, `Provide a whole-number quantity for lineItems row ${index + 1}.`)
     insist(typeof unitPriceCents === 'number' && Number.isSafeInteger(unitPriceCents) && unitPriceCents >= 0 && unitPriceCents <= MAX_CENTS, `Provide whole USD cents in unitPriceCents for lineItems row ${index + 1}.`)
@@ -36,14 +37,14 @@ function pricing(data: Record<string, unknown>) {
     total += subtotal
     // Bound cent values below the point at which converting to decimal dollars can round a cent away.
     insist(total <= MAX_CENTS, 'The USD total is too large.')
-    return { ...row, unitPriceUsd: dollars(unitPriceCents), lineTotalUsd: dollars(subtotal) }
+    items.set(row, { unitPriceUsd: dollars(unitPriceCents), lineTotalUsd: dollars(subtotal) })
   })
-  return { ...data, lineItems: items, usdTotal: dollars(total) }
+  return { items, usdTotal: dollars(total) }
 }
 
 export function mergeWord(bytes: Uint8Array, value: unknown) {
-  let data = object(value ?? {})
-  let usePricing = false
+  const data = object(value ?? {})
+  let prices: ReturnType<typeof pricing> | undefined
   let message: string | undefined
   let work = 0, inserted = 0
   try {
@@ -69,11 +70,20 @@ export function mergeWord(bytes: Uint8Array, value: unknown) {
       parser(raw) {
         const name = raw.trim()
         insist(identifier.test(name), 'Use simple names in Word merge tags.')
-        if (['usdTotal', 'unitPriceUsd', 'lineTotalUsd'].includes(name)) usePricing = true
         return {
           get(scope, context) {
-            const refuse = (reason: string) => { message = reason; throw new Refusal(reason) }
+            const refuse = (reason: string) => { message ??= reason; throw new Refusal(reason) }
             if (++work > 15_000) refuse('The Word template expands to too many values.')
+            if (name === 'usdTotal' || name === 'unitPriceUsd' || name === 'lineTotalUsd') {
+              if (context.meta.part.module) return refuse('Use calculated Word prices as text fields.')
+              try { prices ??= pricing(data.lineItems) }
+              catch (error) { if (error instanceof Refusal) message ??= error.message; throw error }
+              if (name === 'usdTotal') return prices.usdTotal
+              const amount = prices.items.get(scope)?.[name]
+              if (amount !== undefined) return amount
+              if (context.num === 0) return refuse(`Use ${name} inside a lineItems row.`)
+              return undefined
+            }
             const field: unknown = scope && typeof scope === 'object' && Object.hasOwn(scope, name) ? scope[name] : undefined
             const section = context.meta.part.module === 'loop'
             if (field === undefined || field === null || (typeof field === 'string' && !field.trim())) {
@@ -91,13 +101,12 @@ export function mergeWord(bytes: Uint8Array, value: unknown) {
               if (inserted > MAX_PACKAGE / 8) refuse('The Word template expands to too much text.')
               return field
             }
-            if (typeof field === 'number' || typeof field === 'boolean') return String(field)
+            if (typeof field === 'number' && Number.isFinite(field) || typeof field === 'boolean') return String(field)
             return refuse(`Provide a plain text, number or boolean value for ${name}.`)
           },
         }
       },
     })
-    if (usePricing) data = pricing(data)
     doc.render(data)
     const rendered = doc.getZip().generate({ type: 'uint8array', compression: 'DEFLATE' })
     insist(rendered.length <= MAX_PACKAGE, 'The generated Word document is too large.')
