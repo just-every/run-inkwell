@@ -543,6 +543,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0090_bulk_preview_revision.sql",
+      "sha256": "a8fe65d93485b506a39fe7fc140b8272b369c3bcb54b346947aa936f7f618c86",
+      "sql": "ALTER TABLE iw_bulk_batches ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0090_chest_filing.sql",
       "sha256": "a473a68bdc0140f0639e30e69057fd91e58fc79438c811ef3f500fb36b3d3723",
       "sql": "CREATE TABLE iw_filing_rules_chest (\n template_id TEXT NOT NULL REFERENCES iw_templates(id) ON DELETE CASCADE,\n provider TEXT NOT NULL CHECK(provider IN ('box','dropbox','google','sharepoint','chest')),\n folder TEXT NOT NULL, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),\n version INTEGER NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL,\n folder_ref TEXT,\n PRIMARY KEY(template_id,provider)\n);\nINSERT INTO iw_filing_rules_chest SELECT template_id,provider,folder,enabled,version,actor,at,folder_ref FROM iw_filing_rules;\nDROP TABLE iw_filing_rules;\nALTER TABLE iw_filing_rules_chest RENAME TO iw_filing_rules;\n"

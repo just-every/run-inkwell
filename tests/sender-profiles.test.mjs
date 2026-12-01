@@ -90,7 +90,10 @@ test('ADMIN-008: assigned profiles enforce preparation, explicit bulk approval a
       assert.equal(response.status,200)
       return (await response.json()).id
     }
-    const approve = (id,cookie=sender,status=200) => h.post(`${bulkPath}/${id}/approve`,{eligible:true},cookie,status)
+    const approve = async (id,cookie=sender,status=200) => {
+      const {value:{revision}} = await h.send(`${bulkPath}/${id}`,undefined,cookie)
+      return h.post(`${bulkPath}/${id}/approve`,{eligible:true,revision},cookie,status)
+    }
     const process = async id => (await h.post(`${bulkPath}/${id}/process`,{},sender)).value
     const batch = async id => (await h.send(`${bulkPath}/${id}`,undefined,sender)).value
     const partial = await preview(sender,'Field batch',Array.from({length:7},(_,i)=>`partial.${i}@clients.example`))

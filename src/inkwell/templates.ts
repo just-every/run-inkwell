@@ -31,7 +31,7 @@ import { accessCodeWrites, draftDetail, readDraft } from './drafts'
 import { chooseReminders } from './reminders'
 import { maxExpiryDays } from './expiry'
 import type { CommandContext } from './envelopes'
-import { accessContext, folderAccess, sharesOf, visibleSql, type TemplateAccess, type TemplateRow } from './template-shares'
+import { accessContext, folderAccess, sharesOf, templateUseGuard, visibleSql, type TemplateAccess, type TemplateRow } from './template-shares'
 import { supplementDefinition, supplementsFromEnvelope, supplementsFromTemplate, templateSupplementWrites, type TemplateSupplementArtifact } from './template-supplements'
 
 /** A role is a place in the routing order with no person yet; `accessCode` says the sender gives that person a code. */
@@ -314,7 +314,7 @@ const base64 = (bytes: Uint8Array) => { let binary = ''; for (let i = 0; i < byt
 /** `template.use`: one person per role, in the template's order; everything else comes from the template. The envelope is
  * a draft validated by the same rules as one prepared by hand, and records the template it came from. */
 export async function useTemplate(env: Env, context: CommandContext, input: Record<string, unknown>, release=false, preview=false) {
-  const { template } = await loadTemplate(env, context.actor, text(input.id, 'a template ID'), 'use')
+  const { template, row } = await loadTemplate(env, context.actor, text(input.id, 'a template ID'), 'use')
   insist(input.expectedVersion === undefined || input.expectedVersion === versionOf(template), 'The template version changed. Review the approved template again.', 409)
   insist(!template.word || !release, 'Prepare a draft and review the generated PDF before sending a Word template.', 409)
   insist(template.word || input.merge === undefined, 'Merge values require a Word template.')
@@ -348,8 +348,7 @@ export async function useTemplate(env: Env, context: CommandContext, input: Reco
   if(context.form){Object.assign(envelope,{formSubmission:context.form.submission,...(context.form.origin?{sendOrigin:context.form.origin}:{sendHold:{at:createdAt}})})}
   await appendEvent(envelope, 'envelope.prepared', apiCommandActor(context.actor), { ...draftDetail(draft), ...(context.actor.testMode?{testMode:true}:{}),...(context.bulk?{bulkBatch:envelope.bulkBatch}:{}), ...(context.form?{formSubmission:context.form.submission,sendOrigin:context.form.origin??null}:{}), ...(envelope.part11?{part11:envelope.part11}:{}), ...(envelope.supplements ? { supplements: envelope.supplements } : {}), template: { ...from, roles: template.roles.map(r => r.role) } })
   const result = { id: envelope.id, template: template.id }
-  const visible=visibleSql(context.actor),repeated=visible.sql.match(/\?1/g)?.length??0
-  const guards:Guard[]=[{sql:`EXISTS(SELECT 1 FROM iw_templates t WHERE t.id=? AND t.data=? AND ${visible.sql.replaceAll('?1','?')})`,values:[template.id,JSON.stringify(template),...(repeated?Array.from({length:repeated},()=>context.actor.id):visible.values)]}]
+  const guards = [templateUseGuard(context.actor, template.id, row.data)]
   if (branding) guards.push(branding.guard)
   const writes=[...(context.crm?await context.crm.writes(envelope):[]),...(context.bulk?context.bulk.writes(envelope):[]),...(context.form?await context.form.writes(envelope):[]),...await stagedBlobWrites(env,envelope.id,'original',preparedBytes),...(testDocuments?(await Promise.all(testDocuments.map((b,i)=>stagedBlobWrites(env,envelope.id,`document-${i}`,b)))).flat():(template.documents??[]).map((_,i)=>env.DB.prepare('INSERT INTO iw_blobs(envelope_id,kind,part,data) SELECT ?,?,part,data FROM iw_template_document_blobs WHERE template_id=? AND document=?').bind(envelope.id,`document-${i}`,template.id,i))),...artifacts.flatMap(a=>blobWrites(env.DB,envelope.id,`supplement-${a.supplement.id}`,a.bytes)),...await accessCodeWrites(env,envelope.id,accessCodes)]
   if (context.preparedWrites) writes.push(...await context.preparedWrites(envelope))
