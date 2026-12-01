@@ -105,6 +105,7 @@ test('DELIV-001: through the Resend fake, a sent invitation moves to delivered a
   const unresolved=(await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).value
   assert.equal(unresolved.unresolvedMessages,2);assert.deepEqual(unresolved.changes,[],'uncertain sends and missing receipts never become delivery proof')
   const codeMessage=h.attempted().find(m=>m.to.includes(other)&&m.subject.startsWith(verificationCodeSubject))
+  assert.ok(codeMessage?.text.startsWith(`${verificationCodeSubject} is `), 'email uses the same installation name throughout')
   await h.db.prepare("INSERT INTO rer_mail_event_states(provider,tenant_id,event_namespace,provider_message_id,recipient,status,occurred_at,event_id,terminal) VALUES('resend','inkwell','resend-webhook',?,?,'delivered',?,'synthetic-inkwell-54',1)").bind(codeMessage.id,other,Date.now()).run()
   assert.equal((await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).status,409,'unsupported delivery states remain unresolved rather than being blessed or removed')
   assert.equal((await messages(h, uncertainId)).find(m => m.kind === 'code').status, 'sent')

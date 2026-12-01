@@ -58,7 +58,7 @@ test('Harbour & Vine configures expiry, prepares venue-labelled bookings and exp
       await restored.post('/api/inkwell/archive/restore', { archive: backup.value })
       const original = await read(selected)
       const booking = await read(selected, restored)
-      for (const field of ['customFields', 'subject', 'message', 'expiresAt', 'fields', 'sha256']) {
+      for (const field of ['customFields', 'subject', 'message', 'expiresAt', 'fields', 'originalSha256']) {
         assert.deepEqual(booking[field], original[field], field)
       }
       const templates = (await restored.send('/api/inkwell/templates', undefined, restored.owner)).value.templates
@@ -67,6 +67,8 @@ test('Harbour & Vine configures expiry, prepares venue-labelled bookings and exp
       assert.deepEqual(restoredTemplate.customFields, customFields)
       assert.equal(restoredTemplate.subject, subject)
       assert.equal(restoredTemplate.message, message)
+      const destinationDefaults = await restored.send('/api/inkwell/envelope-defaults', undefined, restored.owner)
+      assert.deepEqual(destinationDefaults.value.defaults, before)
       const again = await restored.send('/api/inkwell/archive', undefined, restored.owner)
       assert.equal(again.status, 200)
       const closing = archive => JSON.parse(archive.ndjson.trim().split('\n').at(-1)).contentHash

@@ -13,13 +13,15 @@ checkout root, use the [local run guide](../../RUN-LOCALLY.md) if you need to
 install RER or recover its pinned tools. Then run:
 
 ```sh
-rer install
-mkdir -p .seed
-answers="$(mktemp .seed/harbour-and-vine-answers.XXXXXX)"
-install -m 600 examples/harbour-and-vine/setup.json "$answers"
-rer setup --answers "$answers" --non-interactive
-rm -f "$answers"
-rer dev
+(
+  set -eu
+  rer install
+  mkdir -p .seed
+  answers="$(mktemp .seed/harbour-and-vine-answers.XXXXXX)"
+  trap 'rm -f "$answers"' EXIT
+  install -m 600 examples/harbour-and-vine/setup.json "$answers"
+  rer setup --answers "$answers" --non-interactive
+) && rer dev
 ```
 
 In a Linux container without a process reaper, wrap setup and dev as described
@@ -60,6 +62,10 @@ Only the Carlton booking should remain. **Export matching envelopes** downloads
 a CSV with that booking and its venue. Clearing the filters shows both. To
 inspect the customer wording, approve one synthetic draft and read the invitation
 in the [local outbox](../../README.md#send-an-agreement).
+
+When restoring this example into another installation, use its own setup
+answers and set the 14-day account default there. The archive carries booking
+and template settings already saved on each record.
 
 ## Run the example check
 

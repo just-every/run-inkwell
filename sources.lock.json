@@ -341,11 +341,11 @@
       "executable": false
     },
     "examples/harbour-and-vine/check.mjs": {
-      "sha256": "f1464c8bfacb085b8f23198567ba43a6e1fb0946f582c874ad875712297b2f05",
+      "sha256": "4fd2713704b4b8ba8d0d265e23284881ec7aca578f9faab7e8d8a195ba5f7f88",
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "d3e67b57b1df06ffbf29430b32655c7db1881ad32a2004113cc83dd421da315a",
+      "sha256": "0a2a677e8ca29f7ffe8778d843f0a70aedba66b3b2e5c6e18c82e9e1a3da30c1",
       "executable": false
     },
     "examples/harbour-and-vine/setup.json": {
@@ -5941,7 +5941,7 @@
       "executable": false
     },
     "tests/delivery.test.mjs": {
-      "sha256": "80d47f1af12a7c8bea0479224b15c28b97d7ab405e48b3da8beebd93a00a5989",
+      "sha256": "cc28440a3a55652124b6efcaa166500eaab9a7194a4a4132b6b2d52f5e429bbb",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
