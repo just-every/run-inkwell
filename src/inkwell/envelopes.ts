@@ -24,7 +24,7 @@ import { copySupplementWrites, findSupplement, supplementKind } from './suppleme
 import { resolveRouting } from './routing'
 import { operatorMail } from '../mail.server.mjs'
 import { blobWrites, readBlob, download } from './blobs'
-import { appendEvent, canonical, currentSigners, id, insist, now, secret, sha256, text, verifyEvents, Refusal, type Actor, type Client, type Envelope, type Env } from './model'
+import { appendEvent, canonical, currentSigners, id, insist, now, routingOrder, secret, sha256, text, verifyEvents, Refusal, type Actor, type Client, type Envelope, type Env } from './model'
 import { insertEnvelope, commitEnvelope, commandWrite, getEnvelope, roleGuard, type Guard } from './storage'
 import { evaluateSendPolicy, insistAllowed } from './send-policies'
 import { approvalSteps, decideApproval, eligibilityStatement, requestApproval } from './internal-approval'
@@ -77,11 +77,14 @@ function sendable(env: Env, envelope: Envelope, senderEmail: string) {
   insist(!envelope.signers.some(s=>s.group),'Signing groups need mail: every member gets their own link and code by email. Set up mail first.',409)
  } else {
   insist(operatorMail(env) && env.MAIL_FROM, 'Configure email delivery before approving an envelope.', 503)
-  const needsInvitation = envelope.signers.some(signer => signer.witnesses || (!signer.inPerson &&
-   (envelope.sendOrigin || signer.group || signer.email !== senderEmail.toLowerCase())))
-  if (envelope.brand && !envelope.testMode && needsInvitation) {
-   insist(env.MAIL_PROVIDER !== 'rer', 'Branded invitations need a mail provider that supports custom sending domains and reply-to addresses. Configure Resend, SendGrid or Cloudflare Email Sending.', 409)
-   brandedFrom(env.MAIL_FROM, envelope.brand)
+  if (envelope.brand && !envelope.testMode) {
+   const firstOrder = Math.min(...envelope.signers.map((_, index) => routingOrder(envelope, index)))
+   const needsInvitation = envelope.signers.some((signer, index) => signer.witnesses || (!signer.inPerson &&
+    (envelope.sendOrigin || signer.group || signer.email !== senderEmail.toLowerCase() || routingOrder(envelope, index) !== firstOrder)))
+   if (needsInvitation) {
+    insist(env.MAIL_PROVIDER !== 'rer', 'Branded invitations need a mail provider that supports custom sending domains and reply-to addresses. Configure Resend, SendGrid or Cloudflare Email Sending.', 409)
+    brandedFrom(env.MAIL_FROM, envelope.brand)
+   }
   }
  }
 }

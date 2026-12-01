@@ -2133,7 +2133,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "2d1ee73a46f41bbd425948a9ca6d29f971d782b0d926ba65ce51909ba3be4eac",
+      "sha256": "d20c117b8750d876084fd91dc278ae279a9ace9d25f160f4414edee4e1f6a162",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -6253,7 +6253,7 @@
       "executable": false
     },
     "tests/signing-brands.test.mjs": {
-      "sha256": "9a290157d23964c05408650af786d4333ddf12e0033cac456cadcac7e7a2ab3f",
+      "sha256": "821f5f60cce07643675f0d51c2a75474e9c72a892764591062ef699f6e206ec2",
       "executable": false
     },
     "tests/supplements.test.mjs": {
