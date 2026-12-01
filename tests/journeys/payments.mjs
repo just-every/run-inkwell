@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from '../fixtures/mail-subjects.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -18,7 +19,7 @@ async function verify(page,email){
  const token=new URL(app.mail(email,'Please sign:').text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname.split('/').at(-1)
  await page.goto(app.origin+'/sign/'+token)
  await page.getByRole('button',{name:'Email me a code',exact:true}).click();await page.getByRole('status').filter({hasText:'Code sent. Check your email.'}).waitFor()
- await page.getByLabel('Email verification code',{exact:true}).fill(app.mail(email,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0]);await page.getByRole('button',{name:'Verify code',exact:true}).click()
+ await page.getByLabel('Email verification code',{exact:true}).fill(app.mail(email,verificationCodeSubject).text.match(/\b\d{6}\b/)[0]);await page.getByRole('button',{name:'Verify code',exact:true}).click()
  await page.getByRole('checkbox',{name:/I have read the electronic record/}).check();await page.getByRole('button',{name:'Agree and continue',exact:true}).click()
  return token
 }

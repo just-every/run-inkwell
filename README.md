@@ -34,6 +34,13 @@ newest sign-in message. Confirm the link. To install for a real owner, run
 `rer install`, `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev` from
 the checkout root. Use the same saved owner on setup reruns.
 
+## Adapt it for your business
+
+Use the [adaptation guide](docs/adapt-inkwell.md) to set brand, customer
+wording, envelope fields and workflow defaults. The
+[Harbour & Vine example](examples/harbour-and-vine/README.md) shows how to make
+a two-venue booking template and export agreements by venue.
+
 ## Send an agreement
 
 1. Choose **New envelope**. Enter a title and upload the final PDF (up to 2 MiB).
@@ -165,7 +172,10 @@ rer verify
 
 Stop dev before builds or verification. Verify builds the real Worker, runs
 public-route integration tests and ordinary email-link sign-in, then checks the
-hosted output and hydration. GitHub runs one Verify workflow per main commit.
+hosted output and hydration. It provisions the checkout's Playwright browsers
+on first use. If you run a browser journey directly, first run
+`pnpm exec playwright install chromium` for the PDF print test.
+GitHub runs one Verify workflow per main commit.
 The suite stays below the [200-test budget](test-budget.json).
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see

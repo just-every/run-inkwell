@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from '../fixtures/mail-subjects.mjs'
 import assert from 'node:assert/strict'
 import { embeddingLimitCases } from '../embedding-limits.mjs'
 import { embeddingAuthorityCases } from '../embedding-cases.mjs'
@@ -64,7 +65,7 @@ try{
   const popupPromise=page.waitForEvent('popup');await page.evaluate(url=>{window.open(url)},app.origin+'/payment-return');const popup=await popupPromise;await popup.setViewportSize({width,height:width===390?844:1000});await popup.waitForLoadState();await popup.evaluate(origin=>opener.postMessage({type:'inkwell.signed'},origin),allowedOrigin);await page.evaluate(()=>postMessage({type:'inkwell.signed'},location.origin));assert.deepEqual(await events(page),[],'wrong event origin and source window are ignored');await popup.screenshot({path:join(proof,`${width}-native-continuation.png`),fullPage:true});await axe(popup,'Payment return '+width);await popup.close()
   await frame.getByRole('button',{name:'Email me a code',exact:true}).click()
   await frame.getByRole('status').filter({hasText:'Code sent. Check your email.'}).waitFor()
-  const code=app.mail(email,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0]
+  const code=app.mail(email,verificationCodeSubject).text.match(/\b\d{6}\b/)[0]
   await frame.getByLabel('Email verification code',{exact:true}).fill(code)
   await frame.getByRole('button',{name:'Verify code',exact:true}).click()
   await frame.getByRole('checkbox',{name:/I have read the electronic record/}).check()
@@ -95,7 +96,7 @@ try{
   launchUrl=await launch('sign',tokenFor(declineEmail));await page.reload()
   await frame.getByRole('button',{name:'Email me a code',exact:true}).click()
   await frame.getByRole('status').filter({hasText:'Code sent. Check your email.'}).waitFor()
-  await frame.getByLabel('Email verification code',{exact:true}).fill(app.mail(declineEmail,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0])
+  await frame.getByLabel('Email verification code',{exact:true}).fill(app.mail(declineEmail,verificationCodeSubject).text.match(/\b\d{6}\b/)[0])
   await frame.getByRole('button',{name:'Verify code',exact:true}).click()
   await frame.getByRole('button',{name:'Decline to sign…',exact:true}).click()
   await frame.getByLabel('Reason for declining',{exact:true}).fill('The consulting scope needs revision.')

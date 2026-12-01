@@ -168,5 +168,5 @@ preparation credentials rather than making a model request.
 Vendored Base runtime modules (including their d1-transport dependency) are
 recorded with Base's record-base authoring command in base-copies.json. Applied
 numbered migrations retain their historical pins. After intentional source
-changes, stage new files and run `node scripts/edition-authoring/cli.mjs lock`;
-`check` is included in verification. Runtime commands remain in package mode.
+changes, stage new files and [regenerate the edition lock](AGENTS.md#lander-regenerate)
+with the pinned authoring tool. The lock check is included in verification.

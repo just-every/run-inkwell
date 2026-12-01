@@ -28,7 +28,8 @@ try {
   const pdf = await PDFDocument.create(); pdf.addPage([612, 792])
   const signers = [['Mara Quinn', 'mara@clients.example'], ['Noor Haddad', 'noor@clients.example'], ['Owen Price', 'owen@clients.example']].map(([name, email], i) => ({ name, email, order: i + 1 }))
   const title = 'Harbour Studio — supplier agreement'
-  const { id } = await inkwell.command('envelope.prepare', { title, filename: 'supplier.pdf', pdfBase64: Buffer.from(await pdf.save()).toString('base64'), signers, fields: signers.map((_, signer) => ({ id: `signature-${signer}`, label: 'Signature', type: 'signature', signer, page: 0, x: .1, y: .3 + signer * .15, width: .4, height: .07 })) })
+  const customFields = [{ name: 'Venue', value: 'North Hall', required: false }]
+  const { id } = await inkwell.command('envelope.prepare', { title, customFields, filename: 'supplier.pdf', pdfBase64: Buffer.from(await pdf.save()).toString('base64'), signers, fields: signers.map((_, signer) => ({ id: `signature-${signer}`, label: 'Signature', type: 'signature', signer, page: 0, x: .1, y: .3 + signer * .15, width: .4, height: .07 })) })
   await inkwell.command('envelope.approve', { id, eligible: true })
   // Order 1: delivered by the provider a minute ago, verified, viewed, signed.
   const delivered = [Date.now() - 120_000, Date.now() - 60_000]
@@ -90,7 +91,9 @@ try {
     await context.addCookies([inkwell.ownerCookie()])
     const page = await context.newPage()
     await page.goto(`${inkwell.origin}/app`)
-    await page.getByRole('row', { name: /supplier agreement/ }).click()
+    const row = page.getByRole('row', { name: /supplier agreement/ })
+    await row.getByText('Venue: North Hall', { exact: true }).waitFor()
+    await row.click()
     const detail = page.getByRole('region', { name: title })
     await detail.waitFor()
     for (const [signer, steps] of expected.entries()) {

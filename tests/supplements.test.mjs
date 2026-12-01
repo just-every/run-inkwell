@@ -1,3 +1,4 @@
+import { completedCopyCodeSubject } from './fixtures/mail-subjects.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -519,7 +520,7 @@ test('Document visibility: offer-only candidate cannot fetch the memo through si
   for(const email of [people[0].email,'copy@visibility.example',people[1].email]) {
    const path='/api'+new URL((await h.mail(email,'Completed:')).text.match(/http:\/\/[^\s]+\/copy\/[^\s]+/)[0]).pathname
    assert.equal((await h.send(path+'/artifacts/signed')).status,401)
-   await h.post(path+'/code',{},'');const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,'Your Inkwell code for a completed copy')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+   await h.post(path+'/code',{},'');const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,completedCopyCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
    const manager=email===people[1].email
    await checkPdf((await h.send(path+'/artifacts/signed',undefined,cookie)).bytes,manager?2:1,manager)
    assert.equal((await h.send(path+'/artifacts/executed-1',undefined,cookie)).status,manager?200:404)
@@ -528,7 +529,7 @@ test('Document visibility: offer-only candidate cannot fetch the memo through si
   assert.equal((await h.send(base+'/verify',undefined,h.owner)).value.ok,true)
   await h.command('envelope.send_copy',{id,recipients:[{name:'Later offer copy',email:'later@visibility.example'}],documents:[0]})
   const laterPath='/api'+new URL((await h.mail('later@visibility.example','Completed:')).text.match(/http:\/\/[^\s]+\/copy\/[^\s]+/)[0]).pathname
-  await h.post(laterPath+'/code',{},'');const laterCookie=(await h.post(laterPath+'/verify',{code:(await h.mail('later@visibility.example','Your Inkwell code for a completed copy')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+  await h.post(laterPath+'/code',{},'');const laterCookie=(await h.post(laterPath+'/verify',{code:(await h.mail('later@visibility.example',completedCopyCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
   await checkPdf((await h.send(laterPath+'/artifacts/signed',undefined,laterCookie)).bytes,1,false)
   assert.equal((await h.send(laterPath+'/artifacts/executed-1',undefined,laterCookie)).status,404)
   assert.equal((await h.send(base+'/verify',undefined,h.owner)).value.ok,true,'a new explicit copy grant is audited without changing executed fingerprints')

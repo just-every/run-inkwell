@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from './fixtures/mail-subjects.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
@@ -103,7 +104,7 @@ test('DELIV-001: through the Resend fake, a sent invitation moves to delivered a
   assert.equal((await invitation(h, uncertainId)).status, 'uncertain')
   const unresolved=(await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).value
   assert.equal(unresolved.unresolvedMessages,2);assert.deepEqual(unresolved.changes,[],'uncertain sends and missing receipts never become delivery proof')
-  const codeMessage=h.attempted().find(m=>m.to.includes(other)&&m.subject.startsWith('Your Inkwell verification code'))
+  const codeMessage=h.attempted().find(m=>m.to.includes(other)&&m.subject.startsWith(verificationCodeSubject))
   await h.db.prepare("INSERT INTO rer_mail_event_states(provider,tenant_id,event_namespace,provider_message_id,recipient,status,occurred_at,event_id,terminal) VALUES('resend','inkwell','resend-webhook',?,?,'delivered',?,'synthetic-inkwell-54',1)").bind(codeMessage.id,other,Date.now()).run()
   assert.equal((await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).status,409,'unsupported delivery states remain unresolved rather than being blessed or removed')
   assert.equal((await messages(h, uncertainId)).find(m => m.kind === 'code').status, 'sent')
@@ -1000,7 +1001,7 @@ test('ADMIN-006: monthly SMS cap warns, atomically stops concurrent paid codes a
   const cancelled=(await smsTestDetail(h,first.id)).messages.find(m=>m.subject==='SMS invitation'&&m.status==='not_sent')
   assert.match(cancelled.label,/monthly cap reached/)
   const email=await prepareSmsEnvelope(h,{sms:false});await h.post(email.path+'/code',{},'')
-  const message=await h.mail(email.person.email,'Your Inkwell verification code')
+  const message=await h.mail(email.person.email,verificationCodeSubject)
   const emailCookie=(await h.post(email.path+'/verify',{code:message.text.match(/\b\d{6}\b/)[0]},'')).cookie
   assert.ok(emailCookie);assert.equal(texts.length,5);assert.equal((await usage()).envelopesSent,3)
   const scheduledId=(await h.command('envelope.prepare',{title:'Scheduled usage',filename:'usage.pdf',pdfBase64:await pdf(),signers:[{name:'Email client',email:'scheduled-usage@harbour.example'}],fields:[{id:'signature',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.5,width:.4,height:.07}]})).result.id
@@ -1182,7 +1183,7 @@ async function finishFilingEnvelope(h,templateId,email) {
  await h.command('envelope.approve',{id,eligible:true})
  const message=await h.mail(email,'Please sign:'),path='/api/sign/'+new URL(message.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname.split('/').at(-1)
  await h.post(path+'/code',{},'')
- const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,'Your Inkwell verification code')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+ const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,verificationCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
  await h.agree(path,cookie)
  const body={commandId:crypto.randomUUID(),values:{'client-signature':'Mara Quinn'},consent:true,adoption:{method:'typed',style:'sans'}}
  await h.post(path+'/sign',body,cookie)

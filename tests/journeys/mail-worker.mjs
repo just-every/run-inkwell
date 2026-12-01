@@ -1,6 +1,7 @@
 // The emitted Worker and its static assets on Miniflare with Resend configured, for browser journeys that need mail and
 // provider delivery events (DELIV-001, MANAGE-005). The paid edge is faked: every message to api.resend.com is captured
 // and answered with a fresh message id; delivery webhooks are signed with the installation's MAIL_WEBHOOK_KEY.
+import { verificationCodeSubject } from '../fixtures/mail-subjects.mjs'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { reserveWorkerPort } from '../worker-port.mjs'
@@ -52,7 +53,7 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     const verify = async email => {
       const path = '/api/sign/' + new URL(mail(email, 'Please sign:').text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname.split('/').at(-1)
       await call(path + '/code', { body: {} })
-      const cookie = (await call(path + '/verify', { body: { code: mail(email, 'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0] } })).cookie
+      const cookie = (await call(path + '/verify', { body: { code: mail(email, verificationCodeSubject).text.match(/\b\d{6}\b/)[0] } })).cookie
       await call(path + '/disclosure', { body: { version: (await call(path, { cookie })).value.disclosure.version, agree: true }, cookie })
       return { path, cookie }
     }
