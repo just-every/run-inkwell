@@ -720,6 +720,10 @@
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
       "executable": false
     },
+    "migrations/core/0090_template_ownership_audit.sql": {
+      "sha256": "969e12fa5ec2b75f316e910f72139d7a41a16ff548319b5bd542a5ab14ab8953",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -6093,7 +6097,7 @@
       "executable": false
     },
     "tests/journeys/member-transfer.mjs": {
-      "sha256": "64826e0de1dbd7b28fd01efcf6093fc37d27e1fb1874910e5f75583b29573673",
+      "sha256": "ae1be9d82e140cc49ea906b6b39e52d5116ee476ac8060fb5276aae8910011b8",
       "executable": false
     },
     "tests/journeys/mobile-sending.mjs": {

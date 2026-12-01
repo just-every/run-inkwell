@@ -156,6 +156,10 @@ try {
     assert.deepEqual(entries[0].before, before)
     assert.deepEqual(entries[0].after, expectedAfter)
   }
+  const { value: templateEdits } = await app.call('/api/inkwell/audit?' + new URLSearchParams({
+    action: 'template.updated', target: 'template:' + template.id,
+  }), { cookie: admin.cookie })
+  assert.deepEqual(templateEdits.entries, [], 'an ownership change does not report a template definition edit')
 
   const { value: archive } = await app.call('/api/inkwell/archive', { cookie: app.owner })
   const restored = await startInkwellWithMail()
