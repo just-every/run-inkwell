@@ -3,7 +3,8 @@ import { Refusal } from '../model'
 import { createD1ImportJob, planD1Import, readD1ImportJob, resumeD1Import, rollbackD1Import, undoD1Import } from '../../modules/import-kit/src/d1/index'
 import { confirmOwner, importContext, importSameOrigin, importSession, ImportError } from './auth'
 import { archiveArtifact, archiveLibrary } from './library'
-import { MAX_ARCHIVE_BYTES, readArchive } from './source'
+import { MAX_ARCHIVE_BYTES } from './source'
+import { archiveNamespaces, archiveUpload } from './providers'
 import { registerArchiveClock, recoverArchiveClock } from './retention-groups'
 import { importRecordAction } from './retention-actions'
 export { eraseImportedArchive } from './library'
@@ -33,9 +34,9 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
    const artifact=route.match(/^records\/([a-f0-9]{64})\/artifacts\/(signed|certificate|audit)$/)
    if(artifact)return await archiveArtifact(env,session,artifact[1],artifact[2],url.searchParams.get('index'))
    if(route==='jobs') {
-    const {results}=await env.DB.prepare("SELECT id FROM ik_jobs WHERE destination='inkwell' AND namespace='docuseal-completed-archive' ORDER BY rowid DESC LIMIT 100").all<{id:string}>()
+    const {results}=await env.DB.prepare("SELECT id,namespace FROM ik_jobs WHERE destination='inkwell' AND namespace IN (SELECT value FROM json_each(?)) ORDER BY rowid DESC LIMIT 100").bind(archiveNamespaces).all<{id:string;namespace:string}>()
     const jobs=[]
-    for(const r of results)jobs.push(await readD1ImportJob(r.id,importContext(env,session)))
+    for(const r of results)jobs.push(await readD1ImportJob(r.id,importContext(env,session,undefined,undefined,r.namespace)))
     await confirmOwner(env,session)
     return response({jobs})
    }
@@ -43,12 +44,14 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
    importSameOrigin(request,env)
    const p=await body(request)
    if (['hold','lift-hold','erase'].includes(route)) return response(await importRecordAction(env,session,route,p))
-   if(route==='preview'||route==='apply') {
-    const {source,mapping,digest}=await readArchive(p.archive)
-    const context=importContext(env,session,`docuseal:${digest}`)
+   const upload=archiveUpload(route,p)
+   if(upload) {
+    const {source,mapping,digest}=await upload.read()
+    const context=importContext(env,session,`${upload.operation}:${digest}`,undefined,upload.namespace)
     const plan=await planD1Import(source,mapping,context)
-    if(route==='preview')return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics})
+    if(route.endsWith('preview'))return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics})
     if(typeof p.fingerprint!=='string'||p.fingerprint!==plan.fingerprint)throw new ImportError('Apply exactly the dry run you reviewed; its fingerprint changed.',409)
+    if(upload.operation==='pandadoc-csv' && !plan.counts.mapped)throw new ImportError('There are no eligible PandaDoc documents to import.')
     const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:p.fingerprint})
     await registerArchiveClock(env,session,job.id,plan)
     // Operation replay resumes the retained job, including an interrupted undo.
@@ -56,8 +59,10 @@ export async function importResponse(request:Request,env:Bindings):Promise<Respo
    }
    if(route==='undo'||route==='resume') {
     if(typeof p.id!=='string'||p.id.length>128)throw new ImportError('Supply the import job id.')
-    await recoverArchiveClock(env,session,p.id)
-    const context=importContext(env,session,undefined,route==='undo'?p.id:undefined)
+    const row=await env.DB.prepare("SELECT namespace FROM ik_jobs WHERE id=? AND destination='inkwell' AND namespace IN (SELECT value FROM json_each(?))").bind(p.id,archiveNamespaces).first<{namespace:string}>()
+    if(!row)throw new ImportError('Import job not found.',404)
+    const context=importContext(env,session,undefined,route==='undo'?p.id:undefined,row.namespace)
+    await recoverArchiveClock(env,session,p.id,context)
     if(route==='resume')return response({job:await resumeD1Import(p.id,context)})
     const current=await readD1ImportJob(p.id,context)
     return response({job:['queued','applying','failed','rolling_back','rolled_back'].includes(current.state)?await rollbackD1Import(p.id,context):await undoD1Import(p.id,context)})

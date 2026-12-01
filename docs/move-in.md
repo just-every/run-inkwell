@@ -26,6 +26,24 @@ To try the importer, use
 `tests/fixtures/docusign/envelope-recipient-report.csv` with sender account
 ID **842617593**.
 
+## PandaDoc Document Analytics CSV
+
+In PandaDoc, open **Reports → Data analytics**, choose a date range, and download
+the full CSV. Use the original UTF-8 export with its English headers. Keep each
+file within 100 rows and 750,000 bytes. [PandaDoc reporting instructions](https://support.pandadoc.com/en/articles/9714828-reporting)
+
+As the Inkwell owner, open **Move in → Move in from PandaDoc**. Upload the CSV,
+preview it, and review any row diagnostics. Approve the fingerprint and import
+the reviewed CSV. Open **Imported library** to see the provider's document status,
+workspace, creator, recipient text and dates. Use **Resume job** in the journal
+to continue a partial import. Repeating an export creates no duplicate documents.
+A later export with changed details for a previously imported document is flagged
+as a conflict. An invalid date is kept as source text. Retention uses the source
+terminal date when available and the durable import date otherwise.
+
+The CSV carries report history. Download the actual signed PDFs and audit evidence
+separately from PandaDoc.
+
 ## Dropbox Sign requests and templates
 
 The owner can import completed and declined Dropbox Sign requests, their combined
