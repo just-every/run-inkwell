@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib'
 import { download, readBlob } from './blobs'
 import { certificatePdf } from './certificate'
 import { insist, object, type Envelope, type Env, type Field } from './model'
+import { pdfSealer } from './pdf-seal'
 import type { EnvelopeDocument } from './documents'
 
 export type DocumentAudience = { signers: number[]; copies: number[] }
@@ -49,6 +50,18 @@ export function permittedScanPages(e:Envelope,allowed:number[]) {
  }
  return pages
 }
+async function recipientProjection(env: Env, e: Envelope, bytes: Uint8Array, pages: number[], executed: boolean) {
+ const seal = executed ? e.pdfSeal : undefined
+ // Start with the exact rendering so the original signature widget never enters a scoped copy.
+ const source = await PDFDocument.load(seal ? bytes.subarray(0, seal.sourceBytes) : bytes)
+ const output = await PDFDocument.create({updateMetadata:false})
+ for (const page of await output.copyPages(source, pages)) output.addPage(page)
+ const rendered = await output.save()
+ if (!seal) return rendered
+ const sealPdf = pdfSealer(env)
+ insist(sealPdf, 'The installation’s PDF sealing service needs configuration.', 503)
+ return sealPdf(rendered)
+}
 export async function recipientPdf(env:Env,e:Envelope,party:number,executed=false, rendered?:{bytes:Uint8Array;component?:number;withScans?:boolean}) {
  const kind=executed?'signed':'original',hash=executed?e.signedSha256:e.originalSha256
  const bytes=rendered?.bytes??await readBlob(env.DB,e.id,kind,hash)
@@ -58,9 +71,7 @@ export async function recipientPdf(env:Env,e:Envelope,party:number,executed=fals
  insist(allowed.every(i=>canSeeDocument(e,i,party)),'Document not found.',404)
  const pages=allowed.flatMap(i=>Array.from({length:e.documents![i].pages},(_,n)=>e.documents![i].pageStart+n));insist(pages.length,'No documents are visible to this recipient.',404)
  if(executed||rendered?.withScans)pages.push(...permittedScanPages(e,allowed))
- const source=await PDFDocument.load(bytes),output=await PDFDocument.create({updateMetadata:false})
- for(const page of await output.copyPages(source,pages))output.addPage(page)
- return new Uint8Array(await output.save())
+ return recipientProjection(env,e,bytes,pages,executed)
 }
 export async function recipientCertificate(env:Env,e:Envelope,party:number) {
  if(!e.documents||visibleDocumentIndexes(e,party).length===e.documents.length)return readBlob(env.DB,e.id,'certificate',e.certificateSha256)
@@ -70,9 +81,9 @@ async function recipientComponent(env:Env,e:Envelope,party:number,index:number) 
  const scope=visibleDocumentIndexes(e,party),d=e.documents![index]
  const unsafeScan=e.signers.some((s,i)=>s.paper?.status==='accepted'&&visibleDocumentIndexes(e,i).some(k=>!scope.includes(k)))
  if(!unsafeScan)return readBlob(env.DB,e.id,`executed-${index}`,d.signedSha256)
- const source=await PDFDocument.load(await readBlob(env.DB,e.id,'signed',e.signedSha256)),output=await PDFDocument.create({updateMetadata:false})
- for(const page of await output.copyPages(source,[...Array.from({length:d.pages},(_,n)=>d.pageStart+n),...permittedScanPages(e,scope)]))output.addPage(page)
- return new Uint8Array(await output.save())
+ const bytes=await readBlob(env.DB,e.id,'signed',e.signedSha256)
+ const pages=[...Array.from({length:d.pages},(_,n)=>d.pageStart+n),...permittedScanPages(e,scope)]
+ return recipientProjection(env,e,bytes,pages,true)
 }
 export async function recipientArtifact(env:Env,e:Envelope,party:number,kind:string) {
  if(kind==='signed')return download(await recipientPdf(env,e,party,true),`${e.id}-executed.pdf`)
