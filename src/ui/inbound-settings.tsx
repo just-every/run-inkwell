@@ -68,7 +68,8 @@ export function InboundSettings({ people }: { people: Person[] }) {
           <option value="">Choose an active sender</option>
           {signers.map(person => <option key={person.id} value={person.id}>{person.name ? `${person.name} (${person.email})` : person.email}</option>)}
         </select></label>
-        <label className="iw-check"><input type="checkbox" checked={allowReturn} onChange={event => setAllowReturn(event.target.checked)} />Allow the owner to return executed copies</label>
+        <label className="iw-check"><input type="checkbox" disabled={!view.returnReady} checked={allowReturn} onChange={event => setAllowReturn(event.target.checked)} />Allow the owner to return executed copies</label>
+        {!view.returnReady && <p>Configure an outbound email provider that supports PDF attachments to enable returns.</p>}
         {allowReturn && <label>Return recipient email<input required name="returnTo" type="email" maxLength={254} /></label>}
         <button className="iw-primary iw-fit" disabled={action.busy}>Grant inbound preparation</button>
       </form>

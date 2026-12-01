@@ -34,6 +34,7 @@ import { accessCodeWrites, draftDetail, readDraft } from './drafts'
 import { chooseSchedule, type Schedule } from './schedule'
 import { sealLink } from './links'
 import { memberLinkWrites } from './signing-groups'
+import { canApproveInbound, insistInboundDefinition } from './inbound-approval'
 export interface CommandContext { preparedBy?: { agent: { id: string; name: string }; for: { id: string; name: string }; label: string; approvers: readonly { id: string; name: string }[] }; preparedWrites?: (envelope:Envelope)=>Promise<D1PreparedStatement[]>; actor: Actor; commandId: string; fingerprint: string; client?: Client; guards?: Guard[]; crm?: { origin?: import('./model').PolicySendOrigin; prepare:(envelope:Envelope)=>Promise<void>; writes:(envelope:Envelope)=>Promise<D1PreparedStatement[]> }; bulk?: {id:string;name:string;row:number;approvedAt:string;writes:(e:Envelope)=>D1PreparedStatement[]}; form?: { submission:import('./model').FormSubmission; origin?:import('./model').PolicySendOrigin; writes:(envelope:Envelope)=>Promise<D1PreparedStatement[]> } }
 export async function prepareEnvelope(env: Env, context: CommandContext, input: Record<string, unknown>, release=false) {
  // A Microsoft upload keeps its source authority through either preparation door.
@@ -61,6 +62,8 @@ export async function prepareEnvelope(env: Env, context: CommandContext, input: 
 /** SEND-001: the person's eligibility confirmation authorizes the send; ROUTE-004's rules may first need named approvers. */
 export async function approveEnvelope(env: Env, context: CommandContext, input: Record<string,unknown>) { return approvePreparedEnvelope(env,context,input,await getEnvelope(env.DB,text(input.id,'an envelope ID'))) }
 export async function approvePreparedEnvelope(env:Env,context:CommandContext,input:Record<string,unknown>,before:Envelope,creating?:D1PreparedStatement[]) {
+ insist(canApproveInbound(context.actor, before), 'Only the assigned internal signer can approve this forwarded agreement.', 403)
+ insistInboundDefinition(before)
  if(before.testMode)insist(!input.sendAt,'Test mode does not schedule production deliveries.',409)
  if(before.formSubmission&&!context.form){const {formReviewGuard}=await import('./web-forms');context={...context,guards:[...(context.guards??[]),await formReviewGuard(env,before.formSubmission,context.actor)]}}
  if(context.crm?.origin){before.sendOrigin=context.crm.origin;insist(!mailSuppressed(env),'Autonomous integration sending requires configured email delivery.',409)}

@@ -121,6 +121,8 @@ try {
   assert.equal(app.mail(vendor, ''), undefined)
   const draft = await openAgreement(owner, first.subject)
   await draft.getByText('The executed copy can be returned after signing is complete.').waitFor()
+  await expect(draft.getByText('Only the assigned internal signer can approve this agreement.')).toBeVisible()
+  await expect(draft.getByRole('button', { name: /^Approve and / })).toHaveCount(0)
   await expect(draft.getByRole('button', { name: 'Return executed copy' })).toHaveCount(0)
   const id = await signAgreement(first.subject)
 

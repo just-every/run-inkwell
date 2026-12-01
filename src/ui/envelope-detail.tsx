@@ -51,7 +51,8 @@ const returnStatus = {
   waiting: 'The executed copy can be returned after signing is complete.',
   not_allowed: 'The grant does not allow returning an executed copy.',
   inactive: 'The return grant is inactive or was not restored.',
-  mail_unavailable: 'Configure authenticated inbound and outbound email to return the executed copy.',
+  mail_unavailable: 'Configure an outbound email provider that supports PDF attachments.',
+  review_required: 'The assigned internal signer must approve and sign the forwarded agreement before return.',
   ready: 'The active grant permits one return of the executed PDF and certificate.',
   sending: 'Return claimed. Delivery is pending or unconfirmed.',
   sent: 'Executed copy sent.',
@@ -67,6 +68,7 @@ function InboundAgreementDetail({ envelope, refresh }: { envelope: Envelope; ref
     <h3>Forwarded agreement</h3>
     <p>{origin.from ? <>Forwarded by <strong>{origin.from}</strong></> : 'Prepared from an inbound email'}{origin.receivedAt && <> · <time dateTime={origin.receivedAt}>{dateTime(origin.receivedAt)}</time></>}</p>
     <p><strong>Business signing role</strong> {origin.role}</p>
+    {origin.approvalRequiredFromSigner && <p>Only the assigned internal signer can approve this agreement.</p>}
     {executedReturn && <>
       {executedReturn.to && <p><strong>Return recipient</strong> {executedReturn.to}</p>}
       <p role="status">{returnStatus[executedReturn.state]}</p>
@@ -131,7 +133,8 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const state = pill(envelope, actor), { name, detail } = titleParts(envelope.title)
   const me = (email: string) => email.toLowerCase() === actor.email.toLowerCase()
   // ROUTE-004: a draft waiting for internal approval is not approved again by its sender.
-  const deciding = envelope.status === 'prepared' && mayEdit && envelope.internalApproval?.state !== 'pending', signingHere = Boolean(envelope.ownSigningAvailable)
+  const editableDraft = envelope.status === 'prepared' && mayEdit && envelope.internalApproval?.state !== 'pending'
+  const deciding = editableDraft && !envelope.inboundAgreement?.approvalRequiredFromSigner, signingHere = Boolean(envelope.ownSigningAvailable)
   // DELIV-006: correct is offered to whoever may change the envelope while it is open for signing.
   const correctable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && Date.parse(envelope.expiresAt) > Date.now()
   const remindable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && !envelope.manualInvitationAvailable && !signingHere && turn.some(index => !envelope.signers[index].inPerson && envelope.signers[index].paper?.status !== 'pending')
@@ -151,7 +154,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {envelope.bulkBatch&&<p>Batch {envelope.bulkBatch.name} · row {envelope.bulkBatch.row} · approved {dateTime(envelope.bulkBatch.approvedAt)}</p>}{envelope.testMode&&<p role="status">Test mode · non-binding · no invitations sent</p>}<h2>{name}</h2>{(envelope.part11 || envelope.status==='prepared' && ['owner','admin'].includes(actor.role)) && <Part11Profile id={envelope.id} enabled={Boolean(envelope.part11)} available={envelope.status==='prepared' && ['owner','admin'].includes(actor.role)} refresh={refresh} />}{envelope.freeForm && <p className="iw-muted">Free-form signing{envelope.freeFormSetting ? ` · setting version ${envelope.freeFormSetting.version}` : ' · signers place their own fields'}</p>}<p className="iw-detail-sub">{detail && <span>{detail}</span>}<span className="iw-detail-date">Prepared {dateTime(envelope.createdAt)}</span>{['prepared', 'awaiting_signature', 'expired'].includes(envelope.status) && envelope.expiresAt && <span className="iw-detail-date">{envelope.status === 'expired' ? 'Expired' : 'Expires'} {dateTime(envelope.expiresAt)}</span>}{envelope.reminders && ['prepared', 'awaiting_signature'].includes(envelope.status) && <span>Reminders after {envelope.reminders.afterDays}, then every {envelope.reminders.everyDays} business days</span>}{envelope.copiedFrom && <span>Copied from envelope {envelope.copiedFrom.slice(0, 8)}</span>}</p>
 
     {envelope.inboundAgreement && <InboundAgreementDetail envelope={envelope} refresh={refresh} />}
-    <EnvelopeSupplements envelope={envelope} editable={deciding} refresh={refresh} />
+    <EnvelopeSupplements envelope={envelope} editable={editableDraft} refresh={refresh} />
     <Comments key={`comments-${envelope.id}-${envelope.status}`} base={base} />
     <h3>Signing status</h3>{mayEdit && !envelope.scheduled && turn.filter(index => envelope.signers[index].inPerson && !me(envelope.signers[index].email)).map(index => <HostSigning key={index} id={envelope.id} signer={index} name={envelope.signers[index].name} />)}
     <ol className="iw-signers">{envelope.signers.map((signer, index) => <li key={index} className={signer.removedAt ? 'iw-declined' : signer.declinedAt ? 'iw-declined' : signer.signedAt || signer.completedAt ? 'iw-signed' : turn.includes(index) ? 'iw-turn' : undefined}>

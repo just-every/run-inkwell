@@ -177,7 +177,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0686ca9f3e58fb1538209dbcb371db0cfd2c2ca6a0ffb7c996459614fdbc9e09",
+      "sha256": "4b8813fd25bc594ecdebef8a884f46228a5b9201127ea04a646e8df3939e18b4",
       "executable": false
     },
     "agent-surface.json": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2c62e5ae84f121e201519670d2122b7df4d524a568c91874d235245963e56726",
+      "sha256": "96775e0791c8e682d88875ff09732c3fbfe8060b29614e9ca3c076b48378daea",
       "executable": false
     },
     "DEMO.md": {
@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/agent-workflows.md": {
-      "sha256": "26073d6cf6d0157610478983b0a9670c5fdab9fc8ca0535993869b6b7343dd8e",
+      "sha256": "0a4ee73e4a4dafba267043282dc3a4c2b6a1064309a65b7e0f6b2aff753ed816",
       "executable": false
     },
     "docs/api.md": {
@@ -1869,7 +1869,7 @@
       "executable": false
     },
     "src/inkwell/agent-workflows.ts": {
-      "sha256": "e6a784db559e3fd5958f0d8f30d8f6d3e049a316e07d0a0fab527b6c93191bba",
+      "sha256": "2e1669d25f3377f34bd4766ef64d4e95d9d88dcbcbbd5e29dee3f086c3c51a01",
       "executable": false
     },
     "src/inkwell/agents.ts": {
@@ -1933,7 +1933,7 @@
       "executable": false
     },
     "src/inkwell/bounces.ts": {
-      "sha256": "e05c7d706e7a0afebba222667b2f1327ef0488b93c0c9372ddd091d1640cf9ba",
+      "sha256": "6058ed80c7ec85ccbedc1fec571af781e477652b7c60a7477b60707efc0edae4",
       "executable": false
     },
     "src/inkwell/bulk-sheet.ts": {
@@ -2009,7 +2009,7 @@
       "executable": false
     },
     "src/inkwell/corrections.ts": {
-      "sha256": "0f7f2ea1d52eb025361148f977b7488410a4c22dbf9c532003ff2f8854ee7324",
+      "sha256": "6272d4c6f6e2a1e9232d0fe8a9800d68c482afaf132237bfe0155ec3edef9988",
       "executable": false
     },
     "src/inkwell/default-record.d.mts": {
@@ -2085,7 +2085,7 @@
       "executable": false
     },
     "src/inkwell/drafts.ts": {
-      "sha256": "70a05f9828ecf9438f1281ce78ffa7014aa8698cf1b500ca43a2ddb3a898cb9f",
+      "sha256": "a05e3543147b2d871ebe41f8594311c89e9973ed1b97a86ed00c59c5666f0360",
       "executable": false
     },
     "src/inkwell/embed-database.ts": {
@@ -2117,7 +2117,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "15fd6b77d5a8c140c79a23ea972f598c872e7853d4c446e5076494a5aa2ec5ba",
+      "sha256": "b2f5c4c6bb23401d712381e1a09c2193708b0e1602f83af7ad9ce3599c9951a0",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -2294,6 +2294,10 @@
     },
     "src/inkwell/in-person.ts": {
       "sha256": "a91f65669316847d870c18087f3a0fa2a2a58537d975bd10fad622c4ff70956b",
+      "executable": false
+    },
+    "src/inkwell/inbound-approval.ts": {
+      "sha256": "618bbaf4568e7a071ec977a5e9fe0fefc8b7b3afc6fa8025c789053f02659071",
       "executable": false
     },
     "src/inkwell/inbound-content.ts": {
@@ -5597,7 +5601,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "48980c9a7ea510b1aadb1f54c23e9d4ef2b3a37e9cad8278a83b473388d23d5d",
+      "sha256": "1130d07b666742b9898f6fcb56348acf4605865f07b12012b224524fd614072a",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
@@ -5693,7 +5697,7 @@
       "executable": false
     },
     "src/ui/inbound-settings.tsx": {
-      "sha256": "9b45775d2e8287d4a873966b1e5557c84389ed0889e89cfd4bb513299a82e4dc",
+      "sha256": "9b5e4cd3bf478113a49e11397f8dfe39c6682923101aceada0243a8bef655f8e",
       "executable": false
     },
     "src/ui/internal-approval.tsx": {
@@ -5893,7 +5897,7 @@
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
-      "sha256": "4ffa1058980476b93b3f8be5b54727ceffa9047037208363e536407547c9f874",
+      "sha256": "d8fcec93193b3a6c0e7e53ac4b9ca1dae6cf222a965c66dec96525f811edf3ba",
       "executable": false
     },
     "tests/api-keys.test.mjs": {
@@ -6093,7 +6097,7 @@
       "executable": false
     },
     "tests/journeys/inbound-agreements.mjs": {
-      "sha256": "bef4ae8812fa70bd55eec35647a60adbeba3929b075b208ff99f438520163d89",
+      "sha256": "72df530bffb4be2b9626e66648056b57afead3ab5f932bab9555f50fdc990946",
       "executable": false
     },
     "tests/journeys/mail-worker.mjs": {

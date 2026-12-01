@@ -73,11 +73,26 @@ test('Inbound agreements: authenticated forward selects the granted business-rol
   assert.equal(e.status,'prepared');assert.deepEqual(e.signers.map(s=>s.email),['procurement@harbour.example']);assert.equal(e.originalSha256,digest(bytes));assert.equal(e.events.find(e=>e.action==='agent.inbound_prepared').detail.role,'Procurement signer');assert.equal(await h.mail('procurement@harbour.example','Please sign:'),undefined);assert.equal(await h.mail('vendor@clients.example'),undefined)
   const viewer=await h.invite('inbound-reader@harbour.example','member')
   assert.equal((await envelope(h,id,viewer)).inboundAgreement,undefined)
+  const unrelated=await h.invite('unrelated-sender@harbour.example','member')
+  const unrelatedId=(await h.post('/api/inkwell',undefined,unrelated)).value.actor.id
+  await h.command('member.role',{operatorId:unrelatedId,role:'sender'})
+  await h.post('/api/inkwell/envelopes/'+id,undefined,unrelated,403)
   const { receivedAt, ...origin } = e.inboundAgreement
   assert.deepEqual(origin,{role:config.role,from:config.forwarder})
   assert.ok(Number.isFinite(Date.parse(receivedAt)))
+  assert.equal((await envelope(h,id)).inboundAgreement.approvalRequiredFromSigner,true)
+  await h.command('envelope.approve',{id,eligible:true},h.owner,403)
+  const edit={id,title:e.title,filename:e.filename,pdfBase64:bytes.toString('base64'),signers:e.signers,fields:e.fields}
+  await h.command('envelope.update',{...edit,signers:[{name:'Outside signer',email:'outside@clients.example'}]},signer,409)
+  const replacement=await PDFDocument.create()
+  replacement.addPage().drawText('A different agreement')
+  await h.command('envelope.update',{...edit,pdfBase64:Buffer.from(await replacement.save()).toString('base64')},signer,409)
+  await h.command('envelope.update',{...edit,allowReassignment:true},signer,409)
+  await h.command('envelope.update',{...edit,fields:edit.fields.map(field=>({...field,y:.7}))},signer)
   await h.post('/api/inkwell/inbound-return',{id},h.owner,409)
   await h.command('envelope.approve',{id,eligible:true},signer)
+  await h.command('envelope.correct',{id,signers:[{name:'Outside signer',email:'outside@clients.example'}]},h.owner,409)
+  await h.command('envelope.correct',{id,copies:[{name:'Outside copy',email:'outside@clients.example'}]},h.owner,409)
   const opened=await h.post('/api/inkwell/commands',{command:'envelope.open_signing',input:{id},commandId:crypto.randomUUID()},signer),path='/api'+new URL(opened.value.result.signing.url).pathname;await h.agree(path,opened.cookie);await h.post(path+'/sign',{values:{'internal-signature':'procurement'},consent:true,commandId:crypto.randomUUID()},opened.cookie)
   assert.equal((await envelope(h,id)).status,'completed');await h.post('/api/inkwell/inbound-return',{id},h.owner,403);assert.equal(await h.mail('vendor@clients.example'),undefined)
   // A separate fresh grant permits return for a separately prepared agreement.
@@ -89,9 +104,45 @@ test('Inbound agreements: authenticated forward selects the granted business-rol
   await h.post('/api/inkwell/inbound-return',{id:id2},signer,403);const returns=await Promise.all([h.send('/api/inkwell/inbound-return',{id:id2},h.owner),h.send('/api/inkwell/inbound-return',{id:id2},h.owner)]);assert.deepEqual(returns.map(r=>r.status).sort(),[200,409]);assert.equal(returns.find(r=>r.status===200).value.outcome,'sent')
   const returned=await h.mail('vendor@clients.example','Executed agreement:');assert.deepEqual(returned.attachments.map(a=>a.filename),['executed-agreement.pdf','certificate.pdf']);assert.equal(digest(Buffer.from(returned.attachments[0].content,'base64')),digest((await h.post(`/api/inkwell/envelopes/${id2}/artifacts/signed`,undefined)).bytes))
   await h.post('/api/inkwell/inbound-return',{id:id2},h.owner,409);assert.equal(h.attempted().filter(m=>m.to.includes('vendor@clients.example')).length,1)
+  // An unreturned agreement retains its origin when restored, but loses return authority.
+  await receive(h,grant.address,'owner@harbour.example','Archive this agreement',{attachment:bytes})
+  const archivedId=(await h.post('/api/inkwell/envelopes',undefined,signer)).value.envelopes.find(e=>e.id!==id&&e.id!==id2).id
+  await h.command('envelope.approve',{id:archivedId,eligible:true},signer)
+  const opened3=await h.post('/api/inkwell/commands',{command:'envelope.open_signing',input:{id:archivedId},commandId:crypto.randomUUID()},signer)
+  const path3='/api'+new URL(opened3.value.result.signing.url).pathname
+  await h.agree(path3,opened3.cookie)
+  await h.post(path3+'/sign',{values:{'internal-signature':'procurement'},consent:true,commandId:crypto.randomUUID()},opened3.cookie)
+  assert.equal((await envelope(h,archivedId)).inboundAgreement.executedReturn.state,'ready')
+  const archive=(await h.post('/api/inkwell/archive',undefined)).value;assert.ok(JSON.stringify(archive).includes('Forwarded NDA'));assert.ok(!JSON.stringify(archive).includes(grant.address.match(/agent\+([^@]+)/)[1]));assert.ok(!JSON.stringify(h.logs()).includes('Forwarded NDA'))
   await h.post('/api/inkwell/inbound-grant',{revoke:true});await receive(h,grant.address,'owner@harbour.example','Revoked',{attachment:bytes,status:403})
   const renewed=(await h.post('/api/inkwell/inbound-grant',{...config,allowReturn:true})).value;await h.command('member.role',{operatorId:me.id,role:'viewer'});await h.command('member.role',{operatorId:me.id,role:'sender'});await receive(h,renewed.address,'owner@harbour.example','Restored role',{attachment:bytes,status:403})
   const audit=(await h.post('/api/inkwell/audit',undefined)).value;assert.ok(JSON.stringify(audit).includes('agent.inbound_granted'));assert.ok(!JSON.stringify(audit).includes('Forwarded NDA'));
-  const archive=(await h.post('/api/inkwell/archive',undefined)).value;assert.ok(JSON.stringify(archive).includes('Forwarded NDA'));assert.ok(!JSON.stringify(archive).includes(grant.address.match(/agent\+([^@]+)/)[1]));assert.ok(!JSON.stringify(h.logs()).includes('Forwarded NDA'))
+  const restored=await harness({bindings})
+  try {
+   await restored.post('/api/inkwell/envelopes/'+id2,undefined,restored.owner,404)
+   await receive(restored,grant.address,config.forwarder,'Forwarded to another installation',{attachment:bytes,status:403})
+   await restored.post('/api/inkwell/archive/restore',{archive})
+   for (const table of ['iw_agent_inbound','iw_followup_replies']) {
+    const rows=async installation=>(await installation.db.prepare(`SELECT * FROM ${table} ORDER BY envelope_id`).all()).results
+    assert.deepEqual(await rows(restored),await rows(h))
+   }
+   assert.deepEqual((await envelope(restored,id2)).inboundAgreement,(await envelope(h,id2)).inboundAgreement)
+   assert.equal((await envelope(restored,archivedId)).inboundAgreement.executedReturn.state,'inactive')
+   assert.equal((await restored.post('/api/inkwell/inbound-grant',undefined)).value.grant,null)
+   await restored.post('/api/inkwell/inbound-return',{id:archivedId},restored.owner,403)
+   assert.equal(restored.attempted().length,0)
+  }finally{await restored.close()}
+ }finally{await h.close()}
+})
+
+test('Inbound intake can use managed mail, which cannot enable executed PDF returns',async()=>{
+ const h=await harness({mailProvider:'rer',bindings:{...bindings,MAIL_RELAY_URL:'https://relay.harbour.example/'}})
+ try {
+  assert.deepEqual((await h.post('/api/inkwell/inbound-grant',undefined)).value,{mailReady:true,returnReady:false,grant:null})
+  const owner=(await h.post('/api/inkwell',undefined)).value.actor
+  const config={approve:true,role:'Owner',memberId:owner.id,forwarder:'buyer@harbour.example'}
+  await h.post('/api/inkwell/inbound-grant',{...config,allowReturn:true,returnTo:'vendor@clients.example'},h.owner,409)
+  const {value:grant}=await h.post('/api/inkwell/inbound-grant',config)
+  assert.equal(grant.allowReturn,false)
  }finally{await h.close()}
 })
