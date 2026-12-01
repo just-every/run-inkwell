@@ -30,6 +30,7 @@ import { chooseCopies } from './completed-copies'
 import type { CommandContext } from './envelopes'
 import { sealLink } from './links'
 import { memberLinkWrites } from './signing-groups'
+import { insistInboundDefinition } from './inbound-approval'
 
 const maxPlaces = 999, maxActive = 100
 /** A recipient who has acted (signed, declined, or uploaded a paper scan awaiting review) or was removed: fixed for good. */
@@ -121,6 +122,7 @@ export async function correctEnvelope(env: Env, context: CommandContext, input: 
   const copies = chooseCopies(input.copies === undefined ? before.copies : input.copies, live.map(i => after.signers[i]))
   validateCopyRouting(copies, after.fields)
   if (copies.length) after.copies = copies; else delete after.copies
+  insistInboundDefinition(after)
   validateRecipientCount(after.signers, after.copies?.length??0)
   validateRoleFields(after.signers,after.fields)
   remapCopyAudience(after,before.copies??[])

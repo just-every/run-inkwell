@@ -1,4 +1,5 @@
 import type { Actor, Env } from './model'
+import { inboundAgreementView } from './agent-workflows'
 import { insistAccess, mayShare } from './members'
 import { presentEnvelope } from './search'
 import { listShares } from './shares'
@@ -15,6 +16,7 @@ export async function readEnvelopeDetail(env: Env, actor: Actor, id: string) {
     ...presentEnvelope(env, actor, envelope, access),
     ...(mayShare(actor, envelope) ? { shares: await listShares(env, envelope.id) } : {}),
     ...timeline,
+    ...(actor.sessionId && access === 'edit' ? { inboundAgreement: await inboundAgreementView(env, actor, envelope) } : {}),
     messages: [...timeline.messages, ...await smsMessages(env, envelope.id)],
   }
 }

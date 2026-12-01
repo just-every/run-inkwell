@@ -21,6 +21,7 @@ import { chooseExpiry } from './expiry'
 import { chooseReminders } from './reminders'
 import { isSigningLanguage } from './signing-language'
 import { chooseCopies } from './completed-copies'
+import { insistInboundDefinition } from './inbound-approval'
 import { insistAccess } from './members'
 import type { CommandContext } from './envelopes'
 import { mailSuppressed } from './manual-invitations'
@@ -145,6 +146,7 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
     source = await readBlob(env.DB, before.id, 'original', before.originalSha256)
   }
   const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor, undefined, undefined, undefined, undefined, source)
+  insistInboundDefinition({ ...draft, events: before.events })
   if (before.events.some(event => event.action === 'agent.context_prepared')) {
     const previous = new Map(before.fields.map(field => [field.id, field.prefill]))
     for (const field of draft.fields) {

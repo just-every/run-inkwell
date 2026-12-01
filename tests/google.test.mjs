@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 import { googleEdge } from './google-edge.mjs'
 const field=(signer=0)=>({id:'signature-'+signer,label:'Signature',type:'signature',signer,page:0,x:.1,y:.5+signer*.15,width:.4,height:.05})
 async function setup(){const edge=await googleEdge(),h=await harness({bindings:{GOOGLE_ACCESS_TOKEN:'synthetic-inkwell-1'},networkEdge:edge.networkEdge});return{edge,h}}
@@ -53,7 +53,8 @@ test('Google Docs exports actual PDF bytes whose independent fingerprint is boun
  }finally{await h.close()}
 })
 
-test('Gmail attachment proposes sender and Cc without the connected member and sends to the reviewed participants',async()=>{
+const gmailAttachments = testVariants(test, 'Gmail attachment intake for sending or self-signing')
+gmailAttachments('Gmail attachment proposes sender and Cc without the connected member and sends to the reviewed participants',async()=>{
  const {edge,h}=await setup()
  try{
   const {gmailCard}=await import('./google-addon-harness.mjs'),card=await gmailCard(h.origin)
@@ -75,7 +76,7 @@ test('Gmail attachment proposes sender and Cc without the connected member and s
  }finally{await h.close()}
 })
 
-test('Gmail self-signs a separate message attachment without sending any mail to the signer',async()=>{
+gmailAttachments('Gmail self-signs a separate message attachment without sending any mail to the signer',async()=>{
  const {edge,h}=await setup()
  try{
   // A different current provider message stores its PDF bytes inline.

@@ -7,6 +7,7 @@ import { dispatchMail, invitationWrite, noticeWrite } from './mail'
 import { envelopeMessages, type Message } from './delivery'
 import type { CommandContext } from './envelopes'
 import { sealLink } from './links'
+import { insistInboundDefinition } from './inbound-approval'
 
 const undeliverable = (message?: Message) => message?.status === 'bounced' || message?.status === 'failed'
 /** Each current, unsigned recipient whose latest invitation bounced or was refused, with that invitation. */
@@ -49,6 +50,7 @@ export async function correctBounced(env: Env, context: CommandContext, input: R
   const after = structuredClone(before), token = secret()
   await appendEvent(after, 'signer.corrected', context.actor.id, { signer, reason: 'bounced', before: { name: before.signers[signer].name, email: before.signers[signer].email }, after: { name, email } })
   after.signers[signer] = { ...after.signers[signer], name, email }
+  insistInboundDefinition(after)
   const result = { id: after.id, signer, email }
   await commitEnvelope(env, before, after, context.actor, [
     env.DB.prepare('UPDATE iw_signers SET token_hash=?,link_sealed=?,code_hash=NULL,code_expires=NULL,code_attempts=0,code_sent_at=NULL,session_hash=NULL,session_expires=NULL,progress=NULL WHERE envelope_id=? AND signer=?').bind(await sha256(token), await sealLink(env, after.id, signer, token), after.id, signer),

@@ -10,7 +10,7 @@ import { prepareHubspotEnvelope } from './hubspot-envelope'
 import { getHubspotWriteback, retryHubspotWriteback } from './hubspot-writeback'
 import { hubspotSyncConfig, hubspotSyncProgress, hubspotSyncOperation } from './hubspot-sync'
 import { remoteImportJob } from './remote-import-jobs'
-import { draftFromDealContext, configureInbound, informationView, requestInformation, returnInbound, informationArtifact } from './agent-workflows'
+import { draftFromDealContext, configureInbound, inboundGrantView, informationView, requestInformation, returnInbound, informationArtifact } from './agent-workflows'
 import { microsoftSource, microsoftReply } from './microsoft'
 import { previewRemoteImport, applyRemoteImport, previewDocusignReport } from './remote-import'
 import { DOCUSIGN_REPORT_BYTES } from './docusign-report'
@@ -335,6 +335,7 @@ api.get('/api/inkwell/envelopes/:id/information/attachments/:attachment',async c
 api.get('/api/inkwell/envelopes/:id/information',async c=>c.json(await informationView(c.env,await requireActor(c.req.raw,c.env),await getEnvelope(c.env.DB,c.req.param('id')))))
 api.post('/api/inkwell/information',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await requestInformation(c.env,await requireActor(c.req.raw,c.env),await readJson(c.req.raw,4096)))})
 api.post('/api/inkwell/inbound-return',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await returnInbound(c.env,await requireActor(c.req.raw,c.env,['owner']),await readJson(c.req.raw,4096)))})
+api.get('/api/inkwell/inbound-grant', async c => c.json(await inboundGrantView(c.env, await requireActor(c.req.raw, c.env, ['owner']))))
 api.post('/api/inkwell/inbound-grant',async c=>{sameOrigin(c.req.raw,c.env);return c.json(await configureInbound(c.env,await requireActor(c.req.raw,c.env,['owner']),await readJson(c.req.raw,4096)))})
 api.post('/api/inkwell/mail/replies',async c=>receiveFollowupReply(c.env,c.req.raw))
 api.post('/api/verify',async c=>c.json(await publicVerification(c.env,c.req.raw)))

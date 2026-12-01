@@ -52,6 +52,46 @@ type Invitation = { url: string; code: string; recipient: string; expiresAt: str
 type InvitationResult = { invitations?: Invitation[]; signInApp?: boolean }
 type OwnSigningResult = { signing: { url: string } }
 
+const returnStatus = {
+  waiting: 'The executed copy can be returned after signing is complete.',
+  not_allowed: 'The grant does not allow returning an executed copy.',
+  inactive: 'The return grant is inactive or was not restored.',
+  mail_unavailable: 'Configure an outbound email provider that supports PDF attachments.',
+  review_required: 'The assigned internal signer must approve and sign the forwarded agreement before return.',
+  ready: 'The active grant permits one return of the executed PDF and certificate.',
+  sending: 'Return claimed. Delivery is pending or unconfirmed.',
+  sent: 'Executed copy sent.',
+  uncertain: 'Delivery is uncertain. The return has already been claimed.',
+}
+
+function InboundAgreementDetail({ envelope, refresh }: { envelope: Envelope; refresh: () => Promise<void> }) {
+  const action = useAction()
+  const origin = envelope.inboundAgreement
+  if (!origin) return null
+  const executedReturn = origin.executedReturn
+  return <section className="iw-stack iw-callout" aria-label="Forwarded agreement">
+    <h3>Forwarded agreement</h3>
+    <p>{origin.from ? <>Forwarded by <strong>{origin.from}</strong></> : 'Prepared from an inbound email'}{origin.receivedAt && <> · <time dateTime={origin.receivedAt}>{dateTime(origin.receivedAt)}</time></>}</p>
+    <p><strong>Business signing role</strong> {origin.role}</p>
+    {origin.approvalRequiredFromSigner && <p>Only the assigned internal signer can approve this agreement.</p>}
+    {executedReturn && <>
+      {executedReturn.to && <p><strong>Return recipient</strong> {executedReturn.to}</p>}
+      <p role="status">{returnStatus[executedReturn.state]}</p>
+      <ErrorNotice error={action.error} />
+      {executedReturn.state === 'ready' && <button className="iw-fit" disabled={action.busy} onClick={() => void action.run(async () => {
+        try {
+          await request('/api/inkwell/inbound-return', { id: envelope.id })
+        } catch (error) {
+          // A simultaneous claim or revocation can make the open detail stale.
+          await refresh().catch(() => {})
+          throw error
+        }
+        await refresh()
+      })}>Return executed copy</button>}
+    </>}
+  </section>
+}
+
 export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEdit, onCorrect }: { envelope: Envelope; actor: Actor; refresh: () => Promise<void>; onClose: () => void; onOpen: (id: string) => void; onEdit: (envelope: Envelope) => void; onCorrect: (envelope: Envelope) => void }) {
   const action = useAction()
   const [freeFormAllowed, setFreeFormAllowed] = useState(false)
@@ -106,7 +146,8 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const state = pill(envelope, actor), { name, detail } = titleParts(envelope.title)
   const me = (email: string) => email.toLowerCase() === actor.email.toLowerCase()
   // ROUTE-004: a draft waiting for internal approval is not approved again by its sender.
-  const deciding = envelope.status === 'prepared' && mayEdit && envelope.internalApproval?.state !== 'pending', signingHere = Boolean(envelope.ownSigningAvailable)
+  const editableDraft = envelope.status === 'prepared' && mayEdit && envelope.internalApproval?.state !== 'pending'
+  const deciding = editableDraft && !envelope.inboundAgreement?.approvalRequiredFromSigner, signingHere = Boolean(envelope.ownSigningAvailable)
   // DELIV-006: correct is offered to whoever may change the envelope while it is open for signing.
   const correctable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && Date.parse(envelope.expiresAt) > Date.now()
   const remindable = mayEdit && envelope.status === 'awaiting_signature' && !envelope.scheduled && !envelope.manualInvitationAvailable && !signingHere && turn.some(index => !envelope.signers[index].inPerson && envelope.signers[index].paper?.status !== 'pending')
@@ -125,7 +166,8 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {envelope.sendHold && <div className="iw-alert" role="status"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>Sending held.</strong><p>{typeof sendHoldReason === 'string' ? sendHoldReason : 'The sending confirmation is no longer valid. A current editor must review and confirm again.'}</p></div></div>}
     {envelope.bulkBatch&&<p>Batch {envelope.bulkBatch.name} · row {envelope.bulkBatch.row} · approved {dateTime(envelope.bulkBatch.approvedAt)}</p>}{envelope.testMode&&<p role="status">Test mode · non-binding · no invitations sent</p>}<h2>{name}</h2>{(envelope.part11 || envelope.status==='prepared' && ['owner','admin'].includes(actor.role)) && <Part11Profile id={envelope.id} enabled={Boolean(envelope.part11)} available={envelope.status==='prepared' && ['owner','admin'].includes(actor.role)} refresh={refresh} />}{envelope.freeForm && <p className="iw-muted">Free-form signing{envelope.freeFormSetting ? ` · setting version ${envelope.freeFormSetting.version}` : ' · signers place their own fields'}</p>}<p className="iw-detail-sub">{detail && <span>{detail}</span>}<span className="iw-detail-date">{report ? 'Imported' : 'Prepared'} {dateTime(envelope.createdAt)}</span>{['prepared', 'awaiting_signature', 'expired'].includes(envelope.status) && envelope.expiresAt && <span className="iw-detail-date">{envelope.status === 'expired' ? 'Expired' : 'Expires'} {dateTime(envelope.expiresAt)}</span>}{envelope.reminders && ['prepared', 'awaiting_signature'].includes(envelope.status) && <span>Reminders after {envelope.reminders.afterDays}, then every {envelope.reminders.everyDays} business days</span>}{envelope.copiedFrom && <span>Copied from envelope {envelope.copiedFrom.slice(0, 8)}</span>}</p>
 
-    <EnvelopeSupplements envelope={envelope} editable={deciding && !templatesOnly} refresh={refresh} />
+    {envelope.inboundAgreement && <InboundAgreementDetail envelope={envelope} refresh={refresh} />}
+    <EnvelopeSupplements envelope={envelope} editable={editableDraft && !templatesOnly} refresh={refresh} />
     {mayEdit && canEdit(actor) && (envelope.status === 'prepared' || envelope.events.some(event => event.action === 'agent.information_requested')) && <EnvelopeInformation envelope={envelope} refresh={refresh} />}
     <Comments key={`comments-${envelope.id}-${envelope.status}`} base={base} />
     {report ? <section className="iw-stack" aria-label="Docusign report details">

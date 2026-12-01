@@ -78,19 +78,23 @@ export async function startInkwellWithMail({ inbound = false, sms = false, smsPr
     }
     const ownerCookie = () => ({ name: owner.slice(0, owner.indexOf('=')), value: owner.slice(owner.indexOf('=') + 1), url: origin })
     const scheduled = async (at, cron = '17 * * * *') => { const result = await (await mf.getWorker()).scheduled({ scheduledTime: new Date(at), cron }); assert.equal(result.outcome, 'ok') }
+    const receiveInbound = async (message, { eventId = crypto.randomUUID(), status = 200 } = {}) => {
+      const timestamp = String(Math.floor(Date.now() / 1000))
+      inboundMessages.set(message.id, message)
+      const body = JSON.stringify({ type: 'email.received', data: { email_id: message.id } })
+      return call('/api/inkwell/mail/replies', { body, status, headers: { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + createHmac('sha256', Buffer.from(inboundSecret, 'base64')).update(`${eventId}.${timestamp}.${body}`).digest('base64') } })
+    }
     const reply = async (invitation, from, text, { autoSubmitted = '', attachment } = {}) => {
-      const messageId = crypto.randomUUID(), eventId = crypto.randomUUID(), timestamp = String(Math.floor(Date.now() / 1000))
+      const messageId = crypto.randomUUID()
       const attachments = []
       if (attachment) {
         const id = crypto.randomUUID(), descriptor = { id, filename: attachment.filename, content_type: 'application/pdf', size: attachment.bytes.length }
         attachments.push(descriptor)
         inboundAttachments.set(id, { bytes: attachment.bytes, metadata: { ...descriptor, expires_at: new Date(Date.now() + 60_000).toISOString(), download_url: `https://inbound-cdn.resend.com/${messageId}/attachments/${id}` } })
       }
-      inboundMessages.set(messageId, { id: messageId, from, to: [invitation.reply_to], subject: `Re: ${invitation.subject}`, text, headers: { 'Auto-Submitted': autoSubmitted }, attachments, message_id: '<' + messageId + '@clients.example>' })
-      const body = JSON.stringify({ type: 'email.received', data: { email_id: messageId } })
-      await call('/api/inkwell/mail/replies', { body, headers: { 'svix-id': eventId, 'svix-timestamp': timestamp, 'svix-signature': 'v1,' + createHmac('sha256', Buffer.from(inboundSecret, 'base64')).update(`${eventId}.${timestamp}.${body}`).digest('base64') } })
+      await receiveInbound({ id: messageId, from, to: [invitation.reply_to], subject: `Re: ${invitation.subject}`, text, headers: { 'Auto-Submitted': autoSubmitted }, attachments, message_id: '<' + messageId + '@clients.example>' })
       return messageId
     }
-    return { db, logs: () => [...logs], smsMessages:()=>[...smsCaptured], origin, owner, ownerCookie, reply, call, command, mail, sent: () => [...captured], deliver, verify, scheduled, browser, close }
+    return { db, logs: () => [...logs], smsMessages:()=>[...smsCaptured], origin, owner, ownerCookie, reply, receiveInbound, call, command, mail, sent: () => [...captured], deliver, verify, scheduled, browser, close }
   } catch (error) { await close(); throw error }
 }

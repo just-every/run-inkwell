@@ -39,6 +39,7 @@ import { accessCodeWrites, draftDetail, readDraft } from './drafts'
 import { chooseSchedule, type Schedule } from './schedule'
 import { sealLink } from './links'
 import { memberLinkWrites } from './signing-groups'
+import { canApproveInbound, insistInboundDefinition } from './inbound-approval'
 export interface CommandContext { preparedBy?: { agent: { id: string; name: string }; for: { id: string; name: string }; label: string; approvers: readonly { id: string; name: string }[] }; preparedWrites?: (envelope:Envelope)=>Promise<D1PreparedStatement[]>; actor: Actor; commandId: string; fingerprint: string; client?: Client; guards?: Guard[]; crm?: { origin?: import('./model').PolicySendOrigin; prepare:(envelope:Envelope)=>Promise<void>; writes:(envelope:Envelope)=>Promise<D1PreparedStatement[]> }; bulk?: {id:string;name:string;row:number;approvedAt:string;writes:(e:Envelope)=>D1PreparedStatement[]}; form?: { submission:import('./model').FormSubmission; origin?:import('./model').PolicySendOrigin; writes:(envelope:Envelope)=>Promise<D1PreparedStatement[]> } }
 export async function prepareEnvelope(env: Env, context: CommandContext, input: Record<string, unknown>, release=false) {
  context={...context,guards:[...(context.guards??[]),...await adHocPreparationGuard(env,context.actor)]}
@@ -67,6 +68,8 @@ export async function prepareEnvelope(env: Env, context: CommandContext, input: 
 /** SEND-001: the person's eligibility confirmation authorizes the send; ROUTE-004's rules may first need named approvers. */
 export async function approveEnvelope(env: Env, context: CommandContext, input: Record<string,unknown>) { return approvePreparedEnvelope(env,context,input,await getEnvelope(env.DB,text(input.id,'an envelope ID'))) }
 export async function approvePreparedEnvelope(env:Env,context:CommandContext,input:Record<string,unknown>,before:Envelope,creating?:D1PreparedStatement[]) {
+ insist(canApproveInbound(context.actor, before), 'Only the assigned internal signer can approve this forwarded agreement.', 403)
+ insistInboundDefinition(before)
  if (before.events.some(event => event.action === 'agent.context_prepared')) {
   insist(context.actor.sessionId && !context.actor.agentId && !context.actor.apiKeyId && !context.crm?.origin && !context.form?.origin, 'A signed-in sender must approve a draft prepared from deal context.', 403)
   insist(input.expectedVersion === undefined || input.expectedVersion === before.version, 'This draft changed. Reopen it and review the current version before approving.', 409)
