@@ -6065,7 +6065,7 @@
       "executable": false
     },
     "tests/journeys/forms.mjs": {
-      "sha256": "c9ecef50e168e8d9b582e00d95632f5b581f30d451ac184a45a1625fdfe1802f",
+      "sha256": "56354b628630787b6a2219f2c6886db0c0389b8b337cc8c2d526ed50af3b2044",
       "executable": false
     },
     "tests/journeys/freeform.mjs": {
@@ -6165,7 +6165,7 @@
       "executable": false
     },
     "tests/mail-subjects.mjs": {
-      "sha256": "a26c2965efff65e446b7fe61fe409e0d80a72f0efa4672d7b24bfa17b346635f",
+      "sha256": "879fcb39e58cc0fa8d0f84ed76113fc5009fef0e6614af3556a8afe424e869c3",
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {

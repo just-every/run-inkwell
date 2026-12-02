@@ -5,7 +5,13 @@ import { mkdir } from 'node:fs/promises'
 import { PDFDocument } from 'pdf-lib'
 import { startInkwellWithMail } from './mail-worker.mjs'
 import { axe } from './a11y.mjs'
+import { webFormVerificationCodeSubject } from '../mail-subjects.mjs'
 const app=await startInkwellWithMail({turnstile:true}),proof=process.env.INKWELL_FORMS_PROOF_DIR??'/tmp/inkwell-form-screens'
+function formCode(email) {
+ const message=app.mail(email,webFormVerificationCodeSubject)
+ assert.ok(message,'The applicant receives an installation-branded form verification email')
+ return message.text.match(/\b\d{6}\b/)[0]
+}
 await mkdir(proof,{recursive:true})
 try{
  const pdf=await PDFDocument.create();pdf.addPage([612,792]).drawText('Supplier signing agreement',{x:60,y:730})
@@ -15,7 +21,7 @@ try{
   const policy=async mode=>{const p=(await app.call('/api/inkwell/send-policies',{cookie:app.owner})).value.policies.find(p=>p.source==='web_form');return app.command('account.send_policy',{source:'web_form',mode,templates:[template.id],expectedVersion:p.version})}
   const submit=async(email,name)=>{
    const challenge=(await app.call(`/api/forms/${form.id}/code`,{body:{email,turnstileToken:'synthetic-inkwell-code'}})).value.challengeId
-   const code=app.mail(email,'Your Inkwell web-form verification code').text.match(/\b\d{6}\b/)[0]
+   const code=formCode(email)
    const grant=(await app.call(`/api/forms/${form.id}/verify`,{body:{challengeId:challenge,code,turnstileToken:'synthetic-inkwell-verify'}})).value.admissionToken
    return app.call(`/api/forms/${form.id}/submit`,{body:{name,admissionToken:grant,turnstileToken:'synthetic-inkwell-submit',commandId:crypto.randomUUID()},headers:{'cf-connecting-ip':width===390?'192.0.2.39':'192.0.2.14'}})
   }
@@ -33,7 +39,7 @@ try{
   assert.equal(jsQR(new Uint8ClampedArray(pixels),512,512)?.data,form.publicUrl,'the downloaded QR encodes the exact public form URL')
   await page.getByLabel('Your name',{exact:true}).fill('Mara Quinn');await page.getByLabel('Your email',{exact:true}).fill(`public.form.${width}@clients.example`);await capture('public-entry')
   await page.getByRole('button',{name:'Email me a code',exact:true}).click();await page.getByLabel('Email verification code',{exact:true}).waitFor();await capture('public-email-code')
-  await page.getByLabel('Email verification code',{exact:true}).fill(app.mail(`public.form.${width}@clients.example`,'Your Inkwell web-form verification code').text.match(/\b\d{6}\b/)[0]);await page.getByRole('button',{name:'Verify email',exact:true}).click()
+  await page.getByLabel('Email verification code',{exact:true}).fill(formCode(`public.form.${width}@clients.example`));await page.getByRole('button',{name:'Verify email',exact:true}).click()
   await page.getByRole('button',{name:'Continue to agreement',exact:true}).waitFor();await capture('public-verified')
   await page.getByRole('button',{name:'Continue to agreement',exact:true}).click()
   await page.waitForURL('**/sign/*');const created=(await app.call('/api/inkwell/envelopes?q='+encodeURIComponent(`Public supplier agreement ${width}`),{cookie:app.owner})).value.envelopes.find(envelope=>envelope.formSubmission?.id===form.id);assert.ok(created);const sent={value:{result:{id:created.id,signingPath:new URL(page.url()).pathname}}}
