@@ -34,7 +34,8 @@ For company setup, give `rer setup --answers` a private JSON file with
 `OWNER_EMAIL`, the mail provider, and a `company` object. Use the public company
 mailbox as `company.email` and include only people intended for the shared
 staff contact book in `company.people` (each with a name and email). Rer saves
-the supplied signing contacts in the company checkout. The installed home
+the supplied signing contacts in the company checkout's tracked first-run file.
+Keep that checkout private. The installed home
 shows customers how to open their invitation, contact the company, and verify
 a signed PDF. Staff sign in to the workspace and can pick the saved contacts
 when preparing a PDF. The contact book does not grant workspace access.

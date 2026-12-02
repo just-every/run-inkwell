@@ -1,7 +1,7 @@
 import branding from '../branding.json'
 import { fontHead } from '../base/font-head'
 import { rejectedResponse } from '../base/rejected-response'
-import { admitted } from '../base/setup-state'
+import { admitted, baseOwnerClaim } from '../base/setup-state'
 import { themeFrame } from '../base/theme-frame'
 import { operatorAuth, type Bindings } from '../auth.server'
 import { signingPortal } from './first-run'
@@ -10,8 +10,8 @@ const escape = (value: string) => value.replace(/[&<>"']/g, character => ({ '&':
 
 export async function signingPortalResponse(request: Request, env: Bindings): Promise<Response | null> {
   if (new URL(request.url).pathname !== '/' || !admitted(request, env.AUTH_ORIGIN)) return null
-  const profile = await signingPortal(env.DB)
-  if (!profile) return null
+  const profile = await signingPortal(env)
+  if (!profile || !await baseOwnerClaim(env.DB)) return null
 
   const headers = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-rer-document': 'signing-portal' }
   if (request.method !== 'GET' && request.method !== 'HEAD') {

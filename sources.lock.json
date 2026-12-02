@@ -893,7 +893,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "785fd1b339728402e97f1da6126850efbd82cfb988d6724dccc2002543eb231b",
+      "sha256": "b2a6ee863e92b8c8ead983aa9b52f70772316ae2730adba8d01f1c8e30fe0fd5",
       "executable": false
     },
     "RELEASE.json": {
@@ -1697,7 +1697,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "23b636717ce10e3c0d3a891ae569b7ec75059549b2f5a01d155fbbbe173702c2",
+      "sha256": "591562ed43f68afde6abd2685063b7ffbc54ac977dbcb50359128c14f8e8d604",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -2153,7 +2153,7 @@
       "executable": false
     },
     "src/inkwell/first-run.ts": {
-      "sha256": "1764524c7bc2a1644c460128c5666b4a9a2e36770c1d02c4fcef16f4d9d94f9d",
+      "sha256": "c961faafca83db5de4da9e8f0a5c1b032ae5c45490bd9865ae293f213f9a607c",
       "executable": false
     },
     "src/inkwell/followup-engine.ts": {
@@ -2593,7 +2593,7 @@
       "executable": false
     },
     "src/inkwell/signing-portal.ts": {
-      "sha256": "58807b09c1e75d7f1a86faefa5132d4ab65e78bb19437003b0df2d64b2a1bbbc",
+      "sha256": "f95db792186328f1f13c1d65d1da8e0138bf5d8d9272d3fb75a37022d8921e00",
       "executable": false
     },
     "src/inkwell/signing.ts": {
@@ -5909,7 +5909,7 @@
       "executable": false
     },
     "tests/api-worker.ts": {
-      "sha256": "50dbde2bfebf714b44f5802eb047c09c5687d4212d61a4f0215a7da93326f5a0",
+      "sha256": "cf09afb9eb128497983c59e1f25b733dafc435cd822d47f052233e3bda49bcce",
       "executable": false
     },
     "tests/api.test.mjs": {
@@ -5921,7 +5921,7 @@
       "executable": false
     },
     "tests/company-first-run.test.mjs": {
-      "sha256": "542bcb0e6b6359f4f3a52c11017f3f3e28beb5a4d6768add850393171a395fc7",
+      "sha256": "c8754990a6b8000ac86f6e894c677b804c32ffb9e12ff581cf7707f1e7fbc1b0",
       "executable": false
     },
     "tests/compliance.test.mjs": {
@@ -6013,7 +6013,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "acb2d4d1f8ebcf72b0b36f7d3addf9eade8c1b0891f941473bc265905730470c",
+      "sha256": "fbd91af7bd9df5ee0cbf43ebc1f3255094baedaa9f1b4702a7f097177da1dbd3",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {
@@ -6277,7 +6277,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "356eed0a9e22446324c5e9290b99b9eb821e796a036b6200809cdadbbf75822e",
+      "sha256": "58bf0dcc3f4f154944a0720f3056be7e4f3cffc551f42ad70f6ed75561c51e20",
       "executable": false
     },
     "vite.site.config.ts": {

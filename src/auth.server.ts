@@ -112,7 +112,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   const session = await auth.getSession(request)
   // Agent setup already configured the installation. Native sign-in still
   // controls workspace access. The manual owner review remains for other installs.
-  if (session && admitted(request, env.AUTH_ORIGIN) && (app || ['GET', 'HEAD'].includes(request.method)) && await signingPortal(env.DB)) {
+  if (session && admitted(request, env.AUTH_ORIGIN) && (app || ['GET', 'HEAD'].includes(request.method)) && await signingPortal(env)) {
    return app ? null : new Response(null, { status: 303, headers: { ...privateHeaders, location: '/app' } })
   }
   const setup = await firstRunResponse(request, env, auth, { theme })
