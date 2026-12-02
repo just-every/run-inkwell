@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "findings": [
+    {
+      "rule": "secret.assignment",
+      "path": "tests/mail-readiness.test.mjs",
+      "blob": "67ba68c1d38c2c956cd5b4fc2b38814c1647bb48",
+      "reason": "DKIM TXT fixture: p= is base64 of the text 'synthetic-public-key' in a test mail-readiness record for harbour.example; a public-key placeholder, not a credential (gitleaks generic-api-key)",
+      "reviewer": "sd-cw-int-1r5 (Opus builder)",
+      "date": "2026-12-02"
+    },
+    {
+      "rule": "secret.assignment",
+      "path": "tests/journeys/two-factor.mjs",
+      "blob": "b7dbda9eab9a3ab353f4cbe2952aa5c925bcc736",
+      "reason": "DKIM TXT fixture: p= is base64 of the text 'synthetic-public-key' in a test mail-readiness record for harbour.example; a public-key placeholder, not a credential (gitleaks generic-api-key)",
+      "reviewer": "sd-cw-int-1r5 (Opus builder)",
+      "date": "2026-12-02"
+    }
+  ]
+}

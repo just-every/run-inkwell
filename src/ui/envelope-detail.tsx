@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import type { DocusignReportSource } from '../inkwell/docusign-report'
 import { RevisionVerification } from './revision-verification'
 import { usesOnlyTemplates } from '../inkwell/template-record.mjs'

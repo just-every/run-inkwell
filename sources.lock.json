@@ -177,6 +177,10 @@
       "sha256": "a7cecb0762da8c7b40a8620f68f333c5a6660cb81fe579727e526e57dbe2b2ed",
       "executable": false
     },
+    ".publish-check/reviewed.json": {
+      "sha256": "42238299aede8f86f957f1cd12ea7ae286c0e87dc2e7e53faae36caa24585608",
+      "executable": false
+    },
     "ACCEPTANCE.md": {
       "sha256": "16c1b1cd35ec47e35c0cf6dc0d06febfa50c5162e8a4f64a0c4c1f4bcab79efe",
       "executable": false
@@ -5898,7 +5902,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "efbc85c1fd8d44de3c9c1dd10b5833c4877a5ce9ef866321534c2cb122c193ff",
+      "sha256": "41ea63740bccd607947749d76998b921e946a28200832caa2d5876a96c0d38d4",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
