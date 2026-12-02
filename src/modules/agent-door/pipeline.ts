@@ -75,7 +75,6 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     principal = { ...principal, continuationItemId: item }
     if (item !== undefined) row.continuation_item_id = item
     claimKey = key === null ? null : operationId === undefined ? key : operationKey(operationId, name, key, item)
-    const ctx = context(rt, principal, door, [], approvers)
     if (!tool.readOnly && !key) return refuse('idempotency_key_required')
     if (tool.widens === false && row.ignored_arguments.length) return refuse('invalid_arguments')
     if (tool.authority === 'none' && row.ignored_arguments.length) return refuse('undeclared_arguments')
@@ -85,7 +84,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (typeof requestState !== 'string') return refuse('invalid_arguments')
       const pending = await rt.options.db.prepare("SELECT saved FROM agent_door_approvals WHERE json_extract(saved,'$.result.requestState')=?").bind(requestState).first<{ saved: string }>()
       const saved = pending ? JSON.parse(pending.saved) : null
-      if (!saved || saved.principal.person.id !== principal.person.id || saved.principal.agent.id !== principal.agent.id || saved.tool !== name || saved.digest !== requestDigest) return refuse('invalid_arguments')
+      if (!saved || saved.principal.person.id !== principal.person.id || saved.principal.agent.id !== principal.agent.id ||
+        saved.principal.consent !== principal.consent || saved.tool !== name || saved.digest !== requestDigest) return refuse('invalid_arguments')
+      const approvedBudget = saved.principal.resourceByteBudget
+      if (approvedBudget !== undefined) {
+        principal = { ...principal, resourceByteBudget: Math.min(approvedBudget, principal.resourceByteBudget ?? approvedBudget) }
+      }
       previous = { outcome: JSON.stringify(saved.result), decision_id: saved.decision_id }
     }
     if (key !== null) {
@@ -97,6 +101,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       }
     }
     if (!raw || !validateSchema(tool.inputSchema, declared)) return refuse('invalid_arguments')
+    const ctx = context(rt, principal, door, [], approvers)
     const cached = previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined
     // Completed mutations retain their effect evidence after preparation is
     // consumed. Native classification must still admit the current sponsor.

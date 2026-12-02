@@ -6,6 +6,13 @@ export async function validRecipientRecord(e, canonical, sha256) {
   if(!validRecipientViewRecord(e,canonical)||!validDelegationRecord(e,canonical))return false;
   for (const [i,s] of e.signers.entries()) {
    if (s.role && !['signer','approver','form_filler','witness','specify_recipients','editor','needs_to_view','certified_delivery'].includes(s.role)) return false;
+   const signature=e.events.findLast(v=>v.action==='signer.signed'&&v.detail.signer===i);
+   if(s.signingLanguage!==signature?.detail.language)return false;
+   if(s.signingLanguage) {
+    const disclosure=s.disclosure;
+    const consent=e.events.findLast(v=>v.action==='signer.disclosure_accepted'&&v.detail.signer===i&&v.detail.member===signature.detail.member);
+    if(!['en','es'].includes(s.signingLanguage)||!disclosure||disclosure.version!==signature.detail.disclosureVersion||!consent||consent.detail.version!==disclosure.version||consent.detail.disclosureSha256!==disclosure.sha256||consent.at!==disclosure.acceptedAt||(consent.detail.language??'en')!==s.signingLanguage||(disclosure.language??'en')!==s.signingLanguage)return false;
+   }
    const fields=e.fields.filter(f=>f.signer===i);
    if(s.role && !['signer','witness','form_filler'].includes(s.role) && (s.signedAt||fields.length||s.values||s.adoption||s.paper))return false;
    if(s.unresolvedIdentity && (s.name||s.email||s.signedAt||s.completedAt))return false;

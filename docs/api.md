@@ -1,12 +1,12 @@
-# API keys and envelope clients
+# API credentials and envelope clients
 
-The current API can read envelopes and artifacts, list templates, prepare unsigned PDF drafts, send under an autonomous API policy, correct, resend and void envelopes with a manage scope. Its machine-readable description is `GET /api/v1/openapi.json`. API-001 remains partial: OAuth with PKCE, webhook management and account-audit integration are not shipped. Test-mode keys and source SDKs are described in [SDKs and test mode](./sdk-test-mode.md).
+The current API can read envelopes and artifacts, list templates, prepare unsigned PDF drafts, send under an autonomous API policy, correct, resend and void envelopes with a manage scope. Its machine-readable description is `GET /api/v1/openapi.json`. API-001 still tracks webhook management and remaining account-audit coverage. Test-mode keys and source SDKs are described in [SDKs and test mode](./sdk-test-mode.md).
 
 An owner or admin uses their normal signed-in session and same-origin JSON requests to manage keys. `POST /api/inkwell/api-keys` takes `commandId`, `name`, the bound `memberId`, `scopes`, and optionally `expiresInDays` (365 by default, 1–730 whole 24-hour days). The member must currently be an active owner, admin or sender. A sender's own minting requires an explicit owner/admin self-service permission grant; see below. Minting, scope changes and rotation require a sign-in from the last 15 minutes. Listing and revoking keys need a current owner/admin session. Bearer credentials cannot manage keys or use member-session commands, even alongside a valid browser cookie.
 
 The successful mint response reveals the `iwk_live_` key ID and 256-bit secret once. Store it privately: retrying the same command returns the original metadata and `tokenShown: true`, without the token. Only a SHA-256 hash is stored, with the prefix and last four characters for identification. The list never reveals a secret or hash. Key credentials stay out of document archives and are never restored into another installation. Do not put tokens in URLs, query parameters or logs.
 
-Clients send `Authorization: Bearer <key>` to `/api/v1/` routes, with no browser cookie. Each route requires its own scope:
+Clients send an API key or OAuth access token in the `Authorization: Bearer` header on `/api/v1/` requests. Each route requires its own scope.
 
 | Scope | Routes |
 | --- | --- |
@@ -15,9 +15,55 @@ Clients send `Authorization: Bearer <key>` to `/api/v1/` routes, with no browser
 | `templates:read` | `GET /api/v1/templates` |
 | `envelopes:prepare` | `POST /api/v1/envelopes` with draft status |
 | `envelopes:send` | `POST /api/v1/envelopes` with sent status, `POST /api/v1/envelopes/{id}/send` |
-| `envelopes:manage` | `POST /api/v1/envelopes/{id}/void` with a reason |
+| `envelopes:manage` | `POST /api/v1/envelopes/{id}/correct`, `/resend` and `/void` |
 
-No scope implies another; send and manage must be granted explicitly. The member's current role and record shares still limit each request. A sender can find and read only their own envelopes and those shared with them. Missing or invalid keys receive 401; insufficient scopes and denied record access receive 403. Preparation-agent tokens receive 403 on these routes and cannot become API keys.
+No scope implies another; send and manage must be granted explicitly. The member's current role and record shares still limit each request. A sender can find and read only their own envelopes and those shared with them. Missing, expired or revoked credentials receive 401; insufficient scopes and denied record access receive 403. Preparation-agent tokens receive 403 on these routes.
+
+## Connect an app with OAuth
+
+1. In Inkwell, open **Settings → Your account → Connected apps**. An owner or
+   admin registers the app name, callback URL and scopes the app may request.
+   Copy the public client ID and callback URL shown there into the client.
+   Use an HTTPS callback in production or a fixed HTTP loopback address and
+   port on `127.0.0.1` or `[::1]` for a local client.
+2. Generate a random 43–128 character PKCE verifier and a separate random,
+   URL-safe `state` for the attempt. Keep both with the client. Open
+   `GET /api/oauth/authorize` in the member's browser with
+   `response_type=code`, `client_id`, the exact `redirect_uri`, a
+   space-separated `scope`, `state`, `code_challenge_method=S256` and
+   `code_challenge` (the base64url-encoded SHA-256 of the verifier, without
+   padding). The member signs in and sees the app, callback and requested
+   permissions before allowing or denying access. Senders need the
+   workspace's existing **use API keys** permission to grant access.
+3. The callback receives `code` or `error=access_denied`, plus `state`.
+   Inkwell appends these fields to the registered callback URL and preserves its existing query.
+   Verify that state matches the initiating request. Within five minutes,
+   send a form-encoded `POST /api/oauth/token` with
+   `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and
+   `code_verifier`. The reply contains a one-hour bearer access token and a
+   refresh token. Exchange requests use the public client ID.
+4. For another access token, send a form-encoded `POST /api/oauth/token`
+   with `grant_type=refresh_token`, `client_id` and `refresh_token`. Store
+   the replacement refresh token after each successful exchange. Keep
+   refreshes serial because reuse of a rotated refresh token invalidates
+   its whole grant. Refresh expires after 30 days of inactivity.
+5. To revoke access, disconnect the app from **Connected apps**, or send
+   a form-encoded `POST /api/oauth/revoke` with `client_id` and the access
+   or refresh token in `token`. Owners and admins can also disable an app
+   for the installation. Revocation takes effect on the next request.
+
+OAuth grants use the installation's live data. Each grant is limited to the
+scopes shown at consent and the consenting member's current role and record
+access. A prepare-only grant can create an unsigned draft while API sending
+is off. Sending needs the send scope and the current autonomous API sending
+policy. Deferred sends recheck the grant and policy before releasing
+invitations. Losing the underlying member authority suspends the earlier
+grant permanently. Assigning Templates-only suspends existing sender grants
+with prepare or send scope. New grants obey the live template restriction.
+Client registrations, pending consents, codes and tokens
+stay with this installation when documents are exported or restored. The
+archive carries each envelope's app and policy attribution with its audit events.
+
 
 Preparation takes the PDF, recipients and fields described in the OpenAPI document, plus a `commandId`. It returns `{ "result": { "id": "..." } }` for an unsigned draft. For 24 hours, retrying the same command ID and input returns the same result, independently for each key; changed input with that ID receives 409. At or after 24 hours it is a new request. Mint/rotate receipts never expire and never reveal a secret again. API send policy being off does not prevent draft preparation. `status: "sent"` requires the explicit send scope and an autonomous effective API policy. Off/person/refused policy returns 403 before any envelope is inserted. Creation, sending authority, quota admission, signer credentials and invitations commit together. Required internal approvals put the new draft into the existing approval wait; a key never supplies an approver's personal decision. API keys cannot call the member-session approval command.
 
@@ -75,6 +121,32 @@ keys; restoring the permission does not revive them. Grants/history do not trave
 with document archives. This is the API-key permission foundation; full ADMIN-008
 profiles must narrow these gates and suspension rules before they ship.
 
+
+## Word templates
+
+A signed-in sender can save a template through the existing `template.save`
+command at `POST /api/inkwell/commands`. Supply `title`, `roles`,
+`word: { filename, docxBase64 }` and a sample `merge` object. The source
+DOCX supplies the signing tags. `POST /api/inkwell/templates/word-preview`
+takes `{ filename, docxBase64, merge }` and returns the sample PDF.
+
+With a bearer key, send `templateId`, `recipients`, `merge` and `commandId`
+to `POST /api/v1/envelopes` to create a draft. Download and review
+`GET /api/v1/envelopes/{id}/artifacts/original`, then call
+`POST /api/v1/envelopes/{id}/send` with a new `commandId` and
+`eligible: true`. The generated original is immutable and its SHA-256 appears
+in the envelope record. Missing active merge tags block draft creation.
+The native `template.use` command takes the same merge object with the
+template's `id`.
+
+The HubSpot prepare route also accepts `merge` and `mergeMappings`
+for Word templates. A mapping such as
+`{ "field": "clientName", "object": "contacts", "property": "company" }`
+takes the value from the authorized selected record and supersedes the
+caller-supplied value for that tag. Use `merge` for line items and flags,
+then review and approve the HubSpot draft in Inkwell.
+
+See [Word tag syntax and sample values](send-an-agreement.md#generate-an-agreement-from-word).
 
 ## Public signing forms
 

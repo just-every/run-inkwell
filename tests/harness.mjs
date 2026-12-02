@@ -5,8 +5,23 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'esbuild'
+import { generateMigrationEvidence } from '@runeditrun/rer/portability-evidence'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
+
+export function untar(bytes) {
+ const files = new Map()
+ for (let offset = 0; offset + 512 <= bytes.length;) {
+  const header = bytes.subarray(offset, offset + 512)
+  if (header.every(byte => byte === 0)) break
+  const name = Buffer.from(header.subarray(0, 100)).toString().split('\0')[0]
+  const size = parseInt(Buffer.from(header.subarray(124, 136)).toString().split('\0')[0], 8)
+  assert.ok(Number.isSafeInteger(size) && size >= 0 && offset + 512 + size <= bytes.length)
+  files.set(name, bytes.slice(offset + 512, offset + 512 + size))
+  offset += 512 + Math.ceil(size / 512) * 512
+ }
+ return files
+}
 
 // The paid mail edge, faked per provider: each accepted message is captured as {to, subject, text}. DELIV-001: SendGrid
 // messages keep their custom_args (rer_delivery_id), Resend and SendGrid return a message id, and failSends(n) makes the
@@ -19,10 +34,39 @@ const edges = {
 // DELIV-008: the chat edges, faked by host: each accepted post is captured as {channel, path, body}. Nook's stands in for
 // a Nook installation's Slack-compatible incoming webhook (NOOK-063), which answers like Slack's.
 const hooks = { 'hooks.slack.com': 'slack', 'harbour.webhook.office.com': 'teams', 'nook.harbour.example': 'nook' }
-export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration } = {}) {
+
+export async function runVariants(variants, exercise) {
+ const failures = []
+ for (const variant of variants) {
+  try { await exercise(variant) }
+  catch (cause) { failures.push(new Error(`Variant ${JSON.stringify(variant)} failed`, { cause })) }
+ }
+ if (failures.length) throw new AggregateError(failures, 'One or more variants failed')
+}
+
+// Register one named check for scenarios that exercise the same workflow.
+export function testVariants(test, title) {
+ const cases = []
+ test(title, () => runVariants(cases, scenario => scenario.exercise()))
+ return (name, exercise) => cases.push({ name, exercise })
+}
+
+// Compile once per test process. Each harness still starts its own Worker and D1 store.
+let workerBundle
+const migrationEvidence = {
+ name: 'migration-evidence',
+ setup(build) {
+  build.onResolve({filter:/^virtual:rer-legacy-migration-evidence$/}, () => ({path:'archive', namespace:'inkwell-test'}))
+  build.onLoad({filter:/^archive$/, namespace:'inkwell-test'}, async () => ({
+   contents: 'export default '+JSON.stringify(await generateMigrationEvidence(process.cwd())),
+   loader: 'js',
+  }))
+ },
+}
+export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration, firstInvitationSent = true, migrationLedger = false, migrationThrough } = {}) {
+ const bundle = await (workerBundle ??= build({plugins:[migrationEvidence],entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'}))
  const { port, origin, release } = await reserveWorkerPort()
  const directory = await mkdtemp(join(tmpdir(),'inkwell-test-'))
- const bundle = await build({entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'})
  const bootstrapToken = randomBytes(32).toString('hex')
  const inbound = new Map(), inboundAttachments = new Map()
  const capturedMail = [], attempts = [], posts = [], logs = []
@@ -30,9 +74,20 @@ export async function harness({ mailProvider = 'resend', bindings = {}, networkE
  const mf = new Miniflare({...convertV4MiniflareOptions({handleStructuredLogs:entry=>logs.push(entry.message),host:'127.0.0.1',port,outboundService:async request=>{ const extra=await networkEdge?.(request);if(extra)return extra; const inboundPath=new URL(request.url).pathname; if(new URL(request.url).hostname==='inbound-cdn.resend.com'){const item=inboundAttachments.get(inboundPath.split('/').at(-1));return item?new Response(item.bytes):new Response(null,{status:404})} if(request.method==='GET'&&inboundPath.includes('/attachments/')){const item=inboundAttachments.get(inboundPath.split('/').at(-1));return item?Response.json(item.metadata):new Response(null,{status:404})} if(request.method==='GET'&&new URL(request.url).hostname==='api.resend.com'&&inboundPath.startsWith('/emails/receiving/')){const message=inbound.get(inboundPath.split('/')[3]);return message?Response.json(message):new Response('not found',{status:404})} const hook=hooks[new URL(request.url).hostname]; if(hook){ posts.push({channel:hook,path:new URL(request.url).pathname,body:await request.json()}); return new Response(hook==='teams'?'1':'ok') } const edge=edges[new URL(request.url).hostname]; if(!edge) throw new Error('Unexpected test network request'); const [message,response]=await edge(request); attempts.push(message); if(failing>0){failing--;return new Response('provider unavailable',{status:500})} capturedMail.push(message); return response },modules:true,script:bundle.outputFiles[0].text,compatibilityDate:'2026-09-08',compatibilityFlags:['nodejs_compat'],d1Databases:{DB:'inkwell'},bindings:{AUTH_ORIGIN:origin,AUTH_LOCAL:'true',OWNER_EMAIL:'owner@harbour.example',SESSION_SECRET:randomBytes(32).toString('hex'),INSTALLATION_KEY:randomBytes(32).toString('hex'),SETUP_TOKEN:bootstrapToken,...(mailProvider ? {MAIL_PROVIDER:mailProvider} : {}),...(mailProvider === 'none' ? {} : {MAIL_API_KEY:'test-mail-edge',MAIL_FROM:'Inkwell <inkwell@harbour.example>'}),...(mailProvider==='cloudflare'?{MAIL_ACCOUNT_ID:'0123456789abcdef0123456789abcdef'}:{}),...bindings}}),resourcePersistencePath:directory})
  try {
   const db = await mf.getD1Database('DB')
-  for(const file of (await readdir('./migrations/core')).filter(f=>f.endsWith('.sql')).sort()) { await beforeMigration?.(db,file); await db.batch(unstable_splitSqlQuery(await readFile('./migrations/core/'+file,'utf8')).map(sql=>db.prepare(sql))) }
+  if (migrationLedger) {
+   await db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT UNIQUE, applied_at TEXT DEFAULT CURRENT_TIMESTAMP)').run()
+  }
+  for (const file of (await readdir('./migrations/core')).filter(f => f.endsWith('.sql')).sort()) {
+   if (migrationThrough && file > migrationThrough) break
+   await beforeMigration?.(db,file)
+   const statements = unstable_splitSqlQuery(await readFile('./migrations/core/'+file,'utf8')).map(sql => db.prepare(sql))
+   if (migrationLedger) statements.push(db.prepare('INSERT INTO d1_migrations(name) VALUES(?)').bind(file))
+   await db.batch(statements)
+  }
+  if (migrationThrough) return {db, async close(){await mf.dispose();await release();await rm(directory,{recursive:true,force:true})}}
   const send = async (path,body,cookie='',headers={}) => {
-   const response = await mf.dispatchFetch(origin+path,{method:body===undefined?'GET':'POST',headers:{host:new URL(origin).host,origin,'content-type':'application/json',cookie,...(now===undefined?{}:{'x-inkwell-test-time':String(now)}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'manual'})
+   const form = body instanceof URLSearchParams
+   const response = await mf.dispatchFetch(origin+path,{method:body===undefined?'GET':'POST',headers:{host:new URL(origin).host,origin,'content-type':form?'application/x-www-form-urlencoded':'application/json',cookie,...(now===undefined?{}:{'x-inkwell-test-time':String(now)}),...headers},...(body===undefined?{}:{body:form?body:JSON.stringify(body)}),redirect:'manual'})
    const bytes = new Uint8Array(await response.arrayBuffer()), text = new TextDecoder().decode(bytes)
    let value; try{value=JSON.parse(text)}catch{value=text}
    return {status:response.status,value,bytes,headers:response.headers,cookie:response.headers.get('set-cookie')?.split(';')[0]}
@@ -40,6 +95,9 @@ export async function harness({ mailProvider = 'resend', bindings = {}, networkE
   const bootstrap = await send('/auth/bootstrap',{token:bootstrapToken,displayName:'Harbour Owner'})
   assert.equal(bootstrap.status,303,'native owner bootstrap succeeds')
   const owner = bootstrap.cookie
+  const provider = bindings.MAIL_PROVIDER ?? mailProvider
+  if (firstInvitationSent && provider && !['none', 'development'].includes(provider))
+   await db.prepare('INSERT OR IGNORE INTO iw_first_mail_invitation(singleton,sent_at) VALUES(1,?)').bind(new Date().toISOString()).run()
   const post = async(path,body,cookie=owner,status=200,headers={})=>{const r=await send(path,body,cookie,headers);assert.equal(r.status,status,`${path.replace(/\/sign\/[^/]+/,'/sign/[private]')}: ${typeof r.value==='object'?JSON.stringify(r.value):'unexpected response'}`);return r}
   const command=async(command,input={},cookie=owner,status=200,commandId=crypto.randomUUID())=> (await post('/api/inkwell/commands',{command,input,commandId},cookie,status)).value
   const mail=async(email,kind)=>{

@@ -4,8 +4,8 @@ import { noticeWrite } from './mail'
 import { mailSuppressed } from './manual-invitations'
 import { seal, unseal } from './seal'
 
-// DELIV-008: sender notifications. When an envelope records one of these events, everyone who sent it or holds an edit
-// share of it (ADMIN-001) gets a notice in their in-app activity feed, always, and by email, Slack, Microsoft Teams or Nook
+// DELIV-008: sender notifications. When an envelope records one of these events, its current owner (including after
+// an ADMIN-002 transfer) and active edit-share holders get a notice in Activity and by email, Slack, Microsoft Teams or Nook
 // as each of them chose. A notice names the envelope, the recipient and what happened; by email a decline also gives its
 // reason. A channel post is tried at most three times and its outcome shows on the feed. Webhook URLs are sealed at rest
 // (seal.ts), shown only masked, never archived, and a post goes to the URL connected when it is sent.

@@ -5,10 +5,11 @@
 
 .iw-sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 18px 18px 22px 22px; border-right: 1px solid #edf2f6; background: rgb(249 252 255 / 92%); }
 .iw-brand { display: flex; align-items: center; gap: 14px; padding: 0 6px; color: var(--ink); text-decoration: none; }
-.iw-brand img { width: 46px; height: 46px; flex: none; }
-.iw-brand span { padding-block: .1em; font: 900 38px/1 var(--rer-font-heading); letter-spacing: -.055em; white-space: nowrap; }
+.iw-brand img { flex: none; width: 46px; height: 46px; }
+.iw-brand span { min-width: 0; padding-block: .1em; color: color-mix(in srgb, var(--iw-brand-accent) 45%, var(--ink)); font: 900 var(--iw-brand-font-size, 38px)/1 var(--rer-font-heading); letter-spacing: -.055em; overflow-wrap: anywhere; }
+.iw-sidebar .iw-brand { --iw-brand-font-size: 32px; }
 /* The wordmark is the installation's name (src/branding.json); a long company name takes a smaller face and wraps at whole words. */
-.iw-brand-long span { min-width: 0; font-size: 22px; line-height: 1.05; letter-spacing: -.035em; white-space: normal; overflow-wrap: break-word; }
+.iw-brand-long span { font-size: 22px; line-height: 1.05; letter-spacing: -.035em; white-space: normal; overflow-wrap: break-word; }
 /* Base names a local or demo run with a suffix after the product name; here it sits under the wordmark as a small label. */
 .iw-brand [data-rer-name]::after { display: block; margin-top: 3px; color: var(--soft); font: 700 13px/1.2 var(--rer-font-body); letter-spacing: .16em; text-transform: uppercase; }
 .iw-sidebar nav { margin-top: 30px; }
@@ -32,7 +33,7 @@
 .iw-app .iw-search input[type=search] { min-height: 46px; padding-left: 48px; border-color: #d3deeb; border-radius: 28px; background: #f8fbfe; color: #3e4a65; font-size: 15.5px; }
 .iw-app .iw-search input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
 .iw-today { flex: 1; color: #394862; font-size: 16px; text-align: center; white-space: nowrap; }
-.iw-app .iw-new { flex: none; gap: 14px; min-height: 52px; padding: 0 22px 0 24px; border-radius: 26px; background: linear-gradient(110deg, #101628, #080c1a); font-size: 16px; font-weight: 700; }
+.iw-app .iw-new { flex: none; gap: 14px; min-height: 52px; padding: 0 22px 0 24px; border-radius: 26px; background: var(--iw-brand-button, linear-gradient(110deg, #101628, #080c1a)); font-size: 16px; font-weight: 700; }
 
 .iw-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; padding: 0 14px 28px 14px; }
 .iw-has-panel .iw-body { grid-template-columns: minmax(0, 1fr) clamp(340px, 23.7vw, 364px); }

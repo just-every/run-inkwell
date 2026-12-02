@@ -74,3 +74,32 @@ private envelope custody. Selecting SMS in a follow-up grant binds the current
 saved numbers; correcting a number requires a new grant. Provider acceptance is
 shown separately from delivery confirmation; an uncertain send is never retried
 automatically.
+
+
+## Word conversion
+
+The [installation-owned LibreOffice converter](https://github.com/just-every/run-inkwell/blob/9b75f1f7c2daf68bd5e2c506c327f493f31a892c/integrations/word-converter/README.md)
+supports both Word uploads and Word templates. Configure its HTTPS endpoint in
+`WORD_CONVERTER_URL` and its bearer credential in `WORD_CONVERTER_TOKEN`.
+
+Word templates also support an installation-owned [Gotenberg](https://gotenberg.dev/)
+service with its LibreOffice routes enabled. For this setup, configure these
+private Worker bindings without `WORD_CONVERTER_TOKEN`.
+
+- `WORD_CONVERTER_URL` is the HTTPS origin of the service. For local testing,
+  the Worker also accepts an HTTP loopback origin in the private `.dev.vars` file.
+- `WORD_CONVERTER_AUTH` is the base64 encoding of the converter's Basic auth
+  username and password joined by a colon. Enable Gotenberg's
+  `API_ENABLE_BASIC_AUTH` setting and provision its credentials privately.
+
+Inkwell sends the merged DOCX as the `files` part of a request to
+`/forms/libreoffice/convert` and expects a PDF. Run the service in an isolated
+container with outbound network access denied and request logging that excludes
+document bodies and authorization headers. Keep its endpoint restricted to
+your installation. Apply deployment settings in the owner account.
+
+## Chest
+
+Supply the optional Chest bindings in your private deployment environment.
+See [Chest configuration](https://github.com/just-every/run-inkwell/blob/9b75f1f7c2daf68bd5e2c506c327f493f31a892c/RUN-LOCALLY.md#chest) for the source and filing
+grants and the folder access each one requires.

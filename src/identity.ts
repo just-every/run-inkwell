@@ -3,8 +3,19 @@
 // tagline is the run site's meta description; public/rer-theme.css declares the faces and public/fonts/fonts.css
 // Inkwell's tokens beyond the theme.
 import type { EditionIdentity } from './base/identity'
-import branding from './branding.json'
+import { ink } from './base/theme-frame'
+import { branding } from './branding'
 import site from '../deploy-site.json'
+
+// Keep the seed's ink buttons until an installation chooses its own accent.
+const installationAccent = /^#[0-9a-f]{6}$/i.test(branding.primaryColor)
+  && branding.primaryColor.toLowerCase() !== '#0a9e6c' ? branding.primaryColor : undefined
+export const installationAccentCss = installationAccent
+  ? `:root{--iw-brand-button:${installationAccent};--iw-brand-button-text:${ink(installationAccent)}}`
+  : ''
+
+// Leave room for the verification subject even with the managed relay's 200-character limit.
+export const verificationBrand = branding.name.replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, 150) || 'Inkwell'
 
 export const identity: EditionIdentity = {
   product: branding.name,

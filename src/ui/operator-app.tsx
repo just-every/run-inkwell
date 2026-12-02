@@ -1,6 +1,7 @@
 import { HubspotSettings } from './hubspot-sync'
 import { AccountAudit } from './account-audit'
 import { FilingSettings } from './filing'
+import { InboundSettings } from './inbound-settings'
 import { UsageSettings } from './usage'
 import { EnvelopeFolders, type EnvelopeFolder } from './envelope-folders'
 import { Part11Administration, SignerPassword } from './part11-settings'
@@ -23,12 +24,13 @@ import { AccountApprovalRule } from './internal-approval'
 import { SigningGroups } from './signing-groups'
 import { Reports } from './reports'
 import { Activity, NoticeSettings } from './activity'
-import { Templates } from './templates'
+import { SigningBrandsSettings } from './signing-brands'
+import { Templates, type Template } from './templates'
 import { AgentStrip, EmptyEnvelopes, EnvelopesHeading, EnvelopeTable, FilterChips, MoreEnvelopes, NarrowFilters, needingMe, type Filter, type Narrow } from './envelope-list'
 
 type Tab = 'envelopes' | 'activity' | 'templates' | 'reports' | 'move-in' | 'archive' | 'agents' | 'settings'
 const headings: Record<Exclude<Tab, 'envelopes'>, [string, string]> = {
-  activity: ['Activity', 'What happened to the envelopes you send.'],
+  activity: ['Activity', 'Envelope updates and onboarding tasks.'],
   templates: ['Templates', 'Prepare once, send again.'],
   reports: ['Reports', 'See how envelopes move.'],
   'move-in': ['Move in', 'Bring your history with you.'],
@@ -61,7 +63,7 @@ export function OperatorApp() {
   const [folder,setFolder]=useState(''),[folders,setFolders]=useState<EnvelopeFolder[]>([])
   const [narrow, setNarrow] = useState<Narrow>({ from: '', to: '', sender: '', template: '' })
   // TMPL-001: the templates this person may use, for the template filter.
-  const [templates, setTemplates] = useState<{ id: string; title: string }[]>([])
+  const [templates, setTemplates] = useState<Pick<Template, 'id' | 'title' | 'word'>[]>([])
   const opened = useRef(false), shownFor = useRef(0), selectedRef = useRef('')
   const action = useAction(), paging = useAction()
   const words = query.trim()
@@ -73,7 +75,7 @@ export function OperatorApp() {
     const [workspace, drafts, agents] = await Promise.all([request<Workspace>('/api/inkwell'), search({ status: 'draft', limit: '1' }), search({ preparedBy: 'agent', status: 'draft', limit: '1' })])
     setFolders((await request<{folders:EnvelopeFolder[]}>('/api/inkwell/folders')).folders)
     setData(workspace); setSummary(drafts); setAgentPage(agents)
-    setTemplates(canEdit(workspace.actor) ? (await request<{ templates: { id: string; title: string }[] }>('/api/inkwell/templates')).templates : [])
+    setTemplates(canEdit(workspace.actor) ? (await request<{ templates: typeof templates }>('/api/inkwell/templates')).templates : [])
     await Promise.all([loadPage(), loadEnvelope(selectedRef.current)])
   }
   function choose(id: string) { selectedRef.current = id; setSelected(id); setEnvelope(undefined); if (id) void action.run(() => loadEnvelope(id)) }
@@ -94,7 +96,7 @@ export function OperatorApp() {
   const owner = data?.actor.role === 'owner'
   const go = (place: Place) => {
     setPreparing(false); choose('')
-    if (place === 'envelopes' || place === 'me') { setTab('envelopes'); setFilter(place === 'me' ? 'waiting_for_me' : 'all'); void action.run(refresh) } else setTab(place)
+    if (place === 'envelopes' || place === 'me') { setTab('envelopes'); setFilter(place === 'me' ? 'waiting_for_me' : 'all'); void action.run(refresh) } else { setTab(place); if (place === 'templates') void action.run(refresh) }
   }
   const place: Place = tab === 'envelopes' ? filter === 'waiting_for_me' ? 'me' : 'envelopes' : tab
   const filtered = Boolean(customField || tag || folder || words || narrow.from || narrow.to || narrow.sender || narrow.template)
@@ -102,7 +104,7 @@ export function OperatorApp() {
   return <div className={`iw-app iw-operator${panel ? ' iw-has-panel' : ''}`}>
     <HydrationUnit><Sidebar place={place} actor={data?.actor} waiting={summary?.counts.waiting_for_me ?? 0} onGo={go} /></HydrationUnit>
     <div className="iw-work">
-      <HydrationUnit><TopBar query={query} onQuery={value => { setQuery(value); if (tab !== 'envelopes') go('envelopes') }} onNew={data && canEdit(data.actor) ? () => { setTab('envelopes'); choose(''); setEditing(undefined); setPreparing(true) } : undefined} /></HydrationUnit>
+      <HydrationUnit><TopBar query={query} onQuery={value => { setQuery(value); if (tab !== 'envelopes') go('envelopes') }} onNew={data && canEdit(data.actor) && !data.actor.senderPermissions?.templatesOnly ? () => { setTab('envelopes'); choose(''); setEditing(undefined); setPreparing(true) } : undefined} /></HydrationUnit>
       <div className="iw-body">
         <main className="iw-main"><HydrationUnit>
           <ErrorNotice error={action.error} />{!data && !action.error && <p role="status">Loading workspace…</p>}{action.error && <div className="iw-actions"><button disabled={action.busy} onClick={() => void action.run(refresh)}>Try again</button><a href="/signin">Sign in</a></div>}
@@ -110,16 +112,17 @@ export function OperatorApp() {
             {summary && <EnvelopesHeading counts={summary.counts} actor={data.actor} />}
             {agentPage && <AgentStrip prepared={agentPage} actor={data.actor} agents={data.agents ?? []} onReview={choose} onAccess={owner ? () => go('agents') : undefined} />}
             <EnvelopeFolders actor={data.actor} folders={folders} selected={folder} onSelect={setFolder} refresh={refresh} />
-            {summary?.total === 0 ? <div className="iw-card"><EmptyEnvelopes actor={data.actor} onPrepare={() => setPreparing(true)} /></div> : page && <>
+            {summary?.total === 0 ? <div className="iw-card"><EmptyEnvelopes actor={data.actor} onTemplates={() => go('templates')} onPrepare={() => setPreparing(true)} /></div> : page && <>
               <FilterChips page={page} filter={filter} onFilter={setFilter} />
               <div className="iw-actions" role="group" aria-label="Envelope metadata filters"><label>Custom field name<input value={customField} onChange={e=>setCustomField(e.target.value)} maxLength={80}/></label><label>Custom field value<input value={customValue} onChange={e=>setCustomValue(e.target.value)} maxLength={500}/></label><label>Envelope tag<input value={tag} onChange={e=>setTag(e.target.value)} maxLength={40}/></label><a className="iw-button" href={"/api/inkwell/envelopes.csv?"+new URLSearchParams(Object.entries(params).filter(([,value])=>value))} download>Export matching envelopes</a></div>
               <NarrowFilters narrow={narrow} people={data.people ?? []} templates={templates} onNarrow={setNarrow} />
-              <div className="iw-card iw-table-card">{page.envelopes.length ? <EnvelopeTable envelopes={page.envelopes} actor={data.actor} selected={selected} onSelect={choose} /> : <EmptyEnvelopes actor={data.actor} filtered={filtered ? 'No envelopes match your search.' : 'No envelopes with this status.'} onPrepare={() => setPreparing(true)} />}</div>
+              <div className="iw-card iw-table-card">{page.envelopes.length ? <EnvelopeTable envelopes={page.envelopes} actor={data.actor} selected={selected} onSelect={choose} /> : <EmptyEnvelopes actor={data.actor} onTemplates={() => go('templates')} filtered={filtered ? 'No envelopes match your search.' : 'No envelopes with this status.'} onPrepare={() => setPreparing(true)} />}</div>
               {page.envelopes.length > 0 && <MoreEnvelopes page={page} filter={filter} busy={paging.busy} onMore={() => void paging.run(more)} />}<ErrorNotice error={paging.error} />
             </>}
           </>)}
           {data && tab !== 'envelopes' && <section className="iw-heading"><h1>{headings[tab][0]}</h1><p className="iw-heading-line">{headings[tab][1]}</p></section>}
-          {data && tab === 'templates' && canEdit(data.actor) && <Templates onSent={async id => { setTab('envelopes'); setFilter('all'); choose(id); await refresh() }} />}{data && tab === 'activity' && <Activity onUsage={['owner','admin'].includes(data.actor.role) ? () => go('settings') : undefined} onImport={owner ? () => go('move-in') : undefined} onOpen={id => { setTab('envelopes'); setFilter('all'); choose(id) }} />}{data && tab === 'reports' && <Reports />}{data && owner && tab === 'move-in' && <MoveIn />}{data && ['owner','admin'].includes(data.actor.role) && tab === 'archive' && <ArchiveAccess actorId={data.actor.id} owner={owner} empty={summary?.total === 0} refresh={refresh} />}{data && owner && tab === 'agents' && <AgentAccess agents={data.agents} refresh={refresh} />}{data && tab === 'settings' && ['owner','admin'].includes(data.actor.role) && <><HubspotSettings templates={templates} onPrepared={async id=>{setTab('envelopes');setFilter('all');choose(id);await refresh()}} /><HubspotSettings provider="salesforce" templates={templates} onPrepared={async id=>{setTab('envelopes');setFilter('all');choose(id);await refresh()}} /><AccountAudit /><FilingSettings templates={templates} /><UsageSettings /></>}{data && tab === 'settings' && <SignerPassword />}{data && tab === 'settings' && ['owner','admin'].includes(data.actor.role) && <Part11Administration owner={owner} people={data.people??[]} />}{data && tab === 'settings' && <AccountSettings actor={data.actor} />}{data && tab === 'settings' && <NoticeSettings />}{data && tab === 'settings' && ['owner', 'admin', 'sender'].includes(data.actor.role) && <ContactBook />}{data && tab === 'settings' && ['owner', 'admin'].includes(data.actor.role) && <PeopleRoles people={data.people ?? []} refresh={refresh} />}{data && tab === 'settings' && data.settings && <EnvelopeDefaultsSettings key={`envelope-defaults-${data.settings.envelopeDefaults.version}`} defaults={data.settings.envelopeDefaults} refresh={refresh} />}{data && tab === 'settings' && data.settings && <SendPolicies policies={data.settings.sendPolicies} history={data.settings.sendPolicyHistory} templates={templates} refresh={refresh} />}{data && tab === 'settings' && data.settings && <FreeFormSettings key={data.settings.freeForm.version} policy={data.settings.freeForm} history={data.settings.freeFormHistory} refresh={refresh} />}{data && tab === 'settings' && data.settings && <Healthcare enabled={data.settings.healthcare} refresh={refresh} />}{data && tab === 'settings' && data.settings && <CompletedCopies key={data.settings.completedCopies} settings={data.settings} refresh={refresh} />}{data && tab === 'settings' && data.settings && <RetentionRule key={data.settings.retention.rule?.years ?? 'none'} retention={data.settings.retention} refresh={refresh} />}{data && tab === 'settings' && data.settings && <AccountApprovalRule key={JSON.stringify(data.settings.internalApproval)} rule={data.settings.internalApproval} refresh={refresh} />}{data && tab === 'settings' && data.settings && <SigningGroups groups={data.signingGroups ?? []} refresh={refresh} />}
+          {data && owner && tab === 'settings' && <InboundSettings people={data.people ?? []} />}
+          {data && tab === 'templates' && canEdit(data.actor) && <Templates templatesOnly={Boolean(data.actor.senderPermissions?.templatesOnly)} canBulkSend={Boolean(data.actor.senderPermissions?.bulkSend)} owner={owner} canAssignBrand={['owner', 'admin'].includes(data.actor.role)} canApproveStages={['owner', 'admin'].includes(data.actor.role)} onSent={async id => { setTab('envelopes'); setFilter('all'); choose(id); await refresh() }} />}{data && tab === 'activity' && <Activity onUsage={['owner','admin'].includes(data.actor.role) ? () => go('settings') : undefined} onImport={owner ? () => go('move-in') : undefined} onOpen={id => { setTab('envelopes'); setFilter('all'); choose(id) }} />}{data && tab === 'reports' && <Reports />}{data && owner && tab === 'move-in' && <MoveIn />}{data && ['owner','admin'].includes(data.actor.role) && tab === 'archive' && <ArchiveAccess actorId={data.actor.id} owner={owner} empty={summary?.total === 0} refresh={refresh} />}{data && owner && tab === 'agents' && <AgentAccess agents={data.agents} refresh={refresh} />}{data && tab === 'settings' && ['owner','admin'].includes(data.actor.role) && <><SigningBrandsSettings /><HubspotSettings templates={templates} onPrepared={async id=>{setTab('envelopes');setFilter('all');choose(id);await refresh()}} /><HubspotSettings provider="salesforce" templates={templates} onPrepared={async id=>{setTab('envelopes');setFilter('all');choose(id);await refresh()}} /><AccountAudit /><FilingSettings templates={templates} /><UsageSettings /></>}{data && tab === 'settings' && <SignerPassword />}{data && tab === 'settings' && ['owner','admin'].includes(data.actor.role) && <Part11Administration owner={owner} people={data.people??[]} />}{data && tab === 'settings' && <AccountSettings actor={data.actor} />}{data && tab === 'settings' && <NoticeSettings />}{data && tab === 'settings' && ['owner', 'admin', 'sender'].includes(data.actor.role) && <ContactBook />}{data && tab === 'settings' && ['owner', 'admin'].includes(data.actor.role) && <PeopleRoles people={data.people ?? []} departingSenders={data.departingSenders ?? []} refresh={refresh} />}{data && tab === 'settings' && data.settings && <EnvelopeDefaultsSettings key={`envelope-defaults-${data.settings.envelopeDefaults.version}`} defaults={data.settings.envelopeDefaults} refresh={refresh} />}{data && tab === 'settings' && data.settings && <SendPolicies people={data.people ?? []} policies={data.settings.sendPolicies} history={data.settings.sendPolicyHistory} templates={templates} refresh={refresh} />}{data && tab === 'settings' && data.settings && <FreeFormSettings key={data.settings.freeForm.version} policy={data.settings.freeForm} history={data.settings.freeFormHistory} refresh={refresh} />}{data && tab === 'settings' && data.settings && <Healthcare enabled={data.settings.healthcare} refresh={refresh} />}{data && tab === 'settings' && data.settings && <CompletedCopies key={data.settings.completedCopies} settings={data.settings} refresh={refresh} />}{data && tab === 'settings' && data.settings && <RetentionRule key={data.settings.retention.rule?.years ?? 'none'} retention={data.settings.retention} refresh={refresh} />}{data && tab === 'settings' && data.settings && <AccountApprovalRule key={JSON.stringify(data.settings.internalApproval)} rule={data.settings.internalApproval} refresh={refresh} />}{data && tab === 'settings' && data.settings && <SigningGroups groups={data.signingGroups ?? []} refresh={refresh} />}
         </HydrationUnit></main>
         {panel && data && <HydrationUnit><aside className="iw-panel-col"><EnvelopeDetail key={panel.id} envelope={panel} actor={data.actor} refresh={refresh} onClose={() => choose('')} onOpen={choose} onEdit={draft => { setEditing(draft); setPreparing(true) }} onCorrect={sent => { setCorrecting(sent); setPreparing(true) }} /></aside></HydrationUnit>}
       </div>

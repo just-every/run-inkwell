@@ -17,7 +17,7 @@ export function Prepare() {
         <div className="ik-copy">
           <Eyebrow>Prepare · Mon Oct 12</Eyebrow>
           <Heading id="prepare-title" first="From the deal" second="to the envelope." />
-          <p className="ik-body">Move a HubSpot deal to <strong>Contract sent</strong> and the agent builds the envelope from your template, then asks about anything missing.</p>
+          <p className="ik-body">Supply the details of a HubSpot deal at <strong>Contract sent</strong> and excerpts from the email thread. The agent builds a draft from the approved template, with sources you can review before sending. In the draft, review missing signer titles and approve who gets each title or W-9 question.</p>
         </div>
         <div className="ik-stage ik-prepare-stage">
           <article className="ik-card ik-deal">
@@ -39,8 +39,8 @@ export function Prepare() {
             <p className="ik-agent-label"><span className="ik-live" />Agent</p>
             <h3 className="ik-card-title">2 gaps filled</h3>
             <ul className="ik-gap-rows">
-              <li><span>Dr. Amy Chen's title</span><span>→</span><span>Medical Director · from Jamal's email thread</span><Tick /></li>
-              <li><span>W-9 missing</span><span>→</span><span>Harborline W-9 attached</span><Tick /></li>
+              <li><span>Dr. Amy Chen's title</span><span>→</span><span>Medical Director · from Amy's reply</span><Tick /></li>
+              <li><span>W-9 missing</span><span>→</span><span>Harborline W-9 · private to editors</span><Tick /></li>
             </ul>
           </article>
           <Sparks tone="blue" className="ik-pr-spark ik-pr-spark--1" />

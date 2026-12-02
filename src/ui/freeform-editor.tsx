@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import type { Field } from './types'
 import { fieldTypes } from '../inkwell/business-fields'
 import { FieldInspector } from './field-inspector'
-import { PdfViewer } from './pdf-viewer'
+import { PdfViewer, type PdfTextReader } from './pdf-viewer'
 import { type FieldEditing } from './editable-field'
 import { align, colorClass, duplicate, duplicateToEveryPage, fit, nudge, type Alignment } from './field-layout'
 import { ErrorNotice } from './feedback'
@@ -12,7 +12,7 @@ const types = fieldTypes.filter(([type]) => ['signature', 'initials', 'date_sign
 const overlaps = (a: Field, b: Field) => a.page === b.page && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 /** PREP-011 uses PREP-005's page editing and inspector. Signed fields are context only; every mutation stays with this signer. */
-export function FreeformEditor({ source, fields, signedFields, signer, name, pages, onChange, busy, current }: { source: string; fields: Field[]; signedFields: Field[]; signer: number; name: string; pages: number; onChange: (fields: Field[]) => void; busy: boolean; current?: string }) {
+export function FreeformEditor({ source, fields, signedFields, signer, name, pages, onChange, busy, current, onTextReader }: { source: string; fields: Field[]; signedFields: Field[]; signer: number; name: string; pages: number; onChange: (fields: Field[]) => void; busy: boolean; current?: string; onTextReader?: (reader: PdfTextReader | null) => void }) {
   const [type, setType] = useState<Field['type']>('signature')
   const [label, setLabel] = useState('Signature')
   const [page, setPage] = useState(0)
@@ -71,6 +71,6 @@ export function FreeformEditor({ source, fields, signedFields, signer, name, pag
       }} /><span className={`iw-who-swatch ${colorClass(signer)}`} aria-hidden="true" />{field.label} · p{field.page + 1}</label><TooltipButton tooltip="Remove field" type="button" disabled={busy} aria-label={`Remove field ${index + 1}`} onClick={() => editing.remove(field.id)}>×</TooltipButton></div>)}</div>
       {signedFields.length > 0 && <section aria-label="Earlier signed fields"><h4>Earlier signed fields · locked</h4><ul>{signedFields.map(field => <li key={field.id}>{field.label} · {field.type.replaceAll('_', ' ')} · page {field.page + 1} · signed, read-only</li>)}</ul></section>}
     </aside>
-    <PdfViewer source={source} fields={[...signedFields, ...fields]} activeField={current} editing={editing} onPlace={busy ? undefined : place} />
+    <PdfViewer source={source} fields={[...signedFields, ...fields]} activeField={current} editing={editing} onPlace={busy ? undefined : place} onTextReader={onTextReader} />
   </div>
 }

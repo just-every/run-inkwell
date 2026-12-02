@@ -86,6 +86,8 @@ export async function authenticate(
         // Until a signed policy envelope binds this installation's Business, no Business token is admitted.
         business === null || claims.business !== business || typeof claims.scope !== 'string' ||
         (claims.scope !== '' && !/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/.test(claims.scope)) ||
+        (claims.resource_byte_budget !== undefined && (typeof claims.resource_byte_budget !== 'number' ||
+          !Number.isSafeInteger(claims.resource_byte_budget) || claims.resource_byte_budget < 0)) ||
         !Number.isFinite(now) || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + 30 ||
         claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 900) return null
@@ -94,9 +96,10 @@ export async function authenticate(
       // A token outlives no change of address: its email must still be the subject's current native email.
       if (!person?.active || person.email.trim().toLowerCase() !== claims.email) return null
       return {
-        person, source: 'business',
+        person, source: 'business', business: claims.business,
         agent: { id: claims.act.sub, name: claims.act.name, specialist: claims.act.specialist as string | null | undefined },
         scopes: claims.scope === '' ? [] : claims.scope.split(' '), clientId: claims.client_id, consent: claims.consent,
+        resourceByteBudget: claims.resource_byte_budget,
       }
     }
     const local = await options.localCredentials?.(request)

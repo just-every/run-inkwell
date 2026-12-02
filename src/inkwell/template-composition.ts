@@ -32,6 +32,7 @@ function combineWitnesses(a: WitnessRule | undefined, b: WitnessRule | undefined
 /** Ordered metadata only. Callers authorize every template and load/fingerprint all original bytes before preparing.
  * Identity choice keys are the stable role keys returned here, JSON.stringify([trimmed label, routing order]). */
 export function composition(templates: Template[], choices: CompositionChoices = {}) {
+  insist(templates.every(template => !template.word), 'Prepare Word templates individually with their merge values.', 409)
   insist(templates.length >= 2, 'Choose at least two templates to combine.')
   insist(new Set(templates.map(t => t.id)).size === templates.length, 'Choose each template once.')
   const selectedSettings = choices.settingsTemplate === undefined ? 0 : templates.findIndex(t => t.id === choices.settingsTemplate)

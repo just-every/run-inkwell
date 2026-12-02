@@ -1,36 +1,49 @@
+import { handoffHold } from './approved-revision'
 import { appendEvent, canonical, insist, now, text, id, type Env, type Envelope, type Actor } from './model'
 import { atomic, commandWrite, roleGuard, getEnvelope } from './storage'
 import { loadTemplate } from './templates'
 import { readBlob } from './blobs'
 import { fileGoogle } from './google'
+import { chestFolder, chestOrigin, validChestId } from './chest'
 import { dropboxFolder, fileArtifact, reconcileMovedDropboxArtifact, type FilingProvider } from './filing-provider'
 import type { CommandContext } from './envelopes'
 
 export const filingConsent = 'I authorize automatic transfer of completed PDFs and certificates from this template to the selected provider folder.'
 interface Rule { template_id: string; provider: FilingProvider; folder: string; enabled: number; version: number; actor: string; at: string; folder_ref?:string|null }
 interface Job { envelope_id: string; provider: FilingProvider; folder: string; kind: 'signed' | 'certificate'; sha256: string; state: string; remote_id: string | null; filed_at: string | null; folder_ref:string|null;resolved_folder:string|null;folder_repair_json:string|null }
-const credential = (env: Env, provider: FilingProvider) => provider === 'google' ? env.GOOGLE_ACCESS_TOKEN : provider === 'sharepoint' ? env.MICROSOFT_GRAPH_ACCESS_TOKEN : provider === 'box' ? env.BOX_ACCESS_TOKEN : env.DROPBOX_ACCESS_TOKEN
+const credential = (env: Env, provider: FilingProvider) => provider === 'chest' ? env.CHEST_FILING_ACCESS_TOKEN : provider === 'google' ? env.GOOGLE_ACCESS_TOKEN : provider === 'sharepoint' ? env.MICROSOFT_GRAPH_ACCESS_TOKEN : provider === 'box' ? env.BOX_ACCESS_TOKEN : env.DROPBOX_ACCESS_TOKEN
 function administrator(actor: Actor) { insist(['owner','admin'].includes(actor.role) && actor.sessionId && !actor.apiKeyId && !actor.agentId, 'Only a signed-in owner or admin can manage automatic filing.', 403) }
 export async function filingView(env: Env, actor: Actor) {
  administrator(actor)
  const rules = (await env.DB.prepare('SELECT * FROM iw_filing_rules ORDER BY template_id,provider').all<Rule>()).results
  const jobs = (await env.DB.prepare('SELECT j.*,json_extract(e.data,\'$.title\') AS title FROM iw_filing_jobs j JOIN iw_envelopes e ON e.id=j.envelope_id ORDER BY j.rowid DESC LIMIT 40').all<Job & {title:string}>()).results
- return { owner:actor.role==='owner', providers: { google: Boolean(env.GOOGLE_ACCESS_TOKEN), sharepoint: Boolean(env.MICROSOFT_GRAPH_ACCESS_TOKEN), box: Boolean(env.BOX_ACCESS_TOKEN), dropbox: Boolean(env.DROPBOX_ACCESS_TOKEN) }, rules, jobs, consent: filingConsent }
+ return { owner:actor.role==='owner', providers: { google: Boolean(env.GOOGLE_ACCESS_TOKEN), sharepoint: Boolean(env.MICROSOFT_GRAPH_ACCESS_TOKEN), box: Boolean(env.BOX_ACCESS_TOKEN), dropbox: Boolean(env.DROPBOX_ACCESS_TOKEN), chest: Boolean(chestOrigin(env) && env.CHEST_FILING_ACCESS_TOKEN) }, rules, jobs, consent: filingConsent }
 }
 export async function saveFiling(env: Env, context: CommandContext, input: Record<string,unknown>) {
  administrator(context.actor)
  const templateId = text(input.templateId,'a template ID',100), provider = input.provider
- insist(provider === 'box' || provider === 'dropbox' || provider === 'google' || provider === 'sharepoint', 'Choose Box, Dropbox, Google Drive or SharePoint.')
+ insist(provider === 'box' || provider === 'dropbox' || provider === 'google' || provider === 'sharepoint' || provider === 'chest', 'Choose Box, Dropbox, Google Drive, SharePoint or Chest.')
  await loadTemplate(env,context.actor,templateId,'manage')
  insist(typeof input.enabled === 'boolean', 'Choose whether automatic filing is enabled.')
  insist(!input.enabled || input.consent === true, 'Explicitly authorize automatic transfer before enabling filing.')
  insist(!input.enabled || credential(env,provider), 'Configure the provider credential in this installation first.', 409)
  const folder = typeof input.folder === 'string' ? input.folder.trim() : ''
  insist(folder.length <= 1000 && !/[\\\x00-\x1f\x7f]/.test(folder), 'Provide a valid provider folder.')
- insist(provider === 'google' ? /^[A-Za-z0-9_-]+$/.test(folder) : provider === 'sharepoint' ? /^[A-Za-z0-9!_-]+:[A-Za-z0-9!_-]+$/.test(folder) : provider === 'box' ? /^\d+$/.test(folder) : folder === '' || folder.startsWith('/') && !folder.endsWith('/') && !folder.includes('//') && !folder.split('/').some(p=>p==='.'||p==='..'), 'Use a Box folder ID, an absolute Dropbox path, a Google Drive folder ID, or SharePoint drive ID followed by a colon and folder ID.')
- const folderRef=input.enabled&&provider==='dropbox'&&folder!==''&&folder!=='/'?(await dropboxFolder(credential(env,provider)!,folder)).id:null
  const before = await env.DB.prepare('SELECT * FROM iw_filing_rules WHERE template_id=? AND provider=?').bind(templateId,provider).first<Rule>()
  insist(input.expectedVersion === (before?.version ?? 0), 'Filing settings changed. Refresh and try again.',409)
+ let folderRef: string | null = null
+ if (provider === 'chest') {
+  insist(validChestId(folder), 'Use a Chest folder ID.')
+  if (input.enabled) {
+   const origin = chestOrigin(env)
+   insist(origin, 'Configure the Chest origin in this installation first.', 409)
+   await chestFolder(origin, credential(env, provider)!, folder)
+   folderRef = origin
+  }
+ } else {
+  insist(provider === 'google' ? /^[A-Za-z0-9_-]+$/.test(folder) : provider === 'sharepoint' ? /^[A-Za-z0-9!_-]+:[A-Za-z0-9!_-]+$/.test(folder) : provider === 'box' ? /^\d+$/.test(folder) : folder === '' || folder.startsWith('/') && !folder.endsWith('/') && !folder.includes('//') && !folder.split('/').some(p=>p==='.'||p==='..'), 'Use a Box folder ID, an absolute Dropbox path, a Google Drive folder ID, or SharePoint drive ID followed by a colon and folder ID.')
+  if (input.enabled && provider === 'dropbox' && folder !== '' && folder !== '/') folderRef = (await dropboxFolder(credential(env, provider)!, folder)).id
+ }
  const rule: Rule = { template_id:templateId, provider, folder, enabled:input.enabled ? 1 : 0, version:(before?.version??0)+1, actor:context.actor.id, at:now(), folder_ref:folderRef }
  const result = { rule }
  await atomic(env.DB,[roleGuard(context.actor,['owner','admin']),{sql:'COALESCE((SELECT version FROM iw_filing_rules WHERE template_id=? AND provider=?),0)=?',values:[templateId,provider,before?.version??0]}],[
@@ -42,7 +55,7 @@ export async function saveFiling(env: Env, context: CommandContext, input: Recor
 }
 /** Completion and durable per-artifact jobs commit together. Restored records never create jobs. */
 export async function filingWrites(env: Env, envelope: Envelope) {
- if(envelope.testMode)return []
+ if(envelope.testMode || handoffHold(envelope))return []
  const templates = envelope.templates ?? (envelope.template ? [envelope.template] : [])
  const writes: D1PreparedStatement[] = [], destinations = new Set<string>()
  for (const template of templates) {
@@ -58,7 +71,7 @@ export async function filingWrites(env: Env, envelope: Envelope) {
 /** A failed attempt remains visible. Only an explicit retry reclaims uncertain work. */
 export async function dispatchFiling(env: Env, envelopeId: string, retry = false) {
  const envelope = await getEnvelope(env.DB,envelopeId)
- if (envelope.testMode || envelope.status !== 'completed' || envelope.imported) return
+ if (envelope.testMode || envelope.status !== 'completed' || envelope.imported || handoffHold(envelope)) return
  const jobs = (await env.DB.prepare("SELECT * FROM iw_filing_jobs WHERE envelope_id=? AND (state='pending' OR (?=1 AND (state='uncertain' OR state='sending' AND started_at<?)))").bind(envelopeId,retry?1:0,Date.now()-120_000).all<Job>()).results
  for (const job of jobs) {
   const allowed = await env.DB.prepare("SELECT 1 FROM iw_filing_rules WHERE provider=? AND folder=? AND enabled=1 AND (? IS NULL OR folder_ref IS ? OR folder_ref=? OR (? IS NOT NULL AND folder_ref IS NULL)) AND template_id IN (SELECT json_extract(value,'$.id') FROM json_each(?))").bind(job.provider,job.folder,job.folder_ref,job.folder_ref,job.folder_ref,job.resolved_folder,JSON.stringify(envelope.templates??(envelope.template?[envelope.template]:[]))).first()
@@ -69,6 +82,8 @@ export async function dispatchFiling(env: Env, envelopeId: string, retry = false
   if (!claimed) continue
   try {
    insist(token,'Provider credential is unavailable.',409)
+   const origin = job.provider === 'chest' ? chestOrigin(env) : undefined
+   if (job.provider === 'chest') insist(origin && origin === job.folder_ref, 'The authorized Chest installation no longer matches.', 409)
    const target=job.resolved_folder??job.folder
    if(job.provider==='dropbox'&&job.folder_ref){
     const live=await dropboxFolder(token,job.folder_ref)
@@ -83,7 +98,7 @@ export async function dispatchFiling(env: Env, envelopeId: string, retry = false
    // An old unpinned job may already exist in a moved folder. Recovery never uploads again.
    const legacy=job.provider==='dropbox'&&!job.folder_ref&&job.folder!==''&&job.folder!=='/'
    const legacyFolder=legacy?await dropboxFolder(token,target):null
-   const receipt = job.provider==='google'?await fileGoogle(env,target,filename,bytes):legacyFolder?await reconcileMovedDropboxArtifact(token,legacyFolder.id,legacyFolder.path,filename,bytes):job.provider==='dropbox'&&job.resolved_folder&&job.folder_ref?await reconcileMovedDropboxArtifact(token,job.folder_ref,target,filename,bytes):await fileArtifact(job.provider,token,target,filename,bytes)
+   const receipt = job.provider==='google'?await fileGoogle(env,target,filename,bytes):legacyFolder?await reconcileMovedDropboxArtifact(token,legacyFolder.id,legacyFolder.path,filename,bytes):job.provider==='dropbox'&&job.resolved_folder&&job.folder_ref?await reconcileMovedDropboxArtifact(token,job.folder_ref,target,filename,bytes):await fileArtifact(job.provider,token,target,filename,bytes,origin)
    await env.DB.prepare("UPDATE iw_filing_jobs SET state='filed',remote_id=?,filed_at=?,claim=NULL WHERE envelope_id=? AND provider=? AND folder=? AND kind=? AND claim=?").bind(receipt.id,now(),envelopeId,job.provider,job.folder,job.kind,claim).run()
   } catch {
    await env.DB.prepare("UPDATE iw_filing_jobs SET state='uncertain',claim=NULL WHERE envelope_id=? AND provider=? AND folder=? AND kind=? AND claim=?").bind(envelopeId,job.provider,job.folder,job.kind,claim).run()

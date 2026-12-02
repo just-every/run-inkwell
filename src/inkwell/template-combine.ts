@@ -1,3 +1,4 @@
+import { loadSigningBrand } from './brands'
 import { customEnvelopeFields, mergeCustomFields } from './envelope-metadata'
 import { composition, type CompositionChoices } from './template-composition'
 import { loadTemplate, templateBytes } from './templates'
@@ -8,6 +9,7 @@ import { accessCodeWrites, draftDetail, readDraft } from './drafts'
 import { consumedUploadWrites, documentWrites, readDocuments, stagedBlobWrites, type EnvelopeDocument } from './documents'
 import { blobWrites, readBlob } from './blobs'
 import { commandWrite, insertEnvelope, type Guard } from './storage'
+import { adHocPreparationGuard } from './send-policy-scopes'
 import { appendEvent, id, insist, now, object, text, type Actor, type Envelope, type Env } from './model'
 import type { CommandContext } from './envelopes'
 
@@ -58,6 +60,7 @@ export async function combineTemplates(env: Env, context: CommandContext, input:
   })
   const additional = input.documents === undefined ? [] : input.documents
   insist(Array.isArray(additional) && additional.length + plan.documents.length <= 20, 'Add at most 20 documents including the templates.')
+  const uploadGuards = additional.length ? await adHocPreparationGuard(env, context.actor) : []
   const uploads = additional.map(value => {
     const descriptor = object(value)
     insist(Object.keys(descriptor).every(key => key === 'uploadId' || key === 'mode') && descriptor.mode === 'view', 'Additional composition documents must be uploaded view-only PDFs.')
@@ -83,18 +86,20 @@ export async function combineTemplates(env: Env, context: CommandContext, input:
     expiresAt: new Date(Date.parse(createdAt) + plan.settings.expiryDays * 86_400_000).toISOString(), reminders: plan.settings.reminders ?? null,
     ...(plan.settings.allowPaper ? { allowPaperSigning: true } : {}), allowReassignment: Boolean(plan.settings.allowReassign),
     ...(plan.settings.subject ? { subject: plan.settings.subject } : {}), ...(plan.settings.message ? { message: plan.settings.message } : {}) }, createdAt, undefined, context.actor, prepared, plan.settings.adoptionMethods, plan.settings.consumerDisclosure, plan.roles.map(role => ({payment:role.payment,paymentAuthority:role.paymentAuthority})))
+  const brandId = sources.find(source => source.template.id === plan.settingsTemplate)?.template.brandId
+  const branding = brandId ? await loadSigningBrand(env, brandId) : undefined
   const templates = plan.templates, approvalRules = sources.flatMap(source => source.template.approval ? [structuredClone(source.template.approval)] : [])
   const envelope = { id: id(), version: 1, status: 'prepared' as const, createdAt, createdBy: context.actor.id, ...draft,
-    ...(strictProfile ? { part11: structuredClone(strictProfile) } : {}), ...(artifacts.length ? { supplements: artifacts.map(a => a.supplement) } : {}),
+    ...(branding ? { brand: branding.brand } : {}), ...(strictProfile ? { part11: structuredClone(strictProfile) } : {}), ...(artifacts.length ? { supplements: artifacts.map(a => a.supplement) } : {}),
     templates, template: templates[0], ...(approvalRules.length ? { approvalRules, approvalRule: approvalRules[0] } : {}), events: [] } satisfies Envelope
   await appendEvent(envelope, 'envelope.prepared', context.actor.id, { ...draftDetail(draft), ...(envelope.part11 ? { part11: envelope.part11 } : {}),
     ...(envelope.supplements ? { supplements: envelope.supplements } : {}), templates, template: { ...templates[0], roles: plan.roles.map(role => role.role) },
-    approvalRules, composition: { choices, settingsTemplate: plan.settingsTemplate, conflicts: plan.conflicts, roles: plan.roles.map(({ key, role, order, sources: from }) => ({ key, role, order, sources: from })) } })
+    approvalRules, composition: { choices, settingsTemplate: plan.settingsTemplate, conflicts: plan.conflicts, roles: plan.roles.map(({ key, role, order, sources: from }) => ({ key, role, order, sources: from })), additionalDocuments: uploads.length } })
   const result = { id: envelope.id }
   await insertEnvelope(env.DB, envelope, context.actor, [...await stagedBlobWrites(env, envelope.id, 'original', multiple.bytes),
     ...await documentWrites(env, envelope.id, multiple.originals), ...artifacts.flatMap(a => blobWrites(env.DB, envelope.id, `supplement-${a.supplement.id}`, a.bytes)),
     ...await accessCodeWrites(env, envelope.id, accessCodes), ...consumedUploadWrites(env, { documents: uploads }),
-    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)], sources.map(source => sourceGuard(context.actor, source)))
+    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)], [...uploadGuards, ...sources.map(source => sourceGuard(context.actor, source)), ...(branding ? [branding.guard] : [])])
   await readBlob(env.DB, envelope.id, 'original', envelope.originalSha256)
   return result
 }

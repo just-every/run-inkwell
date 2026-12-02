@@ -6,7 +6,7 @@ export type JsonSchema = boolean | { [key: string]: unknown }
 export interface JsonSchemaObject { type: 'object'; properties?: Record<string, JsonSchema>; required?: string[]; [key: string]: unknown }
 export interface Person { id: string; email: string; name: string; role: string; active: boolean }
 export interface Agent { id: string; name: string; specialist?: string | null }
-export interface Principal { person: Person; agent: Agent; scopes: string[]; source?: 'business' | 'local' | 'embedded'; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
+export interface Principal { person: Person; agent: Agent; scopes: string[]; source?: 'business' | 'local' | 'embedded'; business?: string; clientId?: string; consent?: string; resourceByteBudget?: number; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
 export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
@@ -23,7 +23,8 @@ export interface AgentEvent { id: string; type: string; uri: string; actor: Even
 export interface ToolContext {
   readonly db: D1Database
   readonly person: Readonly<Person>; readonly agent: Readonly<Agent>
-  readonly consent?: string; readonly scopes: readonly string[]; readonly clientId?: string
+  readonly consent?: string; readonly scopes: readonly string[]; readonly clientId?: string; readonly business?: string
+  readonly resourceByteBudget?: number
   readonly operationId: string; readonly idempotencyKey: string | null
   readonly continuationItemId?: string
   readonly nativeProof?: Readonly<{ kind: string; reference: string }>

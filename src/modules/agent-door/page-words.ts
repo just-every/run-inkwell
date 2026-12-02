@@ -18,7 +18,7 @@ const reasons: Record<string, string> = {
   consent_revoked: 'its access was withdrawn', sponsor_unavailable: 'the person it works for is unavailable', self_escalation: 'it would widen its own access',
   narrowing_contract_violation: 'it would widen access', revision_conflict: 'the record changed first', rate_limited: 'too many requests',
   tool_not_found: 'the action no longer exists', capability_not_declared: 'this app does not offer it', resource_unavailable: 'the record is unavailable',
-  execution_failed: 'it failed', decision_busy: 'another decision was running', budget_exhausted: 'the spend cap is used up', unauthenticated: 'it was not signed in',
+  execution_failed: 'it failed', decision_busy: 'another decision was running', budget_exhausted: 'the request exceeded its budget', unauthenticated: 'it was not signed in',
 }
 const measures: Record<string, [string, string]> = {
   items: ['item', 'items'], recipients: ['recipient', 'recipients'], calls: ['call', 'calls'], people: ['person', 'people'], records: ['record', 'records'],

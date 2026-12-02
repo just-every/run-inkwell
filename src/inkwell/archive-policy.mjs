@@ -9,15 +9,18 @@ import { createHash } from 'node:crypto';
 import { validDocumentRecord } from './document-record.mjs';
 import { validCommentRecords } from './comment-record.mjs';
 import { validSupplementRecord } from './supplement-record.mjs';
+import { validSigningBrand } from './brand-record.mjs';
 import { stampEvidence } from './stamp-evidence.mjs';
 import { canonicalJson, sha256 } from '@runeditrun/rer/modules/portability';
 
 // The same policy drives the browser and `rer export/import`. Authentication,
 // access keys, member roles, pending mail and its delivery events (DELIV-001), completed-copy links, account settings, saved signatures, envelope and template shares (TMPL-002) the contact book (ROUTE-008) and sender notifications with their choices and webhook URLs (DELIV-008) and the retention ledger (RECORD-005) are installation state;
-// document custody travels. A restored member is a viewer until an owner or admin chooses.
+// Stage approvals also stay behind. Document custody travels. A restored member is a viewer until an owner or admin chooses.
+// Onboarding rules are local standing authority. Handoffs travel as evidence with source IDs;
+// restoring a handoff grants no assignment authority and does not match people by email.
 export default {
   product: 'signatures/inkwell',
-  excludeTables: ['agent_door_%','bs_%','iw_remote_read_cache','iw_remote_job_sources','iw_remote_read_windows','iw_remote_jobs','iw_remote_job_pages','iw_remote_limits','iw_remote_previews','iw_remote_preview_parts','iw_remote_imports','iw_microsoft_uploads','iw_google_reply_state','iw_agent_work_%','iw_hubspot_%','iw_salesforce_%','iw_bulk_%','iw_account_audit_context','iw_account_audit_redactions','iw_account_audit','iw_payments','iw_embed_%','iw_filing_rules','iw_filing_history','iw_filing_jobs','iw_provider_auth','iw_usage_notices','iw_usage_envelopes','iw_usage_policy','iw_usage_policy_history','iw_usage_sms','iw_envelope_folders','iw_envelope_folder_shares','iw_envelope_folder_events','iw_form_daily_counts','iw_form_submissions','iw_form_permissions','iw_form_permission_versions','iw_forms','iw_form_versions','iw_form_challenges','iw_api_key_permissions','iw_api_key_permission_versions','iw_api_key_warnings','iw_api_request_events','iw_policy_send_usage','iw_send_policy_scopes','iw_send_policy_scope_versions','iw_envelope_default_versions','iw_sms','iw_part11_identities','iw_part11_sessions','iw_part11_password_attempts','iw_part11_challenges','iw_exit_%','iw_pdf_uploads','iw_pdf_upload_parts','iw_blob_staging','iw_followup_capabilities', 'iw_followup_receipts', 'iw_api_keys', 'iw_template_revisions', 'iw_member_access', 'iw_import_retention_mail', 'iw_guards', 'iw_commands', 'iw_agents', 'iw_mail', 'iw_access_codes', 'iw_member_roles', 'iw_copy_links', 'iw_settings', 'iw_freeform_history', 'iw_freeform_policy', 'iw_member_marks', 'iw_shares', 'iw_template_shares', 'iw_contacts', 'iw_notices', 'iw_notice_posts', 'iw_notice_prefs', 'iw_notice_channels', 'iw_retention_purges', 'ik_d1_assertions', 'rer_mail_event_receipts', 'rer_mail_event_states'],
+  excludeTables: ['iw_oauth_%','agent_door_%','bs_%','iw_remote_read_cache','iw_remote_job_sources','iw_remote_read_windows','iw_remote_jobs','iw_remote_job_pages','iw_remote_limits','iw_remote_previews','iw_remote_preview_parts','iw_remote_imports','iw_microsoft_uploads','iw_google_reply_state','iw_agent_work_%','iw_hubspot_%','iw_salesforce_%','iw_bulk_%','iw_account_audit_context','iw_account_audit_redactions','iw_account_audit','iw_payments','iw_embed_%','iw_filing_rules','iw_filing_history','iw_filing_jobs','iw_onboarding_rules','iw_provider_auth','iw_usage_notices','iw_usage_envelopes','iw_usage_policy','iw_usage_policy_history','iw_usage_sms','iw_envelope_folders','iw_envelope_folder_shares','iw_envelope_folder_events','iw_form_daily_counts','iw_form_submissions','iw_form_permissions','iw_form_permission_versions','iw_forms','iw_form_versions','iw_form_challenges','iw_api_key_permissions','iw_api_key_permission_versions','iw_api_key_warnings','iw_api_request_events','iw_policy_send_usage','iw_send_policy_scopes','iw_send_policy_scope_versions','iw_envelope_default_versions','iw_sms','iw_part11_identities','iw_part11_sessions','iw_part11_password_attempts','iw_part11_challenges','iw_exit_%','iw_pdf_uploads','iw_pdf_upload_parts','iw_blob_staging','iw_followup_capabilities', 'iw_followup_receipts', 'iw_api_keys', 'iw_template_revisions', 'iw_member_access', 'iw_import_retention_mail', 'iw_guards', 'iw_commands', 'iw_agents', 'iw_mail', 'iw_mail_readiness', 'iw_first_mail_invitation', 'iw_access_codes', 'iw_member_roles', 'iw_copy_links', 'iw_settings', 'iw_freeform_history', 'iw_freeform_policy', 'iw_member_marks', 'iw_shares', 'iw_template_shares', 'iw_template_stages', 'iw_contacts', 'iw_notices', 'iw_notice_posts', 'iw_notice_prefs', 'iw_notice_channels', 'iw_retention_purges', 'ik_d1_assertions', 'rer_mail_event_receipts', 'rer_mail_event_states'],
   // SIGNX-001: a signer's saved, unsigned entries stay behind like their codes and sessions; DELIV-005: so does the sealed link.
   secretColumns: { iw_signers: ['code_hash', 'session_hash', 'progress', 'link_sealed'] },
   requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'AUTH_ORIGIN', 'MAIL_PROVIDER', 'MAIL_FROM'],
@@ -25,7 +28,7 @@ export default {
     const table=name=>tables[name] ? '"'+tables[name].replaceAll('"','""')+'"' : null;
     // Staged copies intentionally have no product indexes. Bounded fingerprint reads need
     // their key order before walking multi-gigabyte custody, rather than sorting BLOB bytes.
-    const indexes={iw_blobs:'envelope_id,kind,part',iw_template_blobs:'template_id,part',iw_template_document_blobs:'template_id,document,part',iw_template_supplement_blobs:'template_id,supplement_id,part',iw_events:'envelope_id,sequence',iw_comment_threads:'envelope_id,id',ik_d1_original_chunks:'job_id,kind,original_key,ordinal'};
+    const indexes={iw_blobs:'envelope_id,kind,part',iw_template_blobs:'template_id,part',iw_template_document_blobs:'template_id,document,part',iw_template_word_blobs:'template_id,part',iw_template_supplement_blobs:'template_id,supplement_id,part',iw_events:'envelope_id,sequence',iw_onboarding_handoffs:'envelope_id',iw_comment_threads:'envelope_id,id',ik_d1_original_chunks:'job_id,kind,original_key,ordinal'};
     const statements=Object.entries(indexes).flatMap(([name,columns])=>table(name)?[db.prepare(`CREATE INDEX IF NOT EXISTS "${tables[name].replaceAll('"','""')}_inkwell_custody" ON ${table(name)}(${columns})`)]:[]);
     if(statements.length)await db.batch(statements);
     async function* rows(name,where='',values=[]) {
@@ -39,9 +42,28 @@ export default {
        for(const row of batch){if(row.part!==part++)return false;digest.update(base64Chunks?Buffer.from(row.data,'base64'):new Uint8Array(row.data));}}
       return part>0&&digest.digest('hex')===expected;
     }
+    const brands = new Set();
+    for await(const row of rows('iw_signing_brands')) {
+      const brand = JSON.parse(row.data);
+      if(!validSigningBrand(brand)||brand.id!==row.id)return false;
+      brands.add(row.id);
+    }
     for await(const row of rows('iw_envelopes')) {
       const e=JSON.parse(row.data);
+      if(e.brand!==undefined&&!validSigningBrand(e.brand))return false;
       if(!validPaymentRecord(e,canonicalJson)||!validEnvelopeMetadata(e)||e.id!==row.id||e.version!==row.version||!await validRecipientRecord(e,canonicalJson,sha256)||!validSmsRecord(e)||!validDefaultRecord(e,canonicalJson)||!validTemplateRecord(e,canonicalJson)||!validPart11Record(e,canonicalJson)||!validDocumentRecord(e,canonicalJson)||!validSupplementRecord(e,canonicalJson)||!await verifyFreeFormRecord(e))return false;
+      const handoffTable=table('iw_onboarding_handoffs');
+      if(handoffTable){
+        const handoff=await db.prepare(`SELECT * FROM ${handoffTable} WHERE envelope_id=?`).bind(e.id).first();
+        if(handoff){
+          if(e.testMode||handoff.template_id!==e.template?.id)return false;
+          if(handoff.state!=='pending'){
+            const completion=e.events.findLast(event=>event.action==='envelope.completed');
+            if(e.status!=='completed'||!completion||handoff.at!==completion.at||
+              handoff.signed_sha256!==e.signedSha256||handoff.signed_sha256!==completion.detail.signedSha256)return false;
+          }else if(e.status==='completed')return false;
+        }
+      }
       const threads=[];for await(const r of rows('iw_comment_threads','envelope_id=?',[e.id]))threads.push(r);
       if(!await validCommentRecords(e,threads,canonicalJson,sha256))return false;
       try {for(const [index,signer] of e.signers.entries()){
@@ -56,14 +78,18 @@ export default {
       }
       if(index!==e.events.length)return false;
       const artifacts=[['original',e.originalSha256],['signed',e.signedSha256],['certificate',e.certificateSha256],...(e.supplements??[]).map(s=>[`supplement-${s.id}`,s.sha256]),...(e.documents??[]).flatMap((d,i)=>[[`document-${i}`,d.sha256],[`executed-${i}`,d.signedSha256]]),...e.signers.flatMap((s,i)=>[...(s.paper?[['paper-'+i,s.paper.sha256]]:[]),...(s.adoption?.sha256?[['mark-'+i,s.adoption.sha256]]:[]),...(s.initialsAdoption?.sha256?[['initials-'+i,s.initialsAdoption.sha256]]:[])])];
-      for(const [kind,hash] of artifacts){if(!hash){if(kind==='original'||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
+      // The report carries historical metadata only. Its stored source must match the import event.
+      const reportOnly=e.status==='imported'&&e.imported===true&&e.source?.provider==='docusign'&&e.source?.format==='envelope-recipient-report'&&e.originalSha256===''&&!e.signedSha256&&!e.certificateSha256&&e.events[0]?.action==='envelope.imported'&&canonicalJson(e.source)===canonicalJson(e.events[0].detail.source);
+      for(const [kind,hash] of artifacts){if(!hash){if((kind==='original'&&!reportOnly)||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
     }
     for await(const row of rows('iw_agent_attachments')) {
       const a=JSON.parse(row.data);if(a.id!==row.id||!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[row.envelope_id,'agent-'+a.id],a.sha256))return false;
     }
     for await(const row of rows('iw_templates')){
       const t=JSON.parse(row.data);
+      if(t.brandId!==undefined&&!brands.has(t.brandId))return false;
       if(!await fingerprint('iw_template_blobs','template_id=?',[row.id],t.originalSha256))return false;
+      if(t.word&&!await fingerprint('iw_template_word_blobs','template_id=?',[row.id],t.word.sha256))return false;
       for(const s of t.supplements??[])if(!await fingerprint('iw_template_supplement_blobs','template_id=? AND supplement_id=?',[row.id,s.id],s.sha256))return false;
       for(const [i,d] of (t.documents??[]).entries())if(!await fingerprint('iw_template_document_blobs','template_id=? AND document=?',[row.id,i],d.sha256))return false;
     }

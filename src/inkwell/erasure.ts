@@ -1,5 +1,6 @@
 import { invalidateExitStatements } from './exit-export'
 import { archiveMailErasure } from './imports/retention-mail-erasure'
+import { eraseAgreementEvents } from './door/agreement-events'
 import type { createPortability } from '@runeditrun/rer/modules/portability'
 
 type Portability = Awaited<ReturnType<typeof createPortability>>
@@ -27,7 +28,7 @@ export async function erasureWrites(db: D1Database, service: Portability, envelo
   db.prepare("DELETE FROM rer_mail_event_receipts WHERE EXISTS(SELECT 1 FROM iw_mail m WHERE m.envelope_id=? AND rer_mail_event_receipts.provider=m.provider AND (json_extract(rer_mail_event_receipts.event_json,'$.providerMessageId')=m.provider_message_id OR json_extract(rer_mail_event_receipts.event_json,'$.deliveryId')=m.id))").bind(envelopeId),
   // DELIV-008: feed notices name the envelope and a recipient.
   db.prepare('DELETE FROM iw_notice_posts WHERE notice_id IN (SELECT id FROM iw_notices WHERE envelope_id=?)').bind(envelopeId), db.prepare('DELETE FROM iw_notices WHERE envelope_id=?').bind(envelopeId),
-  ...deleted, db.prepare('DELETE FROM iw_envelopes WHERE id=?').bind(envelopeId),
+  ...deleted, eraseAgreementEvents(db,envelopeId), db.prepare('DELETE FROM iw_envelopes WHERE id=?').bind(envelopeId),
   // Command results and local mail can retain identity/link fragments. Delete
   // this envelope's command results and messages, never another document's rows.
   db.prepare("DELETE FROM iw_commands WHERE json_extract(result,'$.id')=?").bind(envelopeId),

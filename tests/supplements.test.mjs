@@ -1,8 +1,9 @@
+import { completedCopyCodeSubject } from './fixtures/mail-subjects.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, untar, testVariants } from './harness.mjs'
 import { businessPdf, encryptedPdf } from './fixtures/business-pdf.mjs'
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -50,7 +51,8 @@ async function pdfText(bytes) {
  return text
 }
 
-test('SIGNX-009: supplemental PDFs stay private and immutable after send; each recipient must open and acknowledge their own copy before electronic or paper signing', async () => {
+const supplementCustody = testVariants(test, "SIGNX-009: supplemental PDF consent and artifact custody")
+supplementCustody('SIGNX-009: supplemental PDFs stay private and immutable after send; each recipient must open and acknowledge their own copy before electronic or paper signing', async () => {
  const h = await harness({ mailProvider: null })
  try {
   const [main, terms, privacy] = await Promise.all([pdf('Services agreement'), pdf('Service terms'), pdf('Privacy addendum')])
@@ -137,7 +139,7 @@ test('SIGNX-009: supplemental PDFs stay private and immutable after send; each r
  } finally { await h.close() }
 })
 
-test('SIGNX-009: copy, template and archive retain supplemental bytes without carrying consent; corruption is refused and erasure fences older archives', async () => {
+supplementCustody('SIGNX-009: copy, template and archive retain supplemental bytes without carrying consent; corruption is refused and erasure fences older archives', async () => {
  const h = await harness({ mailProvider: null })
  try {
   const [main, document] = await Promise.all([pdf('Renewable agreement'), pdf('Renewal addendum')])
@@ -413,9 +415,6 @@ test('Document uploads: business-size PDFs preserve fingerprints through inspect
  }finally{await h.close()}
 })
 
-function untar(bytes){
- const files=new Map();for(let offset=0;offset+512<=bytes.length;){const header=bytes.subarray(offset,offset+512);if(header.every(b=>b===0))break;const name=Buffer.from(header.subarray(0,100)).toString().split('\0')[0],size=parseInt(Buffer.from(header.subarray(124,136)).toString().replace(/\0.*$/,''),8);assert.ok(Number.isSafeInteger(size));files.set(name,bytes.slice(offset+512,offset+512+size));offset+=512+Math.ceil(size/512)*512}return files
-}
 test('Document export: all or selected stable snapshots, PDF/certificate/audit/CSV fingerprints, byte-range resume, current admin authority and erasure invalidation',async()=>{
  const h=await harness()
  try{
@@ -480,7 +479,8 @@ test('Whole archive transfers: durable build cursor, range resume and idempotent
 })
 
 // ROUTE-012 exercises the same recipient session that powers the page and API view; no record-holder session leaks in.
-test('Document visibility: offer-only candidate cannot fetch the memo through signing, PDFs, comments, completed links or attached copies; manager signs both and the certificate names each scope',async()=>{
+const documentVisibility = testVariants(test, "Document visibility: recipient access, policy and archived custody")
+documentVisibility('Document visibility: offer-only candidate cannot fetch the memo through signing, PDFs, comments, completed links or attached copies; manager signs both and the certificate names each scope',async()=>{
  const h=await harness()
  try {
   const originals=await Promise.all(['Public offer letter','Confidential compensation memo'].map(pdf))
@@ -519,7 +519,7 @@ test('Document visibility: offer-only candidate cannot fetch the memo through si
   for(const email of [people[0].email,'copy@visibility.example',people[1].email]) {
    const path='/api'+new URL((await h.mail(email,'Completed:')).text.match(/http:\/\/[^\s]+\/copy\/[^\s]+/)[0]).pathname
    assert.equal((await h.send(path+'/artifacts/signed')).status,401)
-   await h.post(path+'/code',{},'');const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,'Your Inkwell code for a completed copy')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+   await h.post(path+'/code',{},'');const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,completedCopyCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
    const manager=email===people[1].email
    await checkPdf((await h.send(path+'/artifacts/signed',undefined,cookie)).bytes,manager?2:1,manager)
    assert.equal((await h.send(path+'/artifacts/executed-1',undefined,cookie)).status,manager?200:404)
@@ -528,7 +528,7 @@ test('Document visibility: offer-only candidate cannot fetch the memo through si
   assert.equal((await h.send(base+'/verify',undefined,h.owner)).value.ok,true)
   await h.command('envelope.send_copy',{id,recipients:[{name:'Later offer copy',email:'later@visibility.example'}],documents:[0]})
   const laterPath='/api'+new URL((await h.mail('later@visibility.example','Completed:')).text.match(/http:\/\/[^\s]+\/copy\/[^\s]+/)[0]).pathname
-  await h.post(laterPath+'/code',{},'');const laterCookie=(await h.post(laterPath+'/verify',{code:(await h.mail('later@visibility.example','Your Inkwell code for a completed copy')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+  await h.post(laterPath+'/code',{},'');const laterCookie=(await h.post(laterPath+'/verify',{code:(await h.mail('later@visibility.example',completedCopyCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
   await checkPdf((await h.send(laterPath+'/artifacts/signed',undefined,laterCookie)).bytes,1,false)
   assert.equal((await h.send(laterPath+'/artifacts/executed-1',undefined,laterCookie)).status,404)
   assert.equal((await h.send(base+'/verify',undefined,h.owner)).value.ok,true,'a new explicit copy grant is audited without changing executed fingerprints')
@@ -548,7 +548,7 @@ test('Document visibility: offer-only candidate cannot fetch the memo through si
  }finally{await h.close()}
 })
 
-test('Document visibility custody: draft reordering, copy, template use/edit, corrections, archive restore and tamper refusal preserve recipient grants',async()=>{
+documentVisibility('Document visibility custody: draft reordering, copy, template use/edit, corrections, archive restore and tamper refusal preserve recipient grants',async()=>{
  const h=await harness({mailProvider:null})
  try {
   const originals=await Promise.all(['Private manager memo','Public offer letter'].map(pdf)),documents=originals.map((b,i)=>({filename:i?'offer.pdf':'memo.pdf',pdfBase64:base64(b),mode:'sign',...(i?{}:{visibleTo:{signers:[1],copies:[]}})}))
@@ -579,7 +579,7 @@ test('Document visibility custody: draft reordering, copy, template use/edit, co
  }finally{await h.close()}
 })
 
-test('Document visibility policy: owner-only hide-without-fields narrows defaults and free-form placements use only visible pages',async()=>{
+documentVisibility('Document visibility policy: owner-only hide-without-fields narrows defaults and free-form placements use only visible pages',async()=>{
  const h=await harness()
  try {
   const docs=await Promise.all(['Confidential memo','Public offer letter'].map(pdf)),documents=docs.map((b,i)=>({filename:i?'offer.pdf':'memo.pdf',pdfBase64:base64(b),mode:'optional'})),fields=[{...field(0),document:1,page:0},{...field(1),document:0,page:0}],input={title:'Policy visibility',filename:'combined.pdf',documents,signers:people,fields,copies:[{name:'Filing copy',email:'filing@visibility.example'}]}

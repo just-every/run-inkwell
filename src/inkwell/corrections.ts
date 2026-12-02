@@ -25,15 +25,17 @@ import { dispatchMail, invitationWrite } from './mail'
 import { mailSuppressed } from './manual-invitations'
 import { validateFields, validatePdfText } from './pdf'
 import { chooseExpiry } from './expiry'
+import { isSigningLanguage } from './signing-language'
 import { chooseCopies } from './completed-copies'
 import type { CommandContext } from './envelopes'
 import { sealLink } from './links'
 import { memberLinkWrites } from './signing-groups'
+import { insistInboundDefinition } from './inbound-approval'
 
 const maxPlaces = 999, maxActive = 100
 /** A recipient who has acted (signed, declined, or uploaded a paper scan awaiting review) or was removed: fixed for good. */
 const settled = (s: Signer) => Boolean(s.signedAt || s.completedAt || s.declinedAt || s.paper?.status === 'pending' || s.removedAt || s.routeResult?.state === 'skipped')
-const identity = (s: Signer, place: number) => ({ ...(s.role?{role:s.role}:{}), ...(s.delegates?{delegates:s.delegates}:{}), ...(s.unresolvedIdentity?{unresolvedIdentity:true}:{}), ...(s.witnesses?{witnesses:s.witnesses}:{}), ...(s.includeWhen?{includeWhen:s.includeWhen}:{}), providerAuth:s.providerAuth, name: s.name, email: s.email, ...(s.phone ? { phone: s.phone } : {}), ...(s.sms ? { sms: true } : {}), order: s.order ?? place + 1, ...(s.inPerson ? { inPerson: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(s.message ? { message: s.message } : {}) })
+const identity = (s: Signer, place: number) => ({ ...(s.role?{role:s.role}:{}), ...(s.delegates?{delegates:s.delegates}:{}), ...(s.unresolvedIdentity?{unresolvedIdentity:true}:{}), ...(s.witnesses?{witnesses:s.witnesses}:{}), ...(s.includeWhen?{includeWhen:s.includeWhen}:{}), providerAuth:s.providerAuth, ...(s.language?{language:s.language}:{}), name: s.name, email: s.email, ...(s.phone ? { phone: s.phone } : {}), ...(s.sms ? { sms: true } : {}), order: s.order ?? place + 1, ...(s.inPerson ? { inPerson: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(s.message ? { message: s.message } : {}) })
 /** An optional text: absent keeps the current value, an empty string clears it. */
 function edit(value: unknown, current: string | undefined, label: string, max: number, oneLine = false) {
   if (value === undefined) return current
@@ -65,8 +67,10 @@ function readRecipient(env: Env, value: unknown, place: number, previous?: Signe
   // Moving between hosted and remote signing requires a newly prepared envelope and its approval.
   insist(!previous || s.inPerson === undefined || s.inPerson === Boolean(previous.inPerson), 'A sent recipient’s signing method cannot change. Prepare and approve a new envelope to change between in-person and remote signing.', 409)
   const includeWhen = s.includeWhen === undefined ? previous?.includeWhen : normalizeRoutingRule(s.includeWhen)
+  const language = s.language === undefined ? previous?.language : s.language
+  insist(language === undefined || isSigningLanguage(language), 'Choose English or Spanish for each recipient.')
   const inPerson = previous ? previous.inPerson : s.inPerson === true
-  return { signer: { ...kept, ...provider, ...mobile, ...(previous?.delegates?{delegates:previous.delegates}:{}), ...(role!=='signer'?{role}:{}), ...(witnesses?{witnesses}:{}), ...(includeWhen?{includeWhen}:{}), name, email, order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}), ...(code || previous?.accessCode ? { accessCode: true } : {}) }, code }
+  return { signer: { ...kept, ...(language ? { language } : {}), ...provider, ...mobile, ...(previous?.delegates?{delegates:previous.delegates}:{}), ...(role!=='signer'?{role}:{}), ...(witnesses?{witnesses}:{}), ...(includeWhen?{includeWhen}:{}), name, email, order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}), ...(code || previous?.accessCode ? { accessCode: true } : {}) }, code }
 }
 
 export async function correctEnvelope(env: Env, context: CommandContext, input: Record<string, unknown>) {
@@ -118,6 +122,7 @@ export async function correctEnvelope(env: Env, context: CommandContext, input: 
   const copies = chooseCopies(input.copies === undefined ? before.copies : input.copies, live.map(i => after.signers[i]))
   validateCopyRouting(copies, after.fields)
   if (copies.length) after.copies = copies; else delete after.copies
+  insistInboundDefinition(after)
   validateRecipientCount(after.signers, after.copies?.length??0)
   validateRoleFields(after.signers,after.fields)
   remapCopyAudience(after,before.copies??[])

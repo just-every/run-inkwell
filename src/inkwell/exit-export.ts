@@ -14,13 +14,25 @@ export async function exportActor(request:Request,env:Bindings):Promise<Actor>{
  insist(!request.headers.has('authorization'),'Use a member session for document exports.',403)
  const session=await operatorAuth(env).getSession(request);insist(session,'Sign in to export documents.',401);insist(['owner','admin'].includes(session.operator.role),'Only an owner or admin exports documents.',403)
  if(request.method!=='GET')insist(request.headers.get('origin')===env.AUTH_ORIGIN,'The request origin was refused.',403)
- return{id:session.operator.id,name:session.operator.displayName,email:session.operator.email,role:session.operator.role as 'owner'|'admin',version:session.operator.version,sessionId:session.id}
+ return{id:session.operator.id,name:session.operator.displayName,email:session.operator.email,role:session.operator.role as 'owner'|'admin',version:session.operator.version,sessionId:session.id,sessionSecondFactor:session.secondFactor}
 }
 async function* rows(db:D1Database,job:string,kind:string){for(let offset=0;;offset+=32){const batch=(await db.prepare('SELECT id,data,data AS value FROM iw_exit_snapshot_records WHERE job=? AND kind=? ORDER BY id LIMIT 32 OFFSET ?').bind(job,kind,offset).all<any>()).results;if(!batch.length)break;yield* batch}}
 export function discardExitQueries(job:string){return[...discardSnapshotQueries(job),{sql:'DELETE FROM iw_exit_members WHERE job=?',params:[job]},{sql:"UPDATE iw_exit_exports SET state='discarded' WHERE id=?",params:[job]}]}
 export function discardExitStatements(db:D1Database,job:string){return discardExitQueries(job).map(q=>db.prepare(q.sql).bind(...q.params))}
 /** Erasure and imported-custody retirement invalidate every live snapshot containing the record. */
-export async function invalidateExitQueries(db:D1Database,record:string){const jobs=(await db.prepare('SELECT job FROM iw_exit_members WHERE record_id=?').bind(record).all<{job:string}>()).results;return jobs.flatMap(j=>discardExitQueries(j.job))}
+export async function invalidateExitQueries(db:D1Database,record:string){
+ // Only legacy per-job tables need names resolved before the write. Resolve
+ // membership for current snapshots inside the erasure batch.
+ const legacy=(await db.prepare('SELECT m.job FROM iw_exit_members m JOIN iw_exit_exports e ON e.id=m.job WHERE m.record_id=? AND e.snapshot_version=1').bind(record).all<{job:string}>()).results
+ const affected='(SELECT job FROM iw_exit_members WHERE record_id=?)'
+ return [
+  ...legacy.flatMap(j=>discardExitQueries(j.job)),
+  {sql:`DELETE FROM iw_exit_snapshot_records WHERE job IN ${affected}`,params:[record]},
+  {sql:`DELETE FROM iw_exit_snapshot_blobs WHERE job IN ${affected}`,params:[record]},
+  {sql:`UPDATE iw_exit_exports SET state='discarded' WHERE id IN ${affected}`,params:[record]},
+  {sql:`DELETE FROM iw_exit_members WHERE job IN ${affected}`,params:[record]},
+ ]
+}
 export async function invalidateExitStatements(db:D1Database,record:string){return(await invalidateExitQueries(db,record)).map(q=>db.prepare(q.sql).bind(...q.params))}
 async function create(env:Bindings,actor:Actor,input:Record<string,unknown>){
  const all=input.scope==='all',selected=Array.isArray(input.ids)?input.ids:[]
@@ -48,7 +60,8 @@ async function* entries(env:Bindings,job:Job):AsyncGenerator<Entry>{
   const replies=(await env.DB.prepare("SELECT signer,data FROM iw_exit_snapshot_records WHERE job=? AND kind='replies' AND envelope_id=? ORDER BY id").bind(job.id,e.id).all<{signer:number;data:string}>()).results.map(r=>({signer:r.signer,...JSON.parse(r.data)}))
   yield memoryEntry(`${prefix}/audit.json`,encode(JSON.stringify({format:'inkwell-audit/1',envelope:e})),metadata)
   const business=async(kind:string)=>(await env.DB.prepare('SELECT data FROM iw_exit_snapshot_records WHERE job=? AND kind=? AND envelope_id=? ORDER BY ordinal').bind(job.id,kind,e.id).all<{data:string}>()).results.map(r=>JSON.parse(r.data))
-  yield memoryEntry(`${prefix}/custody.json`,encode(JSON.stringify({format:'inkwell-record-custody/1',envelope:e,threads,replies,informationRequests:await business('questions'),inbound:await business('inbound'),sourceAttachments:await business('attachments')})),metadata)
+  const [onboardingReceipt]=await business('onboarding')
+  yield memoryEntry(`${prefix}/custody.json`,encode(JSON.stringify({format:'inkwell-record-custody/1',envelope:e,threads,replies,informationRequests:await business('questions'),inbound:await business('inbound'),sourceAttachments:await business('attachments'),...(onboardingReceipt?{onboardingReceipt}:{})})),metadata)
   const privateAttachments=await business('attachments') as {id:string;sha256:string}[]
   const artifacts=(await env.DB.prepare('SELECT kind,SUM(length(data)) AS bytes,COUNT(*) AS parts FROM iw_exit_snapshot_blobs WHERE job=? AND envelope_id=? GROUP BY kind ORDER BY kind').bind(job.id,e.id).all<{kind:string;bytes:number;parts:number}>()).results
   for(const a of artifacts){const hash=a.kind.startsWith('agent-')?privateAttachments.find(p=>'agent-'+p.id===a.kind)?.sha256:expected(e,a.kind);if(!hash||a.kind.startsWith('mark-')||a.kind.startsWith('initials-'))continue;const pdf=!a.kind.startsWith('mark-')&&!a.kind.startsWith('initials-')&&(!a.kind.startsWith('paper-')||e.signers[Number(a.kind.slice(6))]?.paper?.mediaType==='application/pdf')

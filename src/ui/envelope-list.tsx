@@ -2,6 +2,7 @@
 // sender filters, and one page of the table. Every count and row comes from the server's search (MANAGE-001).
 import branding from '../branding.json'
 import { canApprove, canEdit, shortDay, type Actor, type Bucket, type Envelope, type Page, type Person } from './types'
+import { identity } from '../identity'
 import { nextAction, pill, signedCount, titleParts, liveSigners } from './envelope-view'
 import { Icon } from './icons'
 import { Pill, Roundel } from './marks'
@@ -24,9 +25,9 @@ export function AgentStrip({ prepared, actor, agents, onReview, onAccess }: { pr
   const waiting = prepared.counts.draft, first = prepared.envelopes[0]
   const active = agents.filter(agent => !agent.revokedAt).length
   const summary = prepared.total ? `prepared ${prepared.total} envelope${prepared.total === 1 ? '' : 's'} with a preparation token.` : active ? `${active} preparation token${active === 1 ? ' is' : 's are'} active. Nothing prepared yet.` : 'no preparation token yet. Agents can prepare envelopes; a person approves each one.'
-  return <section className="iw-agent" aria-label={`${branding.name} agent`}>
+  return <section className="iw-agent" aria-label={`${identity.deployment} agent`}>
     <img src="/brand/mark.svg" width={34} height={34} alt="" />
-    <p><strong>{branding.name} agent:</strong> {summary}</p>
+    <p><strong>{identity.deployment} agent:</strong> {summary}</p>
     {waiting > 0 && first && canEdit(actor) && <button className="iw-link" onClick={() => onReview(first.id)}>{waiting} envelope{waiting === 1 ? ' needs' : 's need'} your approval.</button>}
     {onAccess && <button className="iw-agent-access" onClick={onAccess}>Agent access</button>}
   </section>
@@ -59,8 +60,9 @@ export function EnvelopeTable({ envelopes, actor, selected, onSelect }: { envelo
     <div className="iw-table-head" role="row"><span role="columnheader">Envelope</span><span role="columnheader">Signers</span><span role="columnheader">Status</span><span role="columnheader">Next action</span><span role="columnheader">Prepared <span aria-hidden="true">↓</span></span></div>
     {envelopes.map(item => {
       const { name, detail } = titleParts(item.title), state = pill(item, actor), next = nextAction(item, actor), done = signedCount(item)
+      const metadata = item.customFields?.filter(field => field.value).map(field => `${field.name}: ${field.value}`).join(' · ')
       return <button key={item.id} role="row" className={`iw-row${state.tone === 'rose' ? ' iw-row-alert' : ''}`} aria-current={selected === item.id ? 'true' : undefined} onClick={() => onSelect(item.id)}>
-        <span className="iw-cell-envelope" role="cell"><span className="iw-row-icon"><Icon name="document" /></span><span><strong>{name}</strong>{detail && <small>{detail}</small>}</span></span>
+        <span className="iw-cell-envelope" role="cell"><span className="iw-row-icon"><Icon name="document" /></span><span><strong>{name}</strong>{detail && <small>{detail}</small>}{metadata && <small className="iw-row-metadata" title={metadata}>{metadata}</small>}</span></span>
         <span className="iw-cell-signers" role="cell"><span>{done} of {liveSigners(item)}</span><span className="iw-progress" aria-hidden="true"><span style={{ width: `${(done / liveSigners(item)) * 100}%` }} /></span></span>
         <span className="iw-cell-status" role="cell"><Pill {...state} /></span>
         <span className={`iw-cell-next${next.urgent ? ' iw-urgent' : ''}`} role="cell">{next.label}</span>
@@ -70,6 +72,6 @@ export function EnvelopeTable({ envelopes, actor, selected, onSelect }: { envelo
   </div>
 }
 
-export function EmptyEnvelopes({ actor, filtered, onPrepare }: { actor: Actor; filtered?: string; onPrepare: () => void }) {
-  return <div className="iw-empty"><Roundel size={72} />{filtered ? <h3>{filtered}</h3> : <><h3>Your first agreement starts here.</h3><p>Upload a PDF and choose who signs first. Saved envelopes wait for human approval.</p>{canEdit(actor) && <button className="iw-primary" onClick={onPrepare}>Prepare an envelope</button>}</>}</div>
+export function EmptyEnvelopes({ actor, filtered, onPrepare, onTemplates }: { actor: Actor; filtered?: string; onTemplates: () => void; onPrepare: () => void }) {
+  return <div className="iw-empty"><Roundel size={72} />{filtered ? <h3>{filtered}</h3> : <><h3>Your first agreement starts here.</h3>{actor.senderPermissions?.templatesOnly ? <><p>Your sender profile uses existing templates.</p><button className="iw-primary" onClick={onTemplates}>Browse templates</button></> : <><p>Upload a PDF and choose who signs first. Saved envelopes wait for human approval.</p>{canEdit(actor) && <button className="iw-primary" onClick={onPrepare}>Prepare an envelope</button>}</>}</>}</div>
 }

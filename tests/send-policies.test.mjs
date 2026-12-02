@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 const pdfBase64 = async () => { const pdf = await PDFDocument.create(); pdf.addPage([612, 792]); return Buffer.from(await pdf.save()).toString('base64') }
 const field = { id: 'sig', label: 'Signature', type: 'signature', signer: 0, page: 0, x: .1, y: .2, width: .4, height: .05 }
@@ -117,7 +117,8 @@ test('SEND-001 and ADMIN-004: ad hoc and template sends obey their source policy
   } finally { await h.close() }
 })
 
-test('SEND-001 and ADMIN-004: a scheduled send is held when its policy turns off, stays held when it is turned back on, and an allowed change releases under the current version', async () => {
+const deferredRelease = testVariants(test, "Deferred sends require current policy, confirmation and template revisions")
+deferredRelease('SEND-001 and ADMIN-004: a scheduled send is held when its policy turns off, stays held when it is turned back on, and an allowed change releases under the current version', async () => {
   const h = await harness()
   try {
     const approver = await h.invite('ari.release@harbour.example', 'admin'), t = await template(h)
@@ -344,7 +345,7 @@ test('ADMIN-004: reminder, expiry, authentication, adoption, disclosure and reas
   } finally { await h.close() }
 })
 
-test('SEND-001: template edits, deletion and policy revisions hold deferred sends; fresh confirmation keeps frozen bytes and rules', async () => {
+deferredRelease('SEND-001: template edits, deletion and policy revisions hold deferred sends; fresh confirmation keeps frozen bytes and rules', async () => {
   const h = await harness()
   try {
     const approver = await h.invite('template.approver@harbour.example', 'admin')
@@ -398,7 +399,7 @@ test('SEND-001: template edits, deletion and policy revisions hold deferred send
   } finally { await h.close() }
 })
 
-test('Combined templates: every source approval, allowlist entry and live revision fences the frozen sending definition', async () => {
+deferredRelease('Combined templates: every source approval, allowlist entry and live revision fences the frozen sending definition', async () => {
  const h=await harness()
  try {
   const ada=await h.invite('ada.composition@harbour.example','admin'), ben=await h.invite('ben.composition@harbour.example','admin')

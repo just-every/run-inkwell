@@ -1,3 +1,4 @@
+import { archiveMigrations } from './archive-history'
 import { createPortability, createPortabilityHandler, canonicalJson, type Manifest, type Closing } from '@runeditrun/rer/modules/portability'
 import type { Bindings } from '../auth.server'
 import type { Actor } from './model'
@@ -47,7 +48,7 @@ export async function archiveTransfers(request:Request,env:Bindings,actor:Actor,
   const iterator=chunks()[Symbol.asyncIterator](),stream=new ReadableStream<Uint8Array>({async pull(c){try{const r=await iterator.next();if(r.done)c.close();else c.enqueue(r.value)}catch(error){c.error(error)}},async cancel(){await iterator.return?.()}})
   return new Response(stream,{status:range?206:200,headers:{'content-type':'application/x-ndjson','content-disposition':`attachment; filename="inkwell-${job}.ndjson"`,'content-length':String(end-start+1),'accept-ranges':'bytes','etag':`"${metadata.archiveHash}"`,'cache-control':'no-store',...(range?{'content-range':`bytes ${start}-${end}/${total}`}:{})}})
  }
- const response=await(await createPortabilityHandler({db,policy,appOrigin:env.AUTH_ORIGIN,basePath,authorize:async()=>actor.id}))(request)
+ const response=await(await createPortabilityHandler({db,policy,migrations:archiveMigrations(db),appOrigin:env.AUTH_ORIGIN,basePath,authorize:async()=>actor.id}))(request)
  if(response?.ok&&request.method==='POST'&&route[0]==='exports'&&route[2]==='advance') {
   await restoreArchiveOrdering(db, route[1])
  }

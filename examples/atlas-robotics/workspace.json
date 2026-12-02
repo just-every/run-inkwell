@@ -1,0 +1,12 @@
+{
+  "expiryDays": 14,
+  "template": {
+    "title": "Warehouse robot commissioning acceptance",
+    "subject": "Atlas Robotics | Review your commissioning acceptance",
+    "message": "Please review and sign the acceptance record for your warehouse deployment. If any commissioning checks are still open, contact your Atlas Robotics deployment lead before signing.",
+    "customFields": [
+      { "name": "Deployment site ID", "value": "", "required": true }
+    ]
+  },
+  "sampleSiteId": "BER-DC07"
+}

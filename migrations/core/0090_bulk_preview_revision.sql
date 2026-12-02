@@ -1,0 +1,1 @@
+ALTER TABLE iw_bulk_batches ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
