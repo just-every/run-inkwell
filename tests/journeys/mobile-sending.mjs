@@ -3,6 +3,7 @@
 // web manifest is read by the browser itself (Chrome DevTools Protocol) and installs with no installability error.
 // Correcting at 390 pixels is tests/journeys/correct-envelope.mjs. On the built Worker with the Resend fake.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { PDFDocument } from 'pdf-lib'
 import { screenshots } from './worker.mjs'
 import { startInkwellWithMail } from './mail-worker.mjs'
@@ -30,6 +31,9 @@ try {
   const page = await context.newPage()
   const noSideways = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll: ${where}`)
   await page.goto(`${inkwell.origin}/app`)
+  // The signed-in wordmark and browser title are the installation's name, the one sign-in reads.
+  const { name: brand } = JSON.parse(await readFile('src/branding.json', 'utf8'))
+  assert.ok((await page.locator('.iw-brand [data-rer-name]').first().innerText()).startsWith(brand) && (await page.title()).startsWith(brand), 'shell names the installation')
   await page.getByRole('button', { name: 'Settings', exact: true }).tap()
   await page.getByRole('link', { name: 'Mail readiness' }).tap()
   await page.getByRole('heading', { name: 'Mail readiness' }).waitFor()

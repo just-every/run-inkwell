@@ -10,7 +10,7 @@ export const roleLabel = { owner: 'Owner', admin: 'Admin', sender: 'Sender', vie
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || '·'
 
 export function Brand({ href = '/app' }: { href?: string }) {
-  return <a className="iw-brand" href={href} style={{ '--iw-brand-accent': identity.accentColor } as CSSProperties}><img src={identity.mark} width={36} height={36} alt="" /><span data-rer-name>{identity.deployment}</span></a>
+  return <a className={identity.deployment.length > 14 ? 'iw-brand iw-brand-long' : 'iw-brand'} href={href} style={{ '--iw-brand-accent': identity.accentColor } as CSSProperties}><img src={identity.mark} width={36} height={36} alt="" /><span data-rer-name>{identity.deployment}</span></a>
 }
 
 export function Sidebar({ place, actor, waiting, onGo }: { place: Place; actor?: Actor; waiting: number; onGo: (place: Place) => void }) {

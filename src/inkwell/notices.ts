@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { sha256, id, insist, now, object, type Actor, type AuditEvent, type Env, type Envelope } from './model'
 import { noticeWrite } from './mail'
 import { mailSuppressed } from './manual-invitations'
@@ -41,10 +42,10 @@ function describe(env: Env, envelope: Envelope, event: AuditEvent): Notice | und
   const withdrawn = event.action === 'signer.consent_withdrawn'
   const line = { viewed: `${who} viewed ${title}.`, signed: `${who} signed ${title}.`, declined: `${who} ${withdrawn ? 'withdrew consent for' : 'declined to sign'} ${title}.`, completed: `Everyone has signed ${title}.`, bounced: `The invitation to ${who} for ${title} could not be delivered.`, expiring: `${title} expires ${envelope.expiresAt}${waiting ? ` and is waiting for ${waiting}` : ''}.` }[kind]
   const body = {
-    viewed: () => `${line}\n${app}`, signed: () => `${line}\n${app}`, completed: () => `${line} The executed PDF and certificate are in Inkwell.\n${app}`,
+    viewed: () => `${line}\n${app}`, signed: () => `${line}\n${app}`, completed: () => `${line} The executed PDF and certificate are in ${branding.name}.\n${app}`,
     declined: () => `${who} ${withdrawn ? 'withdrew consent to electronic records and signatures for' : 'declined to sign'} ${title}.\nReason: ${String(d.reason ?? '')}\n\nThe envelope has stopped and no further recipients will be invited.`,
-    bounced: () => `The invitation to ${who} at ${String(d.email ?? '')} could not be delivered (${String(d.status ?? 'bounced')}). Reminders to them are paused.\n\nOpen the envelope in Inkwell, correct their email address and the new invitation goes out at once.\n${app}`,
-    expiring: () => `${line}\nExtend it from the envelope in Inkwell if they need more time.`,
+    bounced: () => `The invitation to ${who} at ${String(d.email ?? '')} could not be delivered (${String(d.status ?? 'bounced')}). Reminders to them are paused.\n\nOpen the envelope in ${branding.name}, correct their email address and the new invitation goes out at once.\n${app}`,
+    expiring: () => `${line}\nExtend it from the envelope in ${branding.name} if they need more time.`,
   }[kind]
   return { event: kind, signer: typeof d.signer === 'number' ? d.signer : Array.isArray(d.signers) && typeof d.signers[0] === 'number' ? d.signers[0] : 0, recipient: who, line, subject: `${withdrawn ? 'Consent withdrawn' : labels[kind]}: ${title}`, body: name => `${name},\n\n${body()}` }
 }

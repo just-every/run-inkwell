@@ -1,5 +1,6 @@
 // The Envelopes screen's body: the heading with what is in flight, the agent strip, the status chips, the date and
 // sender filters, and one page of the table. Every count and row comes from the server's search (MANAGE-001).
+import branding from '../branding.json'
 import { canApprove, canEdit, shortDay, type Actor, type Bucket, type Envelope, type Page, type Person } from './types'
 import { identity } from '../identity'
 import { nextAction, pill, signedCount, titleParts, liveSigners } from './envelope-view'
