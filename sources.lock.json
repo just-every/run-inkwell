@@ -5913,7 +5913,7 @@
       "executable": false
     },
     "tests/delivery.test.mjs": {
-      "sha256": "606efe5d2b81c7617bcb3bd38480086212be0a497b997159b7e2ebbf5ef66964",
+      "sha256": "729209d6fc2a55646d3a9cf46378b88d31e5e009c0e4091c331067f2b9fcbf29",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
@@ -6049,7 +6049,7 @@
       "executable": false
     },
     "tests/journeys/embedding.mjs": {
-      "sha256": "e539a2b879113f4f0fc66c31136582b44f0f82eb3494c522d358ff81e8ae7302",
+      "sha256": "f9e3efe779ad432737f6a555fdd9fe94c642489bc96cded6fcc1c33bc6a84502",
       "executable": false
     },
     "tests/journeys/envelope-detail.mjs": {
@@ -6069,11 +6069,11 @@
       "executable": false
     },
     "tests/journeys/freeform.mjs": {
-      "sha256": "26b206f9cb30476fcfa5342628a901c0661d0ba34075e95c2ab66c09efa8b73b",
+      "sha256": "78f50e4fcf2eb932cc8fe3fc4e3925ed9f2955e73eb915b45243ab5adcb58f91",
       "executable": false
     },
     "tests/journeys/healthcare.mjs": {
-      "sha256": "2fd09bd4172622c452027518fea6f49993948fb0688270e127bfecf2d6436ed5",
+      "sha256": "08ba8caf0c89cafd9c33dbf6cca2e7b48a2132d9d55f2cc3f8c892a20c942ded",
       "executable": false
     },
     "tests/journeys/hubspot.mjs": {
@@ -6089,7 +6089,7 @@
       "executable": false
     },
     "tests/journeys/mail-worker.mjs": {
-      "sha256": "0d17524d07c131606c78c9dcf9190a1762d216b5d34fb9981b0ad5cdf06a5305",
+      "sha256": "e46e08c04cb700ca150c876b5088a2ab578444c732e50eedbc27d1c47659cd77",
       "executable": false
     },
     "tests/journeys/mobile-sending.mjs": {
@@ -6097,7 +6097,7 @@
       "executable": false
     },
     "tests/journeys/payments.mjs": {
-      "sha256": "d5112b60142ead31b6c2df5ad59933758b0e3e9a8525e27e05bbd0b0e9d169b3",
+      "sha256": "7c1e0dad24a3767f0319c7e1f789f58c67413484f5fd2a9023049ad198f0b41b",
       "executable": false
     },
     "tests/journeys/provider-auth.mjs": {
@@ -6105,7 +6105,7 @@
       "executable": false
     },
     "tests/journeys/recipient-actions.mjs": {
-      "sha256": "809ab3d51faefe82164cdb782bc3dee0e367759651c0ae009ada5438d2bdd7d7",
+      "sha256": "f60fa76efec2bbbfed825ea59cf1149594c013c75f261b432e33fe231c30cfbb",
       "executable": false
     },
     "tests/journeys/recipient-capacity.mjs": {
@@ -6117,7 +6117,7 @@
       "executable": false
     },
     "tests/journeys/recipient-roles.mjs": {
-      "sha256": "145b69b291a4865bbf93a50bbaab9ae479e9c57c31ee34837d185c630a4b2e80",
+      "sha256": "573afc6b27f3a923b4db8f80159721737916d4895ff79b003833946269c4b195",
       "executable": false
     },
     "tests/journeys/recipient-template-actions.mjs": {
@@ -6149,11 +6149,11 @@
       "executable": false
     },
     "tests/journeys/sms.mjs": {
-      "sha256": "d54fd4aecc2e3273b4b4e54d8748edd66e38ce52ebeb8a03fc00b75282bd21b7",
+      "sha256": "0fc95c1e6450fd0c1e48246874f4c69bcb98cc284a48cb513a910fb634f41081",
       "executable": false
     },
     "tests/journeys/template-composition.mjs": {
-      "sha256": "6877056d1590713c6b02477be54de28a2100b206afc56c259de64c2fb1c60ef1",
+      "sha256": "53aff834e96c54d69b4cc1f631a8f832db591471bbeb5bcc065946aa77a8a9da",
       "executable": false
     },
     "tests/journeys/template-release.mjs": {
@@ -6162,6 +6162,10 @@
     },
     "tests/journeys/worker.mjs": {
       "sha256": "abc88659db2dd93aba7a8f3621470b932da7ae780fd2a589af1d143451367d18",
+      "executable": false
+    },
+    "tests/mail-subjects.mjs": {
+      "sha256": "a26c2965efff65e446b7fe61fe409e0d80a72f0efa4672d7b24bfa17b346635f",
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {
@@ -6229,7 +6233,7 @@
       "executable": false
     },
     "tests/supplements.test.mjs": {
-      "sha256": "6d755adbf69cfba5f2a11ac08abd4d4f421f71881904597ac32958fcb5ebc6e2",
+      "sha256": "1d99477f364aae363d82874642c3f00feb8cd9e3357e5e7a5ac63d77d9535501",
       "executable": false
     },
     "tests/template-maintenance.test.mjs": {
@@ -6237,11 +6241,11 @@
       "executable": false
     },
     "tests/test-mode.test.mjs": {
-      "sha256": "ee6d9f6faf0a43386d9a389f27ce776de0bd9e6e0446fb6a394eddf8982c623b",
+      "sha256": "6d8d40645fad3df93ff6c4fd060f4e1cfc661312b08c65297ed578d0a2d08eda",
       "executable": false
     },
     "tests/web-forms.test.mjs": {
-      "sha256": "890ab2bf837876aa49e66eb6372ad595758eb6264eb55b5ee02beb683e160969",
+      "sha256": "c8444d1fde309c3c18f26370902e01858e953ed408fddfba945c0c539b5113d8",
       "executable": false
     },
     "tests/worker-port.mjs": {

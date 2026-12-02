@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from '../mail-subjects.mjs'
 import assert from 'node:assert/strict'
 import {expect} from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
@@ -148,7 +149,7 @@ export async function usageJourney(){
    const extra=(await app.command('envelope.prepare',{title:'Blocked paid code',filename:'usage.pdf',pdfBase64,signers:[{name:'Blocked client',email:'blocked@harbour.example',sms:true,phone:'+12025550103'}],fields:[{id:'signature',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.5,width:.4,height:.07}]})).id
    await app.command('envelope.approve',{id:extra,eligible:true});const blocked='/api'+new URL(app.mail('blocked@harbour.example','Please sign:').text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname
    await app.call(blocked+'/code',{body:{},status:409});assert.equal(app.smsMessages().length,5)
-   await app.call(paths[5]+'/code',{body:{}});const code=app.mail(`usage-${width}-5@harbour.example`,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0]
+   await app.call(paths[5]+'/code',{body:{}});const code=app.mail(`usage-${width}-5@harbour.example`,verificationCodeSubject).text.match(/\b\d{6}\b/)[0]
    const verified=await app.call(paths[5]+'/verify',{body:{code}});assert.ok(verified.cookie)
    await app.call('/api/inkwell/commands',{cookie:app.owner,body:{command:'envelope.resend',input:{id:envelopeIds[0],signer:0,channel:'sms'},commandId:crypto.randomUUID()},status:409})
    await page.goto(app.origin+'/app')

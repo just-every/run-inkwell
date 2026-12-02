@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from '../mail-subjects.mjs'
 // COMPLY-002: an administrator enables the profile and reviews members in the built Settings screen.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -97,7 +98,7 @@ try {
     const signingContext=await app.browser.newContext({viewport:{width,height}}),signer=await signingContext.newPage()
     const invitation=app.mail(email,'Please sign:'),link=invitation.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]
     await signer.goto(link);await activate(signer,signer.getByRole('button',{name:'Email me a code',exact:true}))
-    await tab(signer,signer.getByLabel('Email verification code',{exact:true}));await signer.keyboard.type(app.mail(email,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0])
+    await tab(signer,signer.getByLabel('Email verification code',{exact:true}));await signer.keyboard.type(app.mail(email,verificationCodeSubject).text.match(/\b\d{6}\b/)[0])
     await activate(signer,signer.getByRole('button',{name:'Verify code',exact:true}))
     await tab(signer,signer.getByRole('checkbox',{name:/I have read the electronic record/}));await signer.keyboard.press('Space');await activate(signer,signer.getByRole('button',{name:'Agree and continue',exact:true}))
     await tab(signer,signer.getByRole('textbox',{name:'Qualification signature Page 1 · signature',exact:true}));await signer.keyboard.type('Morgan River')
