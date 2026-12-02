@@ -138,3 +138,4 @@ try{
 }catch(error){await screenshots(app.browser,'inkwell-hubspot-failure');throw error}finally{await app.close()}
 
 await salesforceJourney()
+await import('./hubspot-bounce.mjs')

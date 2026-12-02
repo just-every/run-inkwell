@@ -24,7 +24,6 @@ export const journeyGroups = [[
  "tests/journeys/accessible-signing.mjs",
  "tests/journeys/mobile-sending.mjs",
  "tests/journeys/hubspot.mjs",
- "tests/journeys/hubspot-bounce.mjs",
  "tests/journeys/template-release.mjs",
  "tests/journeys/provider-auth.mjs",
  "tests/journeys/word-upload.mjs",

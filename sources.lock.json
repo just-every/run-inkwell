@@ -6490,7 +6490,7 @@
       "executable": false
     },
     "tests/journeys/hubspot.mjs": {
-      "sha256": "5459931bedbba071ed9689e15956ec1e3a896d983035c9f660cb7e0bcc195b5d",
+      "sha256": "cc28ef74037b988ad5493a8f072034255e7b895e0f5ea8cd8055233e5d621995",
       "executable": false
     },
     "tests/journeys/import-retention.mjs": {
@@ -6566,7 +6566,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "1e5a86e814c606000281abd67fe2252d3c57bbc527d2850fbbcc8c6e5fefae7d",
+      "sha256": "d57b2721ee34845e3869cc3ca846419e1fa8fceaa5f923b4bd96251d840ae99f",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
