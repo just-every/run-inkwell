@@ -78,6 +78,8 @@ test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in orde
     // Bind the test Business identity to the real native member. Record grants below go through the app.
     await app.db.prepare("INSERT INTO bs_team (email,operator_id,invite,state,business_id,business_role) VALUES (?,?,1,'active',?,'member')")
       .bind(person.email, operatorId, person.sub).run()
+    // A configured Business: Base admits Business calls only while a settings row says it is not stopped.
+    await app.db.prepare('INSERT INTO bs_settings (singleton) VALUES (1)').run()
     const credentials = fixture.credentials(app, person)
     const policy = await policyEnvelope(credentials, autonomousPolicy())
     await app.post('/api/rer/agent-policy', { policy: policy.policy }, '')

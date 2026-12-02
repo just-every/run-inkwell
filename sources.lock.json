@@ -6238,7 +6238,7 @@
       "executable": false
     },
     "tests/agent-events.test.mjs": {
-      "sha256": "e9446d5c98585b3fd3da8d0268085e3af1cef9567f6125efe158aa62c63b5875",
+      "sha256": "6047edc128d5620de0927cbb700b6b1c5b135b832b1c1369dbbb64493172421d",
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
