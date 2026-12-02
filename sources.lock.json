@@ -6081,7 +6081,7 @@
       "executable": false
     },
     "tests/journeys/hubspot-bounce.mjs": {
-      "sha256": "da22f1217435688db2d473c40253cba9a12ebebb89cefacb445002e789733c24",
+      "sha256": "7eea100b88c9b9372e258a4128ca02fce8831e509bf138ec9bf5bb3f659ef023",
       "executable": false
     },
     "tests/journeys/hubspot.mjs": {
