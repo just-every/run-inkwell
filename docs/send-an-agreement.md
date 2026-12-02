@@ -71,7 +71,7 @@ opened with `RER_OPEN`. Read the invitation, follow its link, then request the
 verification code and return to the outbox to read it. Both messages stay in the
 local outbox.
 
-When mail is off or no provider is configured, the agreement detail page shows the owner a
+In a hosted demo or an installation with mail turned off or unconfigured, the agreement detail page shows the owner a
 recipient-bound private signing link once, with **Copy link**, and a sender-provided
 six-digit verification code valid for 10 minutes. Copy the link and code and share both
 privately with that recipient. The link expires with the agreement (see [Expiry and extensions](#expiry-and-extensions));

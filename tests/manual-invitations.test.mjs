@@ -6,8 +6,14 @@ import { harness } from './harness.mjs'
 
 for (const mailProvider of ['development', 'none']) {
  test(`suppressed mail (${mailProvider === 'development' ? 'hosted demo' : 'none'}) supports private ordered signing and revocation`, async () => {
-  const h = await harness(mailProvider === 'development' ? { mailProvider, local: false, bindings: { RER_DEMO: '1' } } : { mailProvider })
+  const key = randomBytes(32).toString('base64url')
+  const hostedDemo = mailProvider === 'development'
+  const h = await harness({
+   mailProvider, local: !hostedDemo,
+   bindings: { RER_DEV_KEY: key, ...(hostedDemo ? { RER_DEMO: '1' } : {}) },
+  })
   try {
+   assert.equal((await h.send('/__dev/outbox', undefined, h.owner, { 'x-rer-dev-key': key })).status, 404)
    if (mailProvider === 'none') {
     // Seed the grant that rer signin writes through the deploy account's D1 API.
     const token = randomBytes(32).toString('base64url')
@@ -80,6 +86,7 @@ for (const mailProvider of ['development', 'none']) {
     assert.ok(!plainCode.test(persisted),'raw codes are never persisted')
    }
    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM iw_mail').first()).n,0,'suppressed mail is never captured')
+   assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM rer_mail_development_outbox').first()).n, 0)
    assert.equal(h.sent(), 0)
   } finally { await h.close() }
  })

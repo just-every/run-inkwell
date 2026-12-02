@@ -305,7 +305,7 @@
       "executable": false
     },
     "docs/send-an-agreement.md": {
-      "sha256": "4f15b41f4623a445c474f68a0509c376ccb65189100130cf41104c56d0025c46",
+      "sha256": "12777eefd0c027ce979a677fd0d4ebf450656975a5d4eb41453bb8f5d290e856",
       "executable": false
     },
     "docs/send-policies.md": {
@@ -2729,7 +2729,7 @@
       "executable": false
     },
     "src/mail.server.mjs": {
-      "sha256": "ee81d19131ec6fcbf6aa9f7bbba63b612315154e4d9d9afdd6dbc06a2210e103",
+      "sha256": "ced6f630fc3bb36a17093c99f0e67a10809e8cbbddb2a2761a63efe21d3b3a89",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5917,7 +5917,7 @@
       "executable": false
     },
     "tests/development-outbox.test.mjs": {
-      "sha256": "db43ab20332f47d1627f700c20c4b0a9764b0494c45f7da8993d386cee4c69fa",
+      "sha256": "67b2d6460a7a7fbc909eae39d07eb7e0e54f8368d99c127225b2ebb305c61fff",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
@@ -6169,7 +6169,7 @@
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {
-      "sha256": "2b65c578b9296d8e5dda041f64399efd815aa76406993c70198c23f6cf51f884",
+      "sha256": "6d19fb851e2f4544da233f18beea09217b3fb66c64ff372c8479d17603f70102",
       "executable": false
     },
     "tests/microsoft-edge.mjs": {

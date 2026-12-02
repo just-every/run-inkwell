@@ -34,6 +34,9 @@ for (const demo of [false, true]) {
    const { result } = await h.command('envelope.approve', { id, eligible: true })
    assert.equal(result.status, 'awaiting_signature')
    assert.equal(result.invitations, undefined)
+   assert.equal((await h.send(outbox)).status, 404)
+   const otherKey = randomBytes(32).toString('base64url')
+   assert.equal((await h.send(outbox, undefined, '', { 'x-rer-dev-key': otherKey })).status, 404)
    assert.equal((await h.send(outbox, undefined, h.owner)).status, 404)
    assert.equal((await h.send(outbox, undefined, gate, { 'sec-fetch-site': 'cross-site' })).status, 404)
 

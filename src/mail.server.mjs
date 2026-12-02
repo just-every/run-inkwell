@@ -19,9 +19,11 @@ export function operatorMail(env) {
    return { status: 'development', provider: 'development', providerMessageId: null }
   } }
  }
- return env.MAIL_PROVIDER === 'development'
-  ? env.RER_DEMO === '1' ? createMailSender({ provider: 'development', mode: 'development' }) : undefined
-  : env.MAIL_PROVIDER ? createMailSender({ provider: env.MAIL_PROVIDER, mode: 'production', apiKey: env.MAIL_API_KEY, ...(env.MAIL_PROVIDER === 'rer' ? { relayUrl: env.MAIL_RELAY_URL } : {}), ...(env.MAIL_PROVIDER === 'cloudflare' ? { accountId: env.MAIL_ACCOUNT_ID } : {}) }) : undefined
+ if (env.MAIL_PROVIDER === 'development') {
+  return env.RER_DEMO === '1' ? createMailSender({ provider: 'development', mode: 'development' }) : undefined
+ }
+ if (!env.MAIL_PROVIDER) return undefined
+ return createMailSender({ provider: env.MAIL_PROVIDER, mode: 'production', apiKey: env.MAIL_API_KEY, ...(env.MAIL_PROVIDER === 'rer' ? { relayUrl: env.MAIL_RELAY_URL } : {}), ...(env.MAIL_PROVIDER === 'cloudflare' ? { accountId: env.MAIL_ACCOUNT_ID } : {}) })
 }
 
 export async function developmentOutboxResponse(request, env) {
@@ -35,9 +37,7 @@ export async function developmentOutboxResponse(request, env) {
  const articles = messages.map(({ message }) => {
   const body = (message.text ?? '').split('\n').map(line => {
    const text = escapeHtml(line)
-   const url = URL.canParse(line) ? new URL(line) : null
-   return url?.origin === env.AUTH_ORIGIN && !url.username && !url.password
-    ? `<a href="${escapeHtml(url.href)}">${text}</a>` : text
+   return line.startsWith(env.AUTH_ORIGIN + '/') ? `<a href="${text}">${text}</a>` : text
   }).join('<br>')
   return `<article><h2>${escapeHtml(message.subject)}</h2><p>To ${escapeHtml(message.to.join(', '))}</p><p>${body}</p></article>`
  }).join('')
