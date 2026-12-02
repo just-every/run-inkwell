@@ -361,7 +361,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3649f3461fbf1bc3cb2ca5362683739f17411a9414822ae4e7847bbdd7618794",
+      "sha256": "b162c61178a1202e6401d7691a85b768d4914e2d3066856fe2064e9c90baa8ed",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -718,6 +718,10 @@
     },
     "migrations/core/0089_agent_door_relay.sql": {
       "sha256": "f1f71e19f41b760537a112ea8c42f740edd915c8644df8428ebec13fad22bd8e",
+      "executable": false
+    },
+    "migrations/core/0090_hubspot_contact_observed.sql": {
+      "sha256": "c47b68aa5dd78bc7566a9397f5093c8f485af485b2d57dc6591a032f2b4a1e5e",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2149,7 +2153,7 @@
       "executable": false
     },
     "src/inkwell/followup-engine.ts": {
-      "sha256": "ef5f9e2275b7605dd0f35652a489766440aca6d2e90bd9d2fb0d61d2b3b4fbd3",
+      "sha256": "ae8b8ce634929611713b827f5831b89da401f5cfb4cab2474fb74f695c12c3df",
       "executable": false
     },
     "src/inkwell/followup-inbound-types.ts": {
@@ -2205,7 +2209,7 @@
       "executable": false
     },
     "src/inkwell/hubspot-envelope.ts": {
-      "sha256": "5d8cb51cc74fd72d0acbe092758d7b2f2aa0a1de3e3187afbd764f445a09c1fc",
+      "sha256": "c9128af4c391288d6304ea3abf3beff8fd7ffb469f5ba0c1e2af52d92e14f5d9",
       "executable": false
     },
     "src/inkwell/hubspot-provider.ts": {
@@ -2217,7 +2221,7 @@
       "executable": false
     },
     "src/inkwell/hubspot-sync-page.ts": {
-      "sha256": "b9b98c833aee18054503cb21061654b9eb2d5fd6db684acc2fab416659255bbc",
+      "sha256": "ebba6016e6321d075e68046bd99db34aaa0ebbe29f7c22cf4cdebfbd77becb68",
       "executable": false
     },
     "src/inkwell/hubspot-sync.ts": {
@@ -5597,7 +5601,7 @@
       "executable": false
     },
     "src/ui/envelope-detail.tsx": {
-      "sha256": "7ddbeb52f8fc7949566f42f0d919c4899f8c4a402898d6b71fa6f012dc50ceaf",
+      "sha256": "6464397d3436337a42da1a3e40880ba90199f5937201cfe4082ef744b78c1571",
       "executable": false
     },
     "src/ui/envelope-folders.tsx": {
@@ -5657,7 +5661,7 @@
       "executable": false
     },
     "src/ui/followup.tsx": {
-      "sha256": "b443ff538f60c0cb4fc37ec0acb3364a7ccbe977e249b3ca9696535e74ccbef5",
+      "sha256": "0f21340a1030877107a163c817a453ee533f70f470b2ef0d69ed794df471dee0",
       "executable": false
     },
     "src/ui/freeform-editor.tsx": {
@@ -5677,7 +5681,7 @@
       "executable": false
     },
     "src/ui/hubspot-launch.tsx": {
-      "sha256": "a660d4c776075f871cd38bf7898bc7f76c4ce8bd5374bb78b6b3826df2065b01",
+      "sha256": "e79992a3219bba79b7da975a4d82600d0d85b58d0465dc677615de77c1952387",
       "executable": false
     },
     "src/ui/hubspot-sync.tsx": {
@@ -6076,6 +6080,10 @@
       "sha256": "2fd09bd4172622c452027518fea6f49993948fb0688270e127bfecf2d6436ed5",
       "executable": false
     },
+    "tests/journeys/hubspot-bounce.mjs": {
+      "sha256": "da22f1217435688db2d473c40253cba9a12ebebb89cefacb445002e789733c24",
+      "executable": false
+    },
     "tests/journeys/hubspot.mjs": {
       "sha256": "5459931bedbba071ed9689e15956ec1e3a896d983035c9f660cb7e0bcc195b5d",
       "executable": false
@@ -6137,7 +6145,7 @@
       "executable": false
     },
     "tests/journeys/run.mjs": {
-      "sha256": "5536379286ca89c872b8278e5a1f567d95226ae150981a339d62711ebdc772ae",
+      "sha256": "6a368288d94f863ab735313b7632d8227f1b110f2183ccf992d207e1aafea873",
       "executable": false
     },
     "tests/journeys/salesforce.mjs": {
