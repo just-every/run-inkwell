@@ -6,8 +6,8 @@ import { startInkwellWithMail } from './mail-worker.mjs'
 
 const accountId = '7249'
 const edge = hubspotEdge()
-const typo = 'mellis@brightwatermed.co'
-const corrected = 'mellis@brightwatermed.com'
+const typo = 'mellis@brightwatermed.test'
+const corrected = 'mellis@brightwatermed.example'
 const unrelated = 'mellis@harbour.example'
 edge.contacts.set('101', { firstname: 'Mark', lastname: 'Ellis', email: typo, company: 'Brightwater Medical' })
 edge.contacts.set('102', { firstname: 'Mark', lastname: 'Ellis', email: unrelated, company: 'Harbour Studio' })
@@ -43,7 +43,7 @@ try {
   await sync()
   await prepare((await template('Harbour agreement', ['Client'])).id, '902', '102')
   const title = 'Brightwater service agreement'
-  const amy = { name: 'Amy Chen', email: 'achen@brightwatermed.com' }
+  const amy = { name: 'Amy Chen', email: 'achen@brightwatermed.example' }
   const { id } = await prepare((await template(title, ['Medical director', 'Client'])).id, '901', '101',
     [amy, { name: 'Mark Ellis', email: typo }])
   const envelope = async () => (await app.call('/api/inkwell/envelopes/' + id, { cookie: app.owner })).value.envelope
