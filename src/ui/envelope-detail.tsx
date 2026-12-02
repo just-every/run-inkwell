@@ -4,7 +4,7 @@ import { TooltipButton } from './tooltip-button'
 import { Part11Profile } from './part11'
 import { Comments } from './comments'
 import { EnvelopeSupplements } from './supplements'
-import { EnvelopeFollowup } from './followup'
+import { EnvelopeFollowup, useEnvelopeFollowup } from './followup'
 import { displayFieldValue, displayReferencedValue } from '../inkwell/business-fields'
 import { HostSigning } from './host-signing'
 import { RoutingPreview, routingRuleText } from './routing-rules'
@@ -73,6 +73,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const base = `/api/inkwell/envelopes/${encodeURIComponent(envelope.id)}`
   // ADMIN-001: the server says whether this person may change this envelope (theirs, shared to edit, or any for admins).
   const mayEdit = envelope.access === 'edit'
+  const followup = useEnvelopeFollowup(envelope, mayEdit)
   const finished = ['completed', 'declined', 'voided', 'expired', 'imported'].includes(envelope.status)
   const copyable = ['awaiting_signature', 'completed', 'declined', 'voided', 'expired'].includes(envelope.status) && mayEdit
   const turn = envelope.status === 'awaiting_signature' ? currentSigners(envelope) : []
@@ -89,8 +90,6 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
   const [reminded, setReminded] = useState<string[]>()
   // DELIV-005: resend the invitation to a recipient whose turn it is, on the same link or a new one.
   const [resent, setResent] = useState<string>()
-  // DELIV-002: the corrected address typed for each bounced recipient.
-  const [corrections, setCorrections] = useState<Record<number, string>>({})
   const state = pill(envelope, actor), { name, detail } = titleParts(envelope.title)
   const me = (email: string) => email.toLowerCase() === actor.email.toLowerCase()
   // ROUTE-004: a draft waiting for internal approval is not approved again by its sender.
@@ -121,13 +120,20 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
       <div><strong>{signer.name}</strong><span className="iw-signer-email">{signer.group ? `Signing group: ${signer.group.members.map(m => `${m.name} <${m.email}>`).join(', ')}` : signer.email}{signer.accessCode ? ' · access code' : ''}{signer.inPerson ? ' · in person' : ''}</span><small>{recipientStatus(signer, turn.includes(index), me(signer.email), envelope.status === 'declined')}</small>{signer.role && signer.role !== 'signer' && <small>{signer.role === 'approver' ? 'Approver' : signer.role === 'form_filler' ? 'Form filler' : signer.role==='specify_recipients'?'Naming agent':signer.role==='editor'?'Editor':signer.role==='needs_to_view'?'Needs to view':signer.role==='certified_delivery'?'Certified delivery':`Witness for ${envelope.signers[signer.witnessFor ?? -1]?.name ?? 'their signer'}`}</small>}{signer.witnesses && <small>Witnesses: {signer.witnesses.minimum} required, up to {signer.witnesses.maximum}</small>}
         {signer.includeWhen && <small>{routingRuleText(signer.includeWhen, envelope.fields)}{signer.routeResult?.value !== undefined ? ` · source answer: ${displayReferencedValue(envelope.fields, signer.includeWhen.field, signer.routeResult.value)}` : ''}</small>}
         {signer.routeResult?.state !== 'skipped' && signer.routeResult?.state !== 'unresolved' && timeline(index)?.waitingOn && <small>Waiting on: {timeline(index)!.waitingOn}</small>}
-        {signer.routeResult?.state !== 'skipped' && timeline(index)?.bounced && mayEdit && <form className="iw-stack iw-callout" onSubmit={event => { event.preventDefault(); void action.run(async () => { await command('envelope.correct_bounced', { id: envelope.id, signer: index, email: corrections[index] ?? '' }); setCorrections(current => ({ ...current, [index]: '' })); await refresh() }) }}><label>Corrected email for {signer.name}<input id={`corrected-email-${envelope.id}-${index}`} type="email" required value={corrections[index] ?? ''} onChange={event => { const value = event.target.value; setCorrections(current => ({ ...current, [index]: value })) }} /></label><button className="iw-primary iw-fit" disabled={action.busy}>Correct and resend</button></form>}
+        {signer.routeResult?.state !== 'skipped' && timeline(index)?.bounced && mayEdit && <BounceCorrection
+          key={signer.email} id={envelope.id} signer={index} name={signer.name}
+          proposal={followup.data?.states.find(state => state.signer === index)?.proposal}
+          busy={action.busy} submit={email => action.run(async () => {
+            await command('envelope.correct_bounced', { id: envelope.id, signer: index, email })
+            await refresh()
+          })}
+        />}
         {timeline(index)?.steps.length ? <ul className="iw-timeline" aria-label={`${signer.name} timeline`}>{timeline(index)!.steps.map(step => <li key={step.step + step.at}><strong>{signer.role === 'witness' && signer.declinedAt && step.step === 'removed' ? 'Witness invitation retired after decline' : steps[step.step] ?? step.step}</strong> <time dateTime={step.at}>{zonedAndUtc(step.at, envelope.timeZone ?? 'America/New_York')}</time>{step.detail && step.step !== 'sent' ? ` · ${step.detail}` : ''}</li>)}</ul> : null}</div>
     </li>)}</ol>
     {(remindable || correctable) && <div className="iw-actions">{remindable && <button disabled={action.busy} onClick={() => void action.run(async () => { const result = await command<{ reminded: string[] }>('envelope.remind', { id: envelope.id }); setReminded(result.reminded); await refresh() })}>{action.busy ? 'Sending…' : 'Remind'}</button>}{resendable.flatMap(index => [false, true].map(newLink => <button key={`${index}-${newLink}`} disabled={action.busy} onClick={() => void action.run(async () => { const result = await command<{ email: string; newLink: boolean; reason?: string }>('envelope.resend', { id: envelope.id, signer: index, ...(newLink ? { newLink } : {}) }); setResent(result.reason ?? `Invitation resent to ${result.email}${result.newLink ? ' with a new link; the previous link no longer works' : ' with the same link'}`); await refresh() })}>{newLink ? 'Resend with a new link' : 'Resend'}{resendable.length > 1 ? ` to ${envelope.signers[index].name}` : ''}</button>))}{resendable.filter(index=>envelope.signers[index].phone&&!envelope.signers[index].group).flatMap(index=>[false,true].map(newLink=><button key={`sms-${index}-${newLink}`} disabled={action.busy} onClick={()=>void action.run(async()=>{await command('envelope.resend',{id:envelope.id,signer:index,channel:'sms',...(newLink?{newLink:true}:{})});setResent(`SMS invitation resent to ${envelope.signers[index].name}${newLink?'; the previous link no longer works':''}`);await refresh()})}>{newLink?'Resend by SMS with a new link':'Resend by SMS'}{resendable.length>1?` to ${envelope.signers[index].name}`:''}</button>))}{correctable && <button disabled={action.busy} onClick={() => onCorrect(envelope)}>Correct…</button>}{reminded && <span role="status">Reminder sent to {reminded.join(', ')}</span>}{resent && <span role="status">{resent}</span>}</div>}
     {envelope.copies?.length ? <><h3>Receive a copy</h3><ul className="iw-signers">{envelope.copies.map(copy => <li key={copy.email}><span className="iw-order" aria-hidden="true">{envelope.status === 'completed' && copy.routeResult?.state !== 'skipped' ? <Check /> : '·'}</span><div><strong>{copy.name}</strong><span className="iw-signer-email">{copy.email}</span><small>{copy.routeResult?.state === 'skipped' ? 'Skipped by routing condition: no completed copy' : envelope.status !== 'completed' ? copy.includeWhen ? 'Gets the completed copy if its rule holds at completion' : 'Gets the completed copy when every recipient has finished' : `${copy.routeResult?.state === 'unresolved' ? 'Routing rule unresolved at completion · ' : copy.routeResult?.state === 'included' ? 'Included by routing condition · ' : ''}${queued(copy.email) ? 'Completed copy queued for email' : 'No copy emailed: mail was not set up'}`}</small>{copy.includeWhen && <small>{routingRuleText(copy.includeWhen, envelope.fields)}{copy.routeResult?.value !== undefined ? ` · source answer: ${displayReferencedValue(envelope.fields, copy.includeWhen.field, copy.routeResult.value)}` : ''}</small>}</div></li>)}</ul></> : null}
 
-    <EnvelopeFollowup key={envelope.id} envelope={envelope} editable={mayEdit} refresh={refresh} />
+    <EnvelopeFollowup followup={followup} key={envelope.id} envelope={envelope} editable={mayEdit} refresh={refresh} />
     <InternalApprovalStatus envelope={envelope} refresh={refresh} />
     {deciding && <div className="iw-decision">
       <div className="iw-alert"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>{preparedByAgent(envelope) ? `Prepared by the ${branding.name} agent.` : 'Prepared and saved.'}</strong><p>Nothing is sent until a person approves it.</p></div></div>
@@ -180,4 +186,19 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     </div>}
     {signingHere && <div className="iw-detail-foot"><div className="iw-decision-actions"><button className="iw-primary" disabled={action.busy} onClick={() => void action.run(async () => { const { signing } = await command<OwnSigningResult>('envelope.open_signing', { id: envelope.id }); window.location.assign(signing.url) })}>{action.busy ? 'Opening…' : ownAction}</button></div></div>}
   </section>
+}
+
+function BounceCorrection({ id, signer, name, proposal, busy, submit }: {
+  id: string; signer: number; name: string; proposal?: { email: string; source: string }
+  busy: boolean; submit: (email: string) => Promise<void>
+}) {
+  const [edited, setEdited] = useState<string>()
+  const email = edited ?? proposal?.email ?? ''
+  const inputId = `corrected-email-${id}-${signer}`
+  return <form className="iw-stack iw-callout" onSubmit={event => { event.preventDefault(); void submit(email) }}>
+    {proposal && <small id={inputId + '-source'}>Suggested by {proposal.source}: {proposal.email}</small>}
+    <label>Corrected email for {name}<input id={inputId} type="email" required value={email}
+      aria-describedby={proposal ? inputId + '-source' : undefined} onChange={event => setEdited(event.target.value)} /></label>
+    <button className="iw-primary iw-fit" disabled={busy}>Correct and resend</button>
+  </form>
 }

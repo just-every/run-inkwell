@@ -1,8 +1,8 @@
 import branding from '../branding.json'
 import { smsWrite, dispatchSms, smsReady } from './sms'
 import { smsReplyCapability } from './sms-replies'
-import { followupPlace, followupRecipient, currentFollowupRecipients } from './followup-recipients'
-import { appendEvent, currentSigners, identityEvents, now, id, type Envelope, type Env } from './model'
+import { followupPlace, currentFollowupRecipients, type FollowupRecipient } from './followup-recipients'
+import { appendEvent, identityEvents, now, id, type Envelope, type Env } from './model'
 import { commitEnvelope } from './storage'
 import { followupGrant, followupState, grantGuard, liveGrant, stateWrite, recordGrantState } from './followup-store'
 import type { FollowupGrant, FollowupState } from './followup-types'
@@ -32,6 +32,35 @@ export async function chaseStalled(env:Env,at:number) {
  const rows=(await env.DB.prepare("SELECT e.data FROM iw_envelopes e WHERE json_extract(e.data,'$.status')='awaiting_signature' AND json_extract(e.data,'$.scheduled') IS NULL AND json_extract(e.data,'$.expiresAt')>? AND EXISTS(SELECT 1 FROM iw_followup_grants g WHERE g.envelope_id=e.id AND g.state IN ('active','suspended'))").bind(new Date(at).toISOString()).all<{data:string}>()).results
  for(const row of rows){const e:Envelope=JSON.parse(row.data),g=await followupGrant(env,e.id);if(!g)continue;if(g.state!=='active'){await recordGrantState(env,e,g);continue}if(!await liveGrant(env,e,g)){await env.DB.prepare("UPDATE iw_followup_grants SET state='suspended' WHERE envelope_id=? AND version=? AND state='active'").bind(e.id,g.version).run();await recordGrantState(env,e,{...g,state:'suspended'});continue}await chaseEnvelope(env,e,g,at)}
 }
+async function bounceProposal(env: Env, envelope: Envelope, person: FollowupRecipient) {
+ if (envelope.events.some(event => event.action === 'hubspot.record_prepared')) {
+  // A HubSpot envelope must use its selected account and contact, even when the
+  // shared book contains only one other contact with the recipient's name.
+  const contact = await env.DB.prepare(`
+   SELECT s.record_id, s.email, json_extract(s.contact_json, '$.name') AS name,
+          json_type(e.scope, '$.recipientEmail') AS binding, json_extract(e.scope, '$.recipientEmail') AS recipient
+   FROM iw_hubspot_envelopes e
+   JOIN iw_hubspot_sources s ON s.account_id=e.account_id AND s.record_id=json_extract(e.scope, '$.contactId')
+   JOIN iw_contacts c ON c.email=s.email
+   WHERE e.envelope_id=? AND s.email<>? AND s.email=json_extract(s.contact_json, '$.email')
+     AND (s.synced_at >= e.authorized_at OR s.email=json_extract(e.scope, '$.contactEmail'))
+     AND NOT EXISTS (SELECT 1 FROM iw_hubspot_conflicts f WHERE f.account_id=s.account_id AND f.record_id=s.record_id AND f.status='open')
+  `).bind(envelope.id, person.email).first<{ record_id: string; email: string; name: string; binding: string | null; recipient: string | null }>()
+  if (!contact || person.member !== undefined || envelope.signers.some(signer => signer.email === contact.email)) return
+  if (contact.binding) {
+   if (contact.recipient !== person.email) return
+  } else {
+   // Older bindings held the selected contact ID but no recipient email.
+   const prepared = envelope.events.find(event => event.action === 'envelope.prepared')?.detail.orderedSigners as Envelope['signers'] | undefined
+   const matches = prepared?.filter(signer => signer.name.toLowerCase() === contact.name.toLowerCase())
+   if (matches?.length !== 1 || matches[0].email !== person.email) return
+  }
+  return { email: contact.email, source: `HubSpot contact ${contact.record_id}` }
+ }
+ const sources = (await env.DB.prepare('SELECT email FROM iw_contacts WHERE lower(name)=lower(?) AND lower(email)!=lower(?) LIMIT 2')
+  .bind(person.name, person.email).all<{email: string}>()).results
+ if (sources.length === 1) return { email: sources[0].email, source: 'ROUTE-008 contact book: exact recipient name' }
+}
 async function chaseEnvelope(env:Env,before:Envelope,g:FollowupGrant,at:number) {
  const after=structuredClone(before),states:FollowupState[]=[],writes:D1PreparedStatement[]=[],passAt=new Date(at).toISOString(),today=localDate(at)
  const messages=await envelopeMessages(env,before.id)
@@ -42,8 +71,9 @@ async function chaseEnvelope(env:Env,before:Envelope,g:FollowupGrant,at:number) 
   const tell=async(label:string)=>{if(s.notified!.includes(label))return;s.notified!.push(label);writes.push(...await followupAttentionWrites(env,before,g,i,label));await appendEvent(after,'followup.attention','inkwell-followup',{signer:i,cause:label,version:g.version,member:g.memberId},passAt)}
   if(bounced.includes(i)){
    s.cause='bad address';s.paused=true
-   const sources=(await env.DB.prepare('SELECT email FROM iw_contacts WHERE lower(name)=lower(?) AND lower(email)!=lower(?) ORDER BY email').bind(person.name,person.email).all<{email:string}>()).results
-   if(sources.length===1)s.proposal={email:sources[0].email,source:'ROUTE-008 contact book: exact recipient name'}
+   const proposal = await bounceProposal(env, before, person)
+   if (proposal) s.proposal = proposal
+   else if (!s.proposal?.source.startsWith('Recipient’s authenticated reply ')) delete s.proposal
    await tell(s.proposal?'corrected address proposed':'address needs correcting')
   }else if(contacts.length>=g.maxContacts){s.cause='contact limit';await tell('contact limit reached')}
   else if(s.paused){}
