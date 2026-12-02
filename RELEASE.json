@@ -1,7 +1,7 @@
 {
-  "version": "0.1.2",
-  "previousVersion": "0.1.1",
-  "publicReleaseNotes": "A Business relay's mail settings deploy: MAIL_FROM and MAIL_RELAY_URL are switchable settings, so MAIL_PROVIDER=rer binds the relay's sender and URL.",
+  "version": "0.1.3",
+  "previousVersion": "0.1.2",
+  "publicReleaseNotes": "rer 0.2.163: setup finishes inside an agent sandbox that refuses ps.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Use the declared setup manifest and packaging operations. Preserve the signatures project identity and applied migration bytes."

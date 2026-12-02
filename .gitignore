@@ -17,6 +17,7 @@ research/
 
 .rer/demo/
 .rer/demo-host/
+.rer-home/
 
 # Disposable delivery output
 rer-package/
