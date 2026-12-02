@@ -1,4 +1,5 @@
-import { downloadDocusignArtifact, verifyDocusignMetadata } from './docusign-evidence'
+import { verifyDocusignMetadata } from './archive-policy.mjs'
+import { downloadDocusignArtifact } from './docusign-evidence'
 import { envelopeUsageWrite } from './usage'
 import { policySendQuota } from './api-limits'
 import { noticeWrites } from './notices'

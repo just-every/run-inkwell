@@ -17,7 +17,7 @@ your existing read authorization and omit HTTP authorization headers.
 | --- | --- |
 | `format` | Use `docusign-esign-rest-v2.1`. |
 | `accountId` | The Docusign account GUID. |
-| `userPages` | Ordered [Users: list](https://developers.docusign.com/docs/esign-rest-api/reference/users/users/list/) responses, with each user's status and permission profile name. Fetch the user's detail separately if the listing omits the profile, and include that profile name in its row. |
+| `userPages` | Ordered [Users: list](https://developers.docusign.com/docs/esign-rest-api/reference/users/users/list/) responses with `additional_info=true` to collect each user's status and permission profile name. Fetch the user's detail separately if the listing omits the profile, and include that profile name in its row. |
 | `envelopePages` | [Envelopes: listStatusChanges](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/envelopes/liststatuschanges/) responses, including every page for each source search window. |
 | `deletedFolderPages` | Optional [Folders: listItems](https://developers.docusign.com/docs/esign-rest-api/reference/folders/folders/listitems/) responses for the source Deleted folder. Supply the responses holding the `envelopes` array. |
 | `byEnvelope` | Object keyed by `envelopeId`, holding the responses below. |
@@ -25,7 +25,7 @@ your existing read authorization and omit HTTP authorization headers.
 | Key under each envelope ID | Saved response |
 | --- | --- |
 | `envelope` | [Envelopes: get](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/envelopes/get/). |
-| `recipients` | [EnvelopeRecipients: list](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/enveloperecipients/list/). |
+| `recipients` | [EnvelopeRecipients: list](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/enveloperecipients/list/). Request `include_tabs=true` to retain the recipient tab data in this response. |
 | `documents` | [EnvelopeDocuments: list](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/envelopedocuments/list/). |
 | `pdfs` | Object keyed by document ID, with each [EnvelopeDocuments: get](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/envelopedocuments/get/) response body encoded as base64. Use the individual files and the separate `certificate` download for completed envelopes. |
 | `auditEvents` | [Envelopes: listAuditEvents](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/envelopes/listauditevents/). |
@@ -62,14 +62,18 @@ again to review the new result.
 - Active DS Senders become active Inkwell senders, and active DS Admins become
   active Inkwell admins. An existing active owner can match a DS Admin by email.
   Matching leaves the local name and role intact. Accounts with changed roles,
-  unsupported profiles, closed accounts and pending activations are reported.
+  unsupported profiles, restricted logins, conflicting directory entries, closed
+  accounts and pending activations are reported. A removed destination account
+  stays removed on replay. The receipt names unmapped user fields, including
+  source preferences.
   Workspace members use the installation's existing sign-in method. Docusign
   passwords, permissions beyond the two profile mappings, and identity links are
   installation-specific.
 - Completed, declined and voided agreements appear under **Envelopes → Imported**.
   Ownership maps to the active source sender by user ID and matching email.
   Owners and admins retain their normal Inkwell access. Senders see their own
-  records. Agreements with unmapped senders stay out. Historical recipients are
+  records. The importer checks account and envelope identifiers on the supplied responses.
+  Agreements with inconsistent provenance or unmapped senders stay out. Historical recipients are
   evidence. They receive no workspace membership or replacement signing link.
 - The record keeps its original subject, message, sender, status, timestamps,
   ordered recipient details, document listing, custom fields and audit events.
@@ -80,10 +84,13 @@ again to review the new result.
   historical signing evidence.
 - The receipt gives input, carried and reported-not-carried counts per entity
   and a source ID and reason for every skipped row. Common examples are duplicate
-  listings, deleted or still-live envelopes, documents without PDF bytes,
+  listings, deleted, purge-queued, purged or still-live envelopes, documents without PDF bytes,
   developer attachments without transferable access rules, or a parent envelope
   that could not move. Source signing links and access secrets are omitted and
-  appear as field names in the receipt notes when present. Recipients keep using
+  appear as field names in the receipt notes when present. Private developer
+  attachments are counted and excluded even when embedded in the envelope.
+  The receipt identifies optional response sets advertised by URI but missing
+  from the file. Their source counts are unknown. Recipients keep using
   Docusign for in-flight signing and historical customer portal access until the
   owner arranges cutover.
 - This door covers terminal envelope evidence and the active team. Live account

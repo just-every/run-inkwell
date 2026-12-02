@@ -265,7 +265,7 @@
       "executable": false
     },
     "docs/import-docusign.md": {
-      "sha256": "fef4ddfaccc1c91333fc368836174c1c4fd4ad26ecbe5ffb81831f83de3ccdcf",
+      "sha256": "53af5730447bc9c969cc2fd5ef2371c6e644338ac358e6ce147554a8f54cb6da",
       "executable": false
     },
     "docs/microsoft-365.md": {
@@ -1921,11 +1921,11 @@
       "executable": false
     },
     "src/inkwell/archive-policy.d.mts": {
-      "sha256": "9b9d84f649fc52fe899f4d11c7468b78e0d5671994d08c736fb5b737bc7c1c48",
+      "sha256": "62eea0e636fabf9697068ca546bc71a8ef20257df1a4d10a1b9d9a8cbf49c97f",
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "1dfacf278e66eb92c18b2ec3788f572b3a6347f860abc793c83169536104b186",
+      "sha256": "32a59b09032e73b382074c304413c440418cac1c6d62f057bf86c2175aa029ce",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -2077,15 +2077,15 @@
       "executable": false
     },
     "src/inkwell/docusign-evidence.ts": {
-      "sha256": "e1e347657be0a4b2ea382d841c3052c51f5be90264de6ff244fc824390f58c6e",
+      "sha256": "f074827df891f2b5b73a308551a7c09ffc5754debb630842f3f07fd6330d6755",
       "executable": false
     },
     "src/inkwell/docusign-import.ts": {
-      "sha256": "c676e236422225ae9ff80f3c386acaa4feccb6c29b98c152d5654b12c296702f",
+      "sha256": "82afd5ac977f45a01a499d37498fdd721bc21505202991868d7a97caff8ce2d1",
       "executable": false
     },
     "src/inkwell/docusign-source.ts": {
-      "sha256": "c5b0386f5b2614b6a4ee4fc8ddf3219614342a51d233ce5828ba60bb601c39cc",
+      "sha256": "a38e465f0d753da1e869717f818e72c0c2951176d234c67cd541313ddcca453b",
       "executable": false
     },
     "src/inkwell/door/index.ts": {
@@ -2141,7 +2141,7 @@
       "executable": false
     },
     "src/inkwell/envelopes.ts": {
-      "sha256": "e19759e035155977e7f3fba7e17dff774556bfcd87202e5e690ec4607035d2d6",
+      "sha256": "b0a5cd063d74747dd06bc8b252a6f6ebae1c6b03e7273c2e90597dadc19b0411",
       "executable": false
     },
     "src/inkwell/erasure.ts": {
@@ -5949,7 +5949,7 @@
       "executable": false
     },
     "tests/docusign-import.test.mjs": {
-      "sha256": "eece5dd382936c9e9fd431e01590b9a4a12db6dcb715aae51c28718bd2bb5a33",
+      "sha256": "2057e3db42a5d159ee3797c38a22691a96aedc9daae1f12a34c82a6d92f0b2c6",
       "executable": false
     },
     "tests/embedding-cases.mjs": {

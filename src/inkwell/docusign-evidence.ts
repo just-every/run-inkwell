@@ -1,5 +1,6 @@
 import { download, readBlob } from './blobs'
-import { canonical, insist, sha256, type Env, type Envelope } from './model'
+import { verifyDocusignMetadata } from './archive-policy.mjs'
+import { insist, type Env, type Envelope } from './model'
 
 type SourceObject = Record<string, unknown>
 export type DocusignEvidence = {
@@ -22,9 +23,4 @@ export async function downloadDocusignArtifact(env: Env, envelope: Envelope, kin
  const file = docusignArtifact(envelope, kind)
  insist(file, 'Provider artifact not found.', 404)
  return download(await readBlob(env.DB, envelope.id, kind, file.sha256), file.name)
-}
-
-export async function verifyDocusignMetadata(envelope: Envelope) {
- return envelope.events[0]?.action === 'envelope.imported' &&
-  envelope.events[0].detail.evidenceSha256 === await sha256(canonical(envelope.docusign))
 }
