@@ -1917,7 +1917,7 @@
       "executable": false
     },
     "src/inkwell/archive-policy.mjs": {
-      "sha256": "40f10c21984757e8f685083b8dc511340cc9cbf3da58dadf31449497f55fdbee",
+      "sha256": "3a06b6bcd371542adda55f04f363af6dc7792d7e42a4cea60167f59ce11a9eb4",
       "executable": false
     },
     "src/inkwell/archive-transfers.ts": {
@@ -5921,7 +5921,7 @@
       "executable": false
     },
     "tests/company-first-run.test.mjs": {
-      "sha256": "37e23bd29bfdf9a899fa934aa8df115b7e6579a381a34e59a07ea6588b6a8aeb",
+      "sha256": "542bcb0e6b6359f4f3a52c11017f3f3e28beb5a4d6768add850393171a395fc7",
       "executable": false
     },
     "tests/compliance.test.mjs": {
