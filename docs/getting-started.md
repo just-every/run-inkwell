@@ -33,10 +33,8 @@ shows **Sign in**.
 ## Signing in
 
 `rer dev` prints `RER_OPEN`, a private link that signs you in as the owner on this
-computer. Inkwell does not capture mail in a development outbox. When mail is suppressed
-locally or no provider is configured, the agreement detail page gives you a private
-signing link and verification code after approval; share both privately with the
-recipient. See [Send an agreement](/docs/send-an-agreement#approve-and-send).
+computer. Use that browser profile to open `/__dev/outbox` and read local signing
+invitations and verification codes. See [Send an agreement](/docs/send-an-agreement#approve-and-send).
 
 ## Stop and start again
 

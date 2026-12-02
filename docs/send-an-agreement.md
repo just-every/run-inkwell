@@ -66,8 +66,12 @@ The envelope is now `awaiting signature`. When a mail provider is configured, In
 emails the first recipient their private signing link. The recipient requests a verification
 code from the signing page. Each later recipient is invited automatically after the one before them signs.
 
-When mail is suppressed in development or no provider is configured, no email or
-development outbox message is created. The agreement detail page shows the owner a
+With `rer dev` or `rer demo`, open `/__dev/outbox` in the browser profile you
+opened with `RER_OPEN`. Read the invitation, follow its link, then request the
+verification code and return to the outbox to read it. Both messages stay in the
+local outbox.
+
+When mail is off or no provider is configured, the agreement detail page shows the owner a
 recipient-bound private signing link once, with **Copy link**, and a sender-provided
 six-digit verification code valid for 10 minutes. Copy the link and code and share both
 privately with that recipient. The link expires with the agreement (see [Expiry and extensions](#expiry-and-extensions));

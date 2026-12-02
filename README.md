@@ -25,10 +25,11 @@ owner; complete the setup page, then open the workspace. Do not share this URL.
 No external email is sent in local mode. Stop with `rer dev --stop` (or
 `npx --yes @runeditrun/rer@0.2.45 dev --stop`).
 
-For ordinary email-link sign-in, use `rer dev --login`, open the local outbox
-address it prints, and follow the newest sign-in message. Confirm the link.
-The outbox requires the local browser key granted by RER_OPEN; a public request
-cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-inkwell`, then from the checkout `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev`; use the same saved owner on setup reruns.
+Open `/__dev/outbox` in the browser profile you opened with `RER_OPEN` to read
+local signing links and verification codes. To install for a real owner, run
+`npx -y @runeditrun/rer install just-every/run-inkwell`, then from the checkout
+`rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev`. Use the same saved owner
+on setup reruns.
 
 ## Send an agreement
 

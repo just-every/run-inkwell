@@ -5,8 +5,8 @@ import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
 
 for (const mailProvider of ['development', 'none']) {
- test(`suppressed mail (${mailProvider}) supports private ordered signing and revocation`, async () => {
-  const h = await harness({ mailProvider })
+ test(`suppressed mail (${mailProvider === 'development' ? 'hosted demo' : 'none'}) supports private ordered signing and revocation`, async () => {
+  const h = await harness(mailProvider === 'development' ? { mailProvider, local: false, bindings: { RER_DEMO: '1' } } : { mailProvider })
   try {
    if (mailProvider === 'none') {
     // Seed the grant that rer signin writes through the deploy account's D1 API.

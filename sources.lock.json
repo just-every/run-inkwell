@@ -205,7 +205,7 @@
       "executable": false
     },
     "DEMO.md": {
-      "sha256": "0f3a2f2b3af2262afbeb4c10263b1a687820de85f5eb19048d37d194ec5dbd63",
+      "sha256": "1f3b4ae77f12fdf1753879280ea53d142faf5fc2ca5c3ac32e1f7cd4b11eda39",
       "executable": false
     },
     "deploy-demo.json": {
@@ -253,7 +253,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "59eec2dd88e2a376492d4aaba3b4b2c6a7570b31d63c36e57bc025cb3d804ba0",
+      "sha256": "1d70299d2eeb0de653679a0a017908ebfed863e1b0751ce9fcff639ca1fa6f4b",
       "executable": false
     },
     "docs/healthcare.md": {
@@ -305,7 +305,7 @@
       "executable": false
     },
     "docs/send-an-agreement.md": {
-      "sha256": "3fc0a4b10b924f1c5fc889164c5f1e5d0cfb37983dd24185d507de3692f5890e",
+      "sha256": "4f15b41f4623a445c474f68a0509c376ccb65189100130cf41104c56d0025c46",
       "executable": false
     },
     "docs/send-policies.md": {
@@ -893,7 +893,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6d7283ba51f879579904912fe74266c4e88725e3a4ed15b4c2408eea52217d95",
+      "sha256": "8cdef2661a5ea2468f8e4c4583d235e105a51fed5a067551a811e9651273a086",
       "executable": false
     },
     "RELEASE.json": {
@@ -909,7 +909,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2d7de7c60e705efd76a4c7d742d1f9dd78e418c30eda2c0d39e7f0d28037c935",
+      "sha256": "e1abf90217871c222ce053bc1f295e949212097b54c85cb87e0d4142707a6cf1",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1697,7 +1697,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "a89daef1dc521b5f00bcaf105e46a3601286a8e6807991434043d3e67f607708",
+      "sha256": "230ddf94ad121f10b81701dacd8d34b56ff8eb1af545fd2b45b45cfb72784f52",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -2317,7 +2317,7 @@
       "executable": false
     },
     "src/inkwell/manual-invitations.ts": {
-      "sha256": "19f35b6396762c2418c95c513311d0f2d7f97f5fdaed56d900e3760383f58de5",
+      "sha256": "28c5e46056555410f2e4f65ea45dacb0bd8230660d68a3c70a76e2d8172db8ae",
       "executable": false
     },
     "src/inkwell/marks.ts": {
@@ -2725,11 +2725,11 @@
       "executable": false
     },
     "src/mail.server.d.mts": {
-      "sha256": "2e3eaa0588f12f6f04b565b948a0b8b823c201f349cdf9dd75c42c2d2413732b",
+      "sha256": "3d73b4c173d93beb646ad0e6c814846ff96acb36f83fed57ddc686aa4546a867",
       "executable": false
     },
     "src/mail.server.mjs": {
-      "sha256": "18db4ee15f8f508b8db5324184364bbc8ad09c4c9aadd1bec00341f527d8fd7d",
+      "sha256": "ee81d19131ec6fcbf6aa9f7bbba63b612315154e4d9d9afdd6dbc06a2210e103",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5916,6 +5916,10 @@
       "sha256": "606efe5d2b81c7617bcb3bd38480086212be0a497b997159b7e2ebbf5ef66964",
       "executable": false
     },
+    "tests/development-outbox.test.mjs": {
+      "sha256": "db43ab20332f47d1627f700c20c4b0a9764b0494c45f7da8993d386cee4c69fa",
+      "executable": false
+    },
     "tests/document-fields.test.mjs": {
       "sha256": "5a70d4835d766f16c6eb94c00b0c3236e5775e70b01afa7bf7c34ae28bbb7c89",
       "executable": false
@@ -5997,7 +6001,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "acb2d4d1f8ebcf72b0b36f7d3addf9eade8c1b0891f941473bc265905730470c",
+      "sha256": "b4933f2035bae9474b80858535c0c9a8f694059c4ecd1b1d681f6f6833e172c7",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {
@@ -6165,7 +6169,7 @@
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {
-      "sha256": "d87b6ce6fd2f671a17bcd7791897a576238bcec9e4c7316893980ae953e1033f",
+      "sha256": "2b65c578b9296d8e5dda041f64399efd815aa76406993c70198c23f6cf51f884",
       "executable": false
     },
     "tests/microsoft-edge.mjs": {

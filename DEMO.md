@@ -2,13 +2,13 @@
 
 `rer demo` (the same as `rer dev --demo`) runs a throwaway copy, signed in
 as the saved owner with realistic data. Its title and marked nav label read
-`<Seed> Demo`; local dev reads `<Seed> Dev`. There is no injected bar or outbox.
+`<Seed> Demo`; local dev reads `<Seed> Dev`.
 
 Invite another person through the app, then choose **Sign in as <name>** in
 operator access or at `/signin`. Owners and invited people use the same one-click
 path to `/app`, with their assigned roles. Local demos require the checkout's
 key cookie (open `RER_OPEN` in each browser profile); hosted demos use only that
-visitor's isolated accounts. Mail is silently suppressed. Cancelled or expired
+visitor's isolated accounts. Cancelled or expired
 invitations and inactive people cannot sign in this way.
 
 ```sh
@@ -27,8 +27,9 @@ feeds, link previews and fetching a page. External writes that reach other
 people or third-party accounts are **mocked**: email, SMS, chat posts,
 web/social publishing, webhooks, payments and OAuth provider writes return
 success without sending. This exception for mocks applies only under
-`RER_DEMO`, never to a production installation. Mail in dev/demo is silently
-suppressed; one-click sign-in has no email step.
+`RER_DEMO`, never to a production installation. Inkwell captures mail locally
+in `/__dev/outbox` during dev and local demos. Open it in the browser profile
+that used `RER_OPEN`. Hosted demos suppress mail. One-click sign-in has no email step.
 
 The guard covers global fetch for routes, cron, queues and Durable Objects.
 GET/HEAD/OPTIONS use real networking; external write methods and message or

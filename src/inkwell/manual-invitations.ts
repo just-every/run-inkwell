@@ -1,8 +1,9 @@
 import { active, appendEvent, currentSigners, insist, randomCode, secret, sha256, text, type Envelope, type Env } from './model'
 import { commandWrite, commitEnvelope, getEnvelope } from './storage'
+import { usesLocalMailOutbox } from '../mail.server.mjs'
 import type { CommandContext } from './envelopes'
 
-export const mailSuppressed = (env: Env) => !env.MAIL_PROVIDER || env.MAIL_PROVIDER === 'development' || env.MAIL_PROVIDER === 'none'
+export const mailSuppressed = (env: Env) => !env.MAIL_PROVIDER || env.MAIL_PROVIDER === 'none' || (env.MAIL_PROVIDER === 'development' && !usesLocalMailOutbox(env))
 
 /** Secrets leave only in this response, never in the command journal or mail queue. */
 export async function manualInvitation(env: Env, envelope: Envelope, signer: number, token: string, generation: number, actor: string) {
