@@ -17,18 +17,27 @@ rer dev just-every/run-inkwell
 
 The first line installs `rer` for you alone (with its own Node if you have no Node 22 or later); the second clones,
 installs and starts Inkwell. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-inkwell` does
-both in one line. To start it again later, run `cd run-inkwell && rer dev`. The checkout pins rer **0.2.45**, Node
+both in one line. To start it again later, run `cd run-inkwell && rer dev`. The checkout pins rer **0.2.174**, Node
 **22.20.0** and pnpm **10.12.4**. Rer installs the pinned dependencies and selects
 the pinned tools itself. First launch builds and migrates the local D1 database.
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
 No external email is sent in local mode. Stop with `rer dev --stop` (or
-`npx --yes @runeditrun/rer@0.2.45 dev --stop`).
+`npx --yes @runeditrun/rer@0.2.174 dev --stop`).
 
 For ordinary email-link sign-in, use `rer dev --login`, open the local outbox
 address it prints, and follow the newest sign-in message. Confirm the link.
 The outbox requires the local browser key granted by RER_OPEN; a public request
 cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-inkwell`, then from the checkout `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev`; use the same saved owner on setup reruns.
+
+For company setup, give `rer setup --answers` a private JSON file with
+`OWNER_EMAIL`, the mail provider, and a `company` object. Use the public company
+mailbox as `company.email` and include only people intended for the shared
+staff contact book in `company.people` (each with a name and email). Rer saves
+the supplied signing contacts in the company checkout. The installed home
+shows customers how to open their invitation, contact the company, and verify
+a signed PDF. Staff sign in to the workspace and can pick the saved contacts
+when preparing a PDF. The contact book does not grant workspace access.
 
 ## Send an agreement
 
@@ -42,14 +51,14 @@ cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install
 3. Review **View document and fields**, the recipients, and eligibility for
    electronic signing. Check the approval box and choose **Approve and invite
    first recipient**. Preparation alone sends nothing.
-4. Locally, open the development outbox at `/__dev/outbox` from the authenticated
-   local browser. Read the **Please sign** message and open its signing link.
-   Click **Email me a code**, then read the separate verification message in
-   the outbox and enter its six-digit code. In a deployed installation the
-   configured mail provider delivers these messages to the recipient.
+4. In local development, the envelope shows the owner a private link and
+   verification code to share with the current recipient. In an installation
+   with mail configured, recipients open their emailed link and request a
+   code there.
 5. Review the document, fill your fields, and explicitly consent before signing.
-   The next recipient's invitation is created only after the previous signature
-   is recorded. Repeat for recipient two. Refresh the sender workspace.
+   The second recipient can receive an invitation after the first signature
+   is recorded. In local development, refresh the envelope and use
+   **Create new signing link** for the next recipient.
 6. Open the completed envelope. Download **Executed PDF**, **Certificate**,
    **Audit JSON**, and **Handoff manifest**. **Verify stored artifacts** recomputes
    all fingerprints. Give the PDFs and manifest to Locket or Chest manually;

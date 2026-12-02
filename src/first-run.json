@@ -1,0 +1,7 @@
+{
+  "opens": "the signing and verification page at / and the staff workspace at /app",
+  "takes": {
+    "email": { "label": "public signing support email" },
+    "people": { "label": "staff signing contacts" }
+  }
+}

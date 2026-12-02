@@ -8,7 +8,7 @@ export type Contact = { name: string; email: string; phone: string | null; compa
 type Book = { contacts: Contact[]; total: number; recent: Contact[] }
 const detail = (contact: Contact) => [contact.email, contact.company, contact.phone].filter(Boolean).join(' · ')
 
-/** Search the book as the sender types (name, email or company); with nothing typed, offer recent recipients. */
+/** Search the book as the sender types (name, email or company); with nothing typed, offer recent recipients or saved contacts. */
 export function ContactPicker({ onPick }: { onPick: (contact: Contact, as: 'signer' | 'copy') => void }) {
   const [q, setQ] = useState('')
   const [result, setResult] = useState<{ query: string; book: Book }>()
@@ -23,10 +23,12 @@ export function ContactPicker({ onPick }: { onPick: (contact: Contact, as: 'sign
   }, [query])
   // A query change must never relabel the previous query's suggestions as current matches.
   const book = result?.query === query ? result.book : undefined
-  const shown = q.trim() ? book?.contacts ?? [] : book?.recent ?? []
+  const recent = !query && Boolean(book?.recent.length)
+  const shown = (recent ? book?.recent : book?.contacts) ?? []
+  const label = query ? 'Matching contacts' : recent ? 'Recent recipients' : 'Saved contacts'
   return <div className="iw-contact-picker iw-stack">
     <label>Find a contact<input type="search" placeholder="Name, email or company" value={q} maxLength={200} onChange={event => setQ(event.target.value)} /></label>
-    {shown.length > 0 && <div><p className="iw-muted">{q.trim() ? `Contacts matching “${q.trim()}”` : 'Recent recipients'}</p><ul className="iw-contact-results" aria-label={q.trim() ? 'Matching contacts' : 'Recent recipients'}>{shown.map(contact => <li key={contact.email}><span><strong>{contact.name}</strong><small className="iw-muted">{detail(contact)}</small></span><span className="iw-actions"><button type="button" aria-label={`Add ${contact.name} as a recipient`} onClick={() => onPick(contact, 'signer')}>Recipient</button><button type="button" aria-label={`Add ${contact.name} to receive a copy`} onClick={() => onPick(contact, 'copy')}>Copy</button></span></li>)}</ul></div>}
+    {shown.length > 0 && <div><p className="iw-muted">{query ? `Contacts matching “${query}”` : label}</p><ul className="iw-contact-results" aria-label={label}>{shown.map(contact => <li key={contact.email}><span><strong>{contact.name}</strong><small className="iw-muted">{detail(contact)}</small></span><span className="iw-actions"><button type="button" aria-label={`Add ${contact.name} as a recipient`} onClick={() => onPick(contact, 'signer')}>Recipient</button><button type="button" aria-label={`Add ${contact.name} to receive a copy`} onClick={() => onPick(contact, 'copy')}>Copy</button></span></li>)}</ul></div>}
     {q.trim() && book && !book.contacts.length && <p className="iw-muted" role="status">No contact matches.</p>}
     <ErrorNotice error={action.error} />
   </div>

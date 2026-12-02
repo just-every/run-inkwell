@@ -3,6 +3,8 @@ import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createOwnerClaimHandler, createIdpOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
+import { admitted } from './base/setup-state'
+import { signingPortal } from './inkwell/first-run'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
@@ -104,11 +106,19 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   if (page) return fontDocumentResponse(page)
  }
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
- if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+ const app = url.pathname === '/app' || url.pathname.startsWith('/app/')
+ if (url.pathname === '/setup' || app) {
+  const auth = operatorAuth(env)
+  const session = await auth.getSession(request)
+  // Agent setup already configured the installation. Native sign-in still
+  // controls workspace access. The manual owner review remains for other installs.
+  if (session && admitted(request, env.AUTH_ORIGIN) && (app || ['GET', 'HEAD'].includes(request.method)) && await signingPortal(env.DB)) {
+   return app ? null : new Response(null, { status: 303, headers: { ...privateHeaders, location: '/app' } })
+  }
+  const setup = await firstRunResponse(request, env, auth, { theme })
   if (setup) return setup
+  if (app && !session) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin' } })
  }
- if ((url.pathname === '/app' || url.pathname.startsWith('/app/')) && !await operatorAuth(env).getSession(request)) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin' } })
 
  return null
 }

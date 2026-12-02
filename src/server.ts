@@ -2,6 +2,9 @@ import { agentResponse } from './inkwell/door/index.ts'
 import { embedResponse } from './inkwell/embed-response'
 import { complianceRequest } from './inkwell/compliance/requests'
 import { hostedResponse } from './inkwell/in-person'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun, companyContent } from './inkwell/first-run'
+import { signingPortalResponse } from './inkwell/signing-portal'
 import { withDemo } from './modules/demo/index.mjs'
 import { seedDemo } from './demo'
 import { rejectedResponse } from './base/rejected-response'
@@ -28,7 +31,7 @@ function noTransform(response: Response, request: Request): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+export default withDemo(withFirstRun<Bindings, ExportedHandler<Bindings>>({
   async fetch(request, env, execution) {
     return complianceRequest(request, env, async () => {
     const asset = await staticAssetResponse(request, env)
@@ -47,6 +50,8 @@ export default withDemo({
     if (product) return product
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return noTransform(state, request)
+    const portal = await signingPortalResponse(request, runtimeBindings(env))
+    if (portal) return noTransform(portal, request)
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
     if (lobby) return noTransform(lobby, request)
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request), request)))
@@ -54,4 +59,4 @@ export default withDemo({
   },
   // The hourly pass: DELIV-004 expiry warnings and DELIV-003 reminders.
   async scheduled(controller, env) { if(controller.cron==='* * * * *')await scheduledRemoteImports(runtimeBindings(env));else await scheduledPass(runtimeBindings(env), controller.scheduledTime) },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+}, { content: companyContent, apply: applyFirstRun }), { seed: seedDemo })

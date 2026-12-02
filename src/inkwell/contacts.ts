@@ -18,6 +18,14 @@ function contact(input: Record<string, unknown>, at = ''): Contact {
 }
 const upsert = (env: Env, actor: Actor, c: Contact, at: string) => env.DB.prepare('INSERT INTO iw_contacts (email,name,phone,company,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET name=excluded.name,phone=excluded.phone,company=excluded.company,updated_at=excluded.updated_at').bind(c.email, c.name, c.phone, c.company, actor.id, at, at)
 
+/** Fill empty contact slots only during the installation's first initialization. */
+export function firstRunContact(db: D1Database, input: Record<string, unknown>, actor: string, at: string, profileKey: string) {
+  const saved = contact(input)
+  return db.prepare(`INSERT INTO iw_contacts(email,name,phone,company,created_by,created_at,updated_at)
+    SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM iw_settings WHERE key=?)
+    ON CONFLICT(email) DO NOTHING`).bind(saved.email, saved.name, saved.phone, saved.company, actor, at, at, profileKey)
+}
+
 /** Contacts whose name, email or company contains the search, case-insensitively, by name, 1–100 at a time. */
 export async function searchContacts(env: Env, params: URLSearchParams) {
   const q = (params.get('q') ?? '').trim().toLowerCase(), limit = params.has('limit') ? Number(params.get('limit')) : 20, offset = params.has('offset') ? Number(params.get('offset')) : 0

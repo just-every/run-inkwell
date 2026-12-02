@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "9d3d2c3da185c87145cf5c4be73407cef3c62a260c352e25545b53d2cfec01de"
   },
   "components": [
     {
@@ -733,7 +733,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "277d73871aa17e90d657751824a4e0778b6c6d324057c16799cab4e10e1de54e",
+      "sha256": "53e825cb21b78c02ea7d1158d268d19a464e2e7bef8a190b834aec32ddd31563",
       "executable": false
     },
     "packaging.json": {
@@ -741,7 +741,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "6161b4224a4586137b01fc4136dfc117533127f8858320304ba3e9cb28491179",
+      "sha256": "6fbbd3c3a74e47aec225daad599e7edacbd98d8d1cc82295d1e4916fb8a4f7ab",
       "executable": false
     },
     "public/app/controls.css": {
@@ -893,7 +893,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6d7283ba51f879579904912fe74266c4e88725e3a4ed15b4c2408eea52217d95",
+      "sha256": "785fd1b339728402e97f1da6126850efbd82cfb988d6724dccc2002543eb231b",
       "executable": false
     },
     "RELEASE.json": {
@@ -1625,7 +1625,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "83ffc1b07ba6bf565f8bd994167fbf6a8b9ff3716c2d8fbe0b0fabc0140d2ab3",
+      "sha256": "201e8bdf02dbe60f1cd844ad24e4b40b113ad4f264ad521a42fb3feaf3875187",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1697,7 +1697,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "a89daef1dc521b5f00bcaf105e46a3601286a8e6807991434043d3e67f607708",
+      "sha256": "23b636717ce10e3c0d3a891ae569b7ec75059549b2f5a01d155fbbbe173702c2",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1846,6 +1846,10 @@
     },
     "src/family/signatures/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "0443dbc2c4c3f25d25436b3c2401b3efb80ba14c4b9b84479b228cfb69906af0",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -2005,7 +2009,7 @@
       "executable": false
     },
     "src/inkwell/contacts.ts": {
-      "sha256": "956cfcc1d0e07ccb7c57793ffcc781b330db3d046472ee31a27e6be61d3d2171",
+      "sha256": "468c5c39d4f69a21e3f8036e5c172b2a024cf94f28b755b2b914655826dbecb7",
       "executable": false
     },
     "src/inkwell/corrections.ts": {
@@ -2146,6 +2150,10 @@
     },
     "src/inkwell/filing.ts": {
       "sha256": "6e0819c2e8e2624fe910bc5adb49425c5db5c2daa43091426db304f57900421e",
+      "executable": false
+    },
+    "src/inkwell/first-run.ts": {
+      "sha256": "1764524c7bc2a1644c460128c5666b4a9a2e36770c1d02c4fcef16f4d9d94f9d",
       "executable": false
     },
     "src/inkwell/followup-engine.ts": {
@@ -2582,6 +2590,10 @@
     },
     "src/inkwell/signing-groups.ts": {
       "sha256": "cfb04c97433ed7aef02a0aec577a0443d3b3ac12a6cb2cece79a0125c71baf88",
+      "executable": false
+    },
+    "src/inkwell/signing-portal.ts": {
+      "sha256": "58807b09c1e75d7f1a86faefa5132d4ab65e78bb19437003b0df2d64b2a1bbbc",
       "executable": false
     },
     "src/inkwell/signing.ts": {
@@ -5337,7 +5349,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "bcb4ccadf8b94dbc98806a0650acb4e438d08b2fc1a5fa520e9303a9fd17f685",
+      "sha256": "af8702844f8bb69d3c12197f153dd72675b08d9b03dbc257c3a0e216fe4f3ae8",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -5581,7 +5593,7 @@
       "executable": false
     },
     "src/ui/contacts.tsx": {
-      "sha256": "c12e0080915ef88ecae43e4aebe79684cf2c2f728b0d26cad704cd8df167cc2f",
+      "sha256": "e744d52688297f084c0089d3d5b312a889e481c29397503cc6a722f2fbd43773",
       "executable": false
     },
     "src/ui/editable-field.tsx": {
@@ -5906,6 +5918,10 @@
     },
     "tests/bulk.test.mjs": {
       "sha256": "b809bc06f567ba1b1c186e891fbd26bdecf2bd75f26fba408b314a4b18170431",
+      "executable": false
+    },
+    "tests/company-first-run.test.mjs": {
+      "sha256": "37e23bd29bfdf9a899fa934aa8df115b7e6579a381a34e59a07ea6588b6a8aeb",
       "executable": false
     },
     "tests/compliance.test.mjs": {
