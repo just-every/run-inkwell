@@ -194,7 +194,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "de5ad2563478bf1a18b121aef782bf9b73c0ef526c8ade1d68d2a329d12557e9",
+      "sha256": "9ea5e938f82739428251fd61496db7847f605873608e4e8d7b47b3805ac59609",
       "executable": false
     },
     "composition.lock.json": {
@@ -218,7 +218,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "ae98e014b903f25cb3e661bdb2ef30286b20fc83ae809d287ad146c31cf2601c",
+      "sha256": "a26eb463d702899d42be9420f928b5247406ab1c0b2dc888101ad071d8ad4c30",
       "executable": false
     },
     "docs/adapt-inkwell.md": {
@@ -866,7 +866,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3d3c9031e94d93c72c1fc148cfe9ae00f3a765e308a5a90dd6107d5bf7381572",
+      "sha256": "16d07dfddef27f1ea787486bf1a0b82fbcfa1f509a1b1d21f308ea7e789e45a4",
       "executable": false
     },
     "packaging.json": {
@@ -1034,7 +1034,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7c078befad84d33590f70da8a1b0296c36e82bc600bcd7c6e1654aa9be9b1a62",
+      "sha256": "b3eaf1657ca23e64123096d9eb043ecf3105f9409d800dabe4c774295444cecc",
       "executable": false
     },
     "rer-project.json": {
@@ -1838,7 +1838,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "fa4ddbccc633a4e2a6c2329be114eeb78268d9555eeddef7aaf58eecb5d73407",
+      "sha256": "55bce5596abc2a44fbb20f4c7af3046813623bd73f75e16c3c52748e1fc56ccc",
       "executable": false
     },
     "services/pdf-seal/requirements.txt": {

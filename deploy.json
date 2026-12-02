@@ -17,7 +17,7 @@
     "MAIL_FROM": "",
     "MAIL_RELAY_URL": ""
   },
-  "publicSettings": ["MAIL_PROVIDER"],
+  "publicSettings": ["MAIL_PROVIDER", "MAIL_FROM", "MAIL_RELAY_URL"],
   "secrets": [
     {
       "binding": "OWNER_EMAIL",
@@ -36,6 +36,16 @@
       "environment": "MAIL_PROVIDER",
       "optional": true,
       "verifyStandIn": "none"
+    },
+    {
+      "binding": "MAIL_FROM",
+      "environment": "MAIL_FROM",
+      "optional": true
+    },
+    {
+      "binding": "MAIL_RELAY_URL",
+      "environment": "MAIL_RELAY_URL",
+      "optional": true
     },
     {
       "binding": "MAIL_API_KEY",

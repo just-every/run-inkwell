@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
-  "previousVersion": "0.1.0",
-  "publicReleaseNotes": "Release carries the site bundle.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "A Business relay's mail settings deploy: MAIL_FROM and MAIL_RELAY_URL are switchable settings, so MAIL_PROVIDER=rer binds the relay's sender and URL.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Use the declared setup manifest and packaging operations. Preserve the signatures project identity and applied migration bytes."
