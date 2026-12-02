@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
+import { developmentOutboxResponse } from '../src/mail.server.mjs'
+
+test('the local outbox requires its configured Host', async () => {
+ const key = randomBytes(32).toString('base64url')
+ const origin = 'http://localhost:8787'
+ const env = { AUTH_ORIGIN: origin, AUTH_LOCAL: 'true', MAIL_PROVIDER: 'development', RER_DEV_KEY: key }
+ const request = host => new Request(origin + '/__dev/outbox', { method: 'HEAD', headers: { host, 'x-rer-dev-key': key } })
+ assert.equal((await developmentOutboxResponse(request('localhost:8787'), env)).status, 200)
+ assert.equal((await developmentOutboxResponse(request('localhost:8788'), env)).status, 404)
+})
 
 for (const demo of [false, true]) {
  test(`local ${demo ? 'demo' : 'dev'} captures a signing invitation and code without outbound requests`, async () => {
@@ -19,8 +29,10 @@ for (const demo of [false, true]) {
   try {
    const outbox = '/__dev/outbox'
    const { cookie: gate } = await h.post('/__dev/key', { key }, '', 204)
+   await h.command('account.completed_copies', { delivery: 'attachment' })
    const pdf = await PDFDocument.create()
    pdf.addPage([595, 842])
+   await pdf.attach(randomBytes(1_700_000), 'fixture.bin')
    const signer = { name: 'Priya Shah', email: 'priya@harbour.example' }
    const { result: { id } } = await h.command('envelope.prepare', {
     title: 'Harbour agreement',
@@ -65,6 +77,22 @@ for (const demo of [false, true]) {
     ['invitation', 'sent', 'development'],
     ['code', 'sent', 'development'],
    ])
+
+   const signed = await h.post(path + '/sign', { values: { signature: signer.name }, consent: true, commandId: crypto.randomUUID() }, verified.cookie)
+   assert.equal(signed.value.result.status, 'completed')
+   const copies = await h.send(outbox, undefined, gate)
+   const copyLink = /href="(http:\/\/[^"]+\/copy\/[^"]+)"/.exec(copies.value)?.[1]
+   assert.ok(copyLink, 'the local outbox offers a usable link for the completed copy')
+   const copyPath = '/api' + new URL(copyLink).pathname
+   assert.equal((await h.send(copyPath + '/code', {})).status, 200)
+   const copyVerification = await h.send(outbox, undefined, gate)
+   const copyCode = /code to open the completed copy of Harbour agreement is (\d{6})/.exec(copyVerification.value)?.[1]
+   assert.ok(copyCode, 'the completed copy verification code appears in the local outbox')
+   const copy = await h.send(copyPath + '/verify', { code: copyCode })
+   assert.equal(copy.status, 200)
+   const executed = await h.send(copyPath + '/artifacts/signed', undefined, copy.cookie)
+   assert.equal(executed.status, 200)
+   assert.ok(executed.bytes.length > 1_500_000, 'the completed PDF would exceed the outbox row limit after encoding')
    assert.equal(outboundRequests, 0)
   } finally { await h.close() }
  })

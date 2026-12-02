@@ -4,13 +4,14 @@ import { createHash, randomBytes } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
 import { harness } from './harness.mjs'
 
-for (const mailProvider of ['development', 'none']) {
- test(`suppressed mail (${mailProvider === 'development' ? 'hosted demo' : 'none'}) supports private ordered signing and revocation`, async () => {
+for (const mode of ['hosted demo', 'local without checkout key', 'none']) {
+ test(`suppressed mail (${mode}) supports private ordered signing and revocation`, async () => {
   const key = randomBytes(32).toString('base64url')
-  const hostedDemo = mailProvider === 'development'
+  const hostedDemo = mode === 'hosted demo'
+  const mailProvider = mode === 'none' ? 'none' : 'development'
   const h = await harness({
    mailProvider, local: !hostedDemo,
-   bindings: { RER_DEV_KEY: key, ...(hostedDemo ? { RER_DEMO: '1' } : {}) },
+   bindings: { ...(mode === 'local without checkout key' ? {} : { RER_DEV_KEY: key }), ...(hostedDemo ? { RER_DEMO: '1' } : {}) },
   })
   try {
    assert.equal((await h.send('/__dev/outbox', undefined, h.owner, { 'x-rer-dev-key': key })).status, 404)

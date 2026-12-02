@@ -22,6 +22,7 @@ a secure link that only that person can open: they choose **Email me a code**, e
 six-digit code sent to their own mailbox, and download both files. An owner or admin can
 choose **Attached to the email** under **Settings → Completed copies**; files over 10 MB
 together still go as a secure link. The completed envelope keeps both files in your account.
+In local dev and local demos, open the secure link and read its code in `/__dev/outbox`.
 Without mail set up, no copies are emailed.
 
 ## Check it again

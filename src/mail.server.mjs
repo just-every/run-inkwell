@@ -1,14 +1,17 @@
 import { createMailSender } from './modules/mail/index.mjs'
 import { createD1DevelopmentOutbox } from './modules/mail/src/development/index.mjs'
 import { devGate, devNotFound } from './modules/operator-auth/index.mjs'
-import { escapeHtml, isLoopbackHost, securityHeaders } from './modules/operator-auth/http.mjs'
+import { AuthError } from './modules/operator-auth/errors.mjs'
+import { escapeHtml, requireOrigin, securityHeaders } from './modules/operator-auth/http.mjs'
 
 const mailOff = { async send() { return { status: 'rejected', provider: 'none', providerMessageId: null, code: 'mail_off' } } }
 
-export function usesLocalMailOutbox(env) {
- return env.MAIL_PROVIDER === 'development' && env.AUTH_LOCAL === 'true' &&
-  URL.canParse(env.AUTH_ORIGIN) && isLoopbackHost(new URL(env.AUTH_ORIGIN).hostname)
+function localMailOutboxGate(env) {
+ if (env.MAIL_PROVIDER !== 'development') return null
+ return devGate({ key: env.RER_DEV_KEY, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true' })
 }
+
+export const usesLocalMailOutbox = env => localMailOutboxGate(env) !== null
 
 export function operatorMail(env) {
  if (env.MAIL_PROVIDER === 'none') return mailOff
@@ -20,16 +23,22 @@ export function operatorMail(env) {
   } }
  }
  if (env.MAIL_PROVIDER === 'development') {
-  return env.RER_DEMO === '1' ? createMailSender({ provider: 'development', mode: 'development' }) : undefined
+  return env.AUTH_LOCAL === 'true' || env.RER_DEMO === '1' ? createMailSender({ provider: 'development', mode: 'development' }) : undefined
  }
  if (!env.MAIL_PROVIDER) return undefined
  return createMailSender({ provider: env.MAIL_PROVIDER, mode: 'production', apiKey: env.MAIL_API_KEY, ...(env.MAIL_PROVIDER === 'rer' ? { relayUrl: env.MAIL_RELAY_URL } : {}), ...(env.MAIL_PROVIDER === 'cloudflare' ? { accountId: env.MAIL_ACCOUNT_ID } : {}) })
 }
 
 export async function developmentOutboxResponse(request, env) {
- if (!usesLocalMailOutbox(env) || !['GET', 'HEAD'].includes(request.method) || new URL(request.url).origin !== env.AUTH_ORIGIN) return devNotFound()
- const gate = devGate({ key: env.RER_DEV_KEY, origin: env.AUTH_ORIGIN, local: true })
- if (!gate || !await gate.admits(request)) return devNotFound()
+ const gate = localMailOutboxGate(env)
+ if (!gate || !['GET', 'HEAD'].includes(request.method)) return devNotFound()
+ try {
+  requireOrigin(request, { origin: env.AUTH_ORIGIN, local: true })
+ } catch (error) {
+  if (!(error instanceof AuthError)) throw error
+  return devNotFound()
+ }
+ if (!await gate.admits(request)) return devNotFound()
 
  const headers = { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8' }
  if (request.method === 'HEAD') return new Response(null, { headers })

@@ -321,7 +321,7 @@
       "executable": false
     },
     "docs/verify-and-download.md": {
-      "sha256": "c5c37b617a6ad5e8a3a81865e8368d07e4d8e74c665e7ed4172e2b0ff3fd28a8",
+      "sha256": "d33dc4ac98e93f566cf1f707d1cddaf132b8119cd5681193d0ea12b6a0ffdef9",
       "executable": false
     },
     "edition.json": {
@@ -1965,7 +1965,7 @@
       "executable": false
     },
     "src/inkwell/completed-copies.ts": {
-      "sha256": "57c4415faff08e22a5e081e61628ebb63df77a785a3d5d921c5e5b14d8800dc0",
+      "sha256": "1aadc436dc22d2a7504080209947288e305e6b942645cb69f336e60bdf207286",
       "executable": false
     },
     "src/inkwell/compliance/guide-build.ts": {
@@ -2729,7 +2729,7 @@
       "executable": false
     },
     "src/mail.server.mjs": {
-      "sha256": "ced6f630fc3bb36a17093c99f0e67a10809e8cbbddb2a2761a63efe21d3b3a89",
+      "sha256": "fae44c488ca61ab50225f4f37bdb6fb2a40d2f7d1fcf02abf3b19bf985c4c2ba",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5917,7 +5917,7 @@
       "executable": false
     },
     "tests/development-outbox.test.mjs": {
-      "sha256": "67b2d6460a7a7fbc909eae39d07eb7e0e54f8368d99c127225b2ebb305c61fff",
+      "sha256": "8b05305e7cf599f9533947198f9339d2fcac372876b2aa0010d56293685cd7de",
       "executable": false
     },
     "tests/document-fields.test.mjs": {
@@ -6169,7 +6169,7 @@
       "executable": false
     },
     "tests/manual-invitations.test.mjs": {
-      "sha256": "6d19fb851e2f4544da233f18beea09217b3fb66c64ff372c8479d17603f70102",
+      "sha256": "c4ee7456cfa31a4f807985dd9602232c2c34cd2772e251a3e8535c0e6cd4266e",
       "executable": false
     },
     "tests/microsoft-edge.mjs": {

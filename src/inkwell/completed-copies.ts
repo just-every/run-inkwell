@@ -7,11 +7,12 @@ import { readBlob } from './blobs'
 import { normalizeRoutingRule } from './routing'
 import { envelopeArtifact } from './envelopes'
 import { copyWrite, dispatchMail } from './mail'
+import { usesLocalMailOutbox } from '../mail.server.mjs'
 import type { CommandContext } from './envelopes'
 
 /** DELIV-007: when an envelope completes, every signer and copy recipient receives the executed PDF and certificate,
  * as a secure link that opens only after a code sent to their own mailbox, or as attachments when the account chose
- * attachments and both files together are at most 10 MB (decimal).
+ * attachments and both files together are at most 10 MB (decimal). The local outbox delivers secure links.
  * The completed envelope keeps both files in the sender's account. With mail not set up nothing is sent or recorded. */
 export const copyLimit = 20, attachmentLimit = 10_000_000
 export type Delivery = 'link' | 'attachment'
@@ -66,7 +67,7 @@ export async function completedCopyWrites(env: Env, after: Envelope, bytes: numb
 }
 async function copyWrites(env: Env, after: Envelope, bytes: number, indexes: number[], action: string, actor: string) {
   const chosen = await completedCopyDelivery(env)
-  const delivery: Delivery = chosen === 'attachment' && bytes <= attachmentLimit ? 'attachment' : 'link'
+  const delivery: Delivery = chosen === 'attachment' && bytes <= attachmentLimit && !usesLocalMailOutbox(env) ? 'attachment' : 'link'
   const writes: D1PreparedStatement[] = [], all = parties(after), list = indexes.map(i => all[i])
   for (const index of indexes) {
     const party = all[index]
