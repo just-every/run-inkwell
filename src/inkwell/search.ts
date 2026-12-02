@@ -62,7 +62,7 @@ export async function searchEnvelopes(env: Env, actor: Actor, params: URLSearchP
   const result = await env.DB.prepare(`WITH filtered AS MATERIALIZED (${filtered}),
     page AS (SELECT id, data, created, bucket, share FROM filtered${page.length ? ' WHERE ' + page.join(' AND ') : ''} ORDER BY created DESC, id DESC LIMIT ${limit + 1})
     SELECT 'count' AS kind, NULL AS id, NULL AS data, NULL AS created, bucket, NULL AS share, count(*) AS n FROM filtered GROUP BY bucket
-    UNION ALL SELECT 'envelope' AS kind, id, data, created, bucket, share, NULL AS n FROM page
+    UNION ALL SELECT 'envelope' AS kind, id, CASE WHEN json_type(data,'$.docusign') IS NULL THEN data ELSE json_remove(data,'$.docusign') END AS data, created, bucket, share, NULL AS n FROM page
     ORDER BY kind, created DESC, id DESC`).bind(...pageValues).all<PageRow | { kind: 'count'; bucket: Bucket; n: number }>()
   // Keep documents in separate rows instead of aggregating the whole page into one large SQLite string.
   for (const row of result.results) if (row.kind === 'count') counts[row.bucket] = row.n

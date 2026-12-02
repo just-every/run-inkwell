@@ -55,8 +55,9 @@ export default {
         const {hash,...body}=event;if(body.previousHash!==previousHash||hash!==await sha256(canonicalJson(body)))return false;previousHash=hash;
       }
       if(index!==e.events.length)return false;
-      const artifacts=[['original',e.originalSha256],['signed',e.signedSha256],['certificate',e.certificateSha256],...(e.supplements??[]).map(s=>[`supplement-${s.id}`,s.sha256]),...(e.documents??[]).flatMap((d,i)=>[[`document-${i}`,d.sha256],[`executed-${i}`,d.signedSha256]]),...e.signers.flatMap((s,i)=>[...(s.paper?[['paper-'+i,s.paper.sha256]]:[]),...(s.adoption?.sha256?[['mark-'+i,s.adoption.sha256]]:[]),...(s.initialsAdoption?.sha256?[['initials-'+i,s.initialsAdoption.sha256]]:[])])];
-      for(const [kind,hash] of artifacts){if(!hash){if(kind==='original'||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
+      if(e.docusign && (!e.imported || e.status!=='imported' || e.events[0]?.action!=='envelope.imported' || e.events[0]?.detail?.evidenceSha256!==await sha256(canonicalJson(e.docusign))))return false;
+      const artifacts=[...(e.docusign?e.docusign.artifacts.map(f=>[f.kind,f.sha256]):[['original',e.originalSha256]]),['signed',e.signedSha256],['certificate',e.certificateSha256],...(e.supplements??[]).map(s=>[`supplement-${s.id}`,s.sha256]),...(e.documents??[]).flatMap((d,i)=>[[`document-${i}`,d.sha256],[`executed-${i}`,d.signedSha256]]),...e.signers.flatMap((s,i)=>[...(s.paper?[['paper-'+i,s.paper.sha256]]:[]),...(s.adoption?.sha256?[['mark-'+i,s.adoption.sha256]]:[]),...(s.initialsAdoption?.sha256?[['initials-'+i,s.initialsAdoption.sha256]]:[])])];
+      for(const [kind,hash] of artifacts){if(!hash){if(kind==='original'||kind.startsWith('provider-')||e.status==='completed')return false;continue;}if(!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[e.id,kind],hash))return false;}
     }
     for await(const row of rows('iw_agent_attachments')) {
       const a=JSON.parse(row.data);if(a.id!==row.id||!await fingerprint('iw_blobs','envelope_id=? AND kind=?',[row.envelope_id,'agent-'+a.id],a.sha256))return false;

@@ -14,7 +14,8 @@ export function ArtifactIntegrity({ envelope, base }: { envelope: Envelope; base
   return <div className="iw-integrity">
     <h3>Artifact integrity</h3>
     <dl className="iw-hashes">
-      <dt>Original SHA-256</dt><dd>{short(envelope.originalSha256)}</dd>
+      {envelope.originalSha256 && <><dt>Original SHA-256</dt><dd>{short(envelope.originalSha256)}</dd></>}
+      {envelope.docusign?.artifacts.map(file => <div key={file.kind}><dt>{file.name} SHA-256</dt><dd>{short(file.sha256)}</dd></div>)}
       {envelope.signedSha256 && <><dt>Executed PDF SHA-256</dt><dd>{short(envelope.signedSha256)}</dd></>}
       {envelope.certificateSha256 && <><dt>Certificate SHA-256</dt><dd>{short(envelope.certificateSha256)}</dd></>}
     </dl>

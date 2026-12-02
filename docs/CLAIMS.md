@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. Acceptance journeys remain in ACCEPTANCE.md.
 
-Inventory: 72 done, 39 partial, 19 missing; 130 total.
+Inventory: 72 done, 40 partial, 18 missing; 130 total.
 
 | Clause | Status | Evidence | Details |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ Inventory: 72 done, 39 partial, 19 missing; 130 total.
 | `INTEG-011` | partial | `src/inkwell/api.ts`, `src/inkwell/api-keys.ts`, `src/inkwell/api-openapi.ts`, `tests/api-keys.test.mjs` | [Contract status](../CONTRACT.md#status) |
 | `MOBILE-001` | done | `public/manifest.webmanifest`, `src/routes/__root.tsx`, `src/ui/templates.tsx`, `public/app/shell.css`, `tests/journeys/mobile-sending.mjs`, `tests/journeys/correct-envelope.mjs` | [Contract status](../CONTRACT.md#status) |
 | `MOBILE-002` | missing |  | [Contract status](../CONTRACT.md#status) |
-| `MOVE-002` | missing |  | [Contract status](../CONTRACT.md#status) |
+| `MOVE-002` | partial | `tests/docusign-import.test.mjs`, `tests/fixtures/docusign/account.json`, `src/inkwell/docusign-import.ts` | [Contract status](../CONTRACT.md#status) |
 | `MOVE-003` | partial | `tests/remote-import.test.mjs`, `tests/journeys/remote-import.mjs`, `src/inkwell/remote-import.ts`, `src/inkwell/remote-import-provider.ts` | [Contract status](../CONTRACT.md#status) |
 | `MOVE-004` | done | `tests/remote-import.test.mjs`, `tests/journeys/remote-import.mjs`, `tests/journeys/remote-import-scale.mjs` | [Contract status](../CONTRACT.md#status) |
 | `MOVE-005` | missing |  | [Contract status](../CONTRACT.md#status) |

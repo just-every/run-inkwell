@@ -1,3 +1,4 @@
+import { docusignArtifact } from './docusign-evidence'
 import { discardSnapshotQueries, snapshotWrites, upgradeExitSnapshots } from './exit-snapshots'
 import { createHash } from 'node:crypto'
 import { Buffer } from 'node:buffer'
@@ -39,7 +40,7 @@ async function create(env:Bindings,actor:Actor,input:Record<string,unknown>){
  ])
  return{id:job,state:'ready'}
 }
-function expected(e:Envelope,kind:string){if(kind==='original')return e.originalSha256;if(kind==='signed')return e.signedSha256;if(kind==='certificate')return e.certificateSha256;const [type,index]=kind.split('-');if(type==='document')return e.documents?.[Number(index)]?.sha256;if(type==='executed')return e.documents?.[Number(index)]?.signedSha256;if(type==='paper')return e.signers[Number(index)]?.paper?.sha256;if(type==='mark')return e.signers[Number(index)]?.adoption?.sha256;if(type==='initials')return e.signers[Number(index)]?.initialsAdoption?.sha256;return kind.startsWith('supplement-')?e.supplements?.find(s=>kind==='supplement-'+s.id)?.sha256:undefined}
+function expected(e:Envelope,kind:string){if(kind.startsWith('provider-'))return docusignArtifact(e,kind)?.sha256;if(kind==='original')return e.originalSha256;if(kind==='signed')return e.signedSha256;if(kind==='certificate')return e.certificateSha256;const [type,index]=kind.split('-');if(type==='document')return e.documents?.[Number(index)]?.sha256;if(type==='executed')return e.documents?.[Number(index)]?.signedSha256;if(type==='paper')return e.signers[Number(index)]?.paper?.sha256;if(type==='mark')return e.signers[Number(index)]?.adoption?.sha256;if(type==='initials')return e.signers[Number(index)]?.initialsAdoption?.sha256;return kind.startsWith('supplement-')?e.supplements?.find(s=>kind==='supplement-'+s.id)?.sha256:undefined}
 function memoryEntry(name:string,bytes:Uint8Array,metadata:{record:string;title:string;status:string}):Entry{return{name,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),...metadata,async*open(offset,length){yield bytes.subarray(offset,offset+length)}}}
 async function* entries(env:Bindings,job:Job):AsyncGenerator<Entry>{
  for await(const row of rows(env.DB,job.id,'envelopes')){

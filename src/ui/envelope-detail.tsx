@@ -1,3 +1,4 @@
+import { DocusignRecord } from './docusign-record'
 import branding from '../branding.json'
 import { EnvelopeFiling } from './envelope-folders'
 import { TooltipButton } from './tooltip-button'
@@ -113,6 +114,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     {envelope.sendHold && <div className="iw-alert" role="status"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>Sending held.</strong><p>The sending confirmation is no longer valid. A current editor must review and confirm again.</p></div></div>}
     {envelope.bulkBatch&&<p>Batch {envelope.bulkBatch.name} · row {envelope.bulkBatch.row} · approved {dateTime(envelope.bulkBatch.approvedAt)}</p>}{envelope.testMode&&<p role="status">Test mode · non-binding · no invitations sent</p>}<h2>{name}</h2>{(envelope.part11 || envelope.status==='prepared' && ['owner','admin'].includes(actor.role)) && <Part11Profile id={envelope.id} enabled={Boolean(envelope.part11)} available={envelope.status==='prepared' && ['owner','admin'].includes(actor.role)} refresh={refresh} />}{envelope.freeForm && <p className="iw-muted">Free-form signing{envelope.freeFormSetting ? ` · setting version ${envelope.freeFormSetting.version}` : ' · signers place their own fields'}</p>}<p className="iw-detail-sub">{detail && <span>{detail}</span>}<span className="iw-detail-date">Prepared {dateTime(envelope.createdAt)}</span>{['prepared', 'awaiting_signature', 'expired'].includes(envelope.status) && envelope.expiresAt && <span className="iw-detail-date">{envelope.status === 'expired' ? 'Expired' : 'Expires'} {dateTime(envelope.expiresAt)}</span>}{envelope.reminders && ['prepared', 'awaiting_signature'].includes(envelope.status) && <span>Reminders after {envelope.reminders.afterDays}, then every {envelope.reminders.everyDays} business days</span>}{envelope.copiedFrom && <span>Copied from envelope {envelope.copiedFrom.slice(0, 8)}</span>}</p>
 
+    {!envelope.docusign && <>
     <EnvelopeSupplements envelope={envelope} editable={deciding} refresh={refresh} />
     <Comments key={`comments-${envelope.id}-${envelope.status}`} base={base} />
     <h3>Signing status</h3>{mayEdit && !envelope.scheduled && turn.filter(index => envelope.signers[index].inPerson && !me(envelope.signers[index].email)).map(index => <HostSigning key={index} id={envelope.id} signer={index} name={envelope.signers[index].name} />)}
@@ -129,6 +131,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
 
     <EnvelopeFollowup key={envelope.id} envelope={envelope} editable={mayEdit} refresh={refresh} />
     <InternalApprovalStatus envelope={envelope} refresh={refresh} />
+    </>}
     {deciding && <div className="iw-decision">
       <div className="iw-alert"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>{preparedByAgent(envelope) ? `Prepared by the ${branding.name} agent.` : 'Prepared and saved.'}</strong><p>Nothing is sent until a person approves it.</p></div></div>
       <h3>Human approval</h3>
@@ -150,11 +153,12 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     </div>}
 
     <div className="iw-detail-records"><h3>Document</h3>
+    {envelope.docusign && <DocusignRecord evidence={envelope.docusign} base={base} />}
     {envelope.tags?.length?<p>Tags: {envelope.tags.join(", ")}</p>:null}
     {envelope.customFields?.length?<section aria-label="Custom envelope fields"><h3>Custom envelope fields</h3><dl>{envelope.customFields.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value||"Not set"}</dd></div>)}</dl></section>:null}
     {envelope.signers.some(s => s.values) && <section aria-label="Entered field values"><h3>Entered fields</h3><dl>{envelope.fields.flatMap(field => { const value = envelope.signers[field.signer]?.values?.[field.id]; return value ? [<div key={field.id}><dt>{field.label}</dt><dd>{displayFieldValue(field, value)}</dd></div>] : [] })}</dl></section>}
     {envelope.documents&&<section className="iw-stack" aria-label="Envelope documents"><h3>Documents</h3><ol className="iw-stack">{envelope.documents.map((d,i)=><li key={i}><strong>{d.filename}</strong><p>{d.pages} page(s) · {d.mode==='view'?'View only':d.mode==='optional'?'Optional to sign':'Required to sign'}</p><a href={`${base}/artifacts/document-${i}`} download>Original {d.filename}</a>{d.signedSha256&&<> · <a href={`${base}/artifacts/executed-${i}`} download>Executed {d.filename}</a></>}</li>)}</ol></section>}
-    <div className="iw-artifacts"><button onClick={() => setShowPdf(value => !value)}>{showPdf ? 'Hide document' : 'View document and fields'}</button><a className="iw-button" href={`${base}/artifacts/original`} download>Original PDF</a>{envelope.status === 'completed' && <><a className="iw-button" href={`${base}/artifacts/signed`} download>Executed PDF</a><a className="iw-button" href={`${base}/artifacts/certificate`} download>Certificate</a><a className="iw-button" href={`${base}/artifacts/handoff`} download>Handoff manifest</a></>}{envelope.status === 'declined' && envelope.certificateSha256 && <a className="iw-button" href={`${base}/artifacts/certificate`} download>Decline certificate</a>}<a className="iw-button" href={`${base}/artifacts/audit`} download>Audit JSON</a><a className="iw-button" href={`${base}/artifacts/custody`} download>Record custody export</a></div>
+    {!envelope.docusign && <div className="iw-artifacts"><button onClick={() => setShowPdf(value => !value)}>{showPdf ? 'Hide document' : 'View document and fields'}</button><a className="iw-button" href={`${base}/artifacts/original`} download>Original PDF</a>{envelope.status === 'completed' && <><a className="iw-button" href={`${base}/artifacts/signed`} download>Executed PDF</a><a className="iw-button" href={`${base}/artifacts/certificate`} download>Certificate</a><a className="iw-button" href={`${base}/artifacts/handoff`} download>Handoff manifest</a></>}{envelope.status === 'declined' && envelope.certificateSha256 && <a className="iw-button" href={`${base}/artifacts/certificate`} download>Decline certificate</a>}<a className="iw-button" href={`${base}/artifacts/audit`} download>Audit JSON</a><a className="iw-button" href={`${base}/artifacts/custody`} download>Record custody export</a></div>}
     {showPdf && <PdfViewer source={`${base}/artifacts/${envelope.status === 'completed' ? 'signed' : 'original'}`} fields={envelope.status === 'completed' ? [] : envelope.fields} />}
 
     {envelope.status === 'completed' && mayEdit && <SendCopy documents={envelope.documents} id={envelope.id} refresh={refresh} />}

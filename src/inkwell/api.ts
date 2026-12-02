@@ -9,6 +9,8 @@ import { prepareHubspotEnvelope } from './hubspot-envelope'
 import { getHubspotWriteback, retryHubspotWriteback } from './hubspot-writeback'
 import { hubspotSyncConfig, hubspotSyncProgress, hubspotSyncOperation } from './hubspot-sync'
 import { remoteImportJob } from './remote-import-jobs'
+import { docusignImport } from './docusign-import'
+import { DOCUSIGN_LIMIT } from './docusign-source'
 import { configureInbound, informationView, requestInformation, returnInbound, informationArtifact } from './agent-workflows'
 import { microsoftSource, microsoftReply } from './microsoft'
 import { previewRemoteImport, applyRemoteImport } from './remote-import'
@@ -252,6 +254,14 @@ api.get('/api/inkwell/notices/settings',async c=>{const actor=await requireActor
 api.post('/api/inkwell/notices/settings',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env);return c.json({ok:true,result:await saveNoticeSettings(c.env,actor,await readJson(c.req.raw,8192))})})
 // ROUTE-008: the shared contact book and the member's recent recipients, for owners, admins and senders.
 const contactRoles=['owner','admin','sender'] as const
+api.post('/api/inkwell/docusign-import/:action', async c => {
+ sameOrigin(c.req.raw, c.env)
+ const actor = await requireActor(c.req.raw, c.env, ['owner'])
+ const action = c.req.param('action'), fingerprint = c.req.header('X-Import-Fingerprint')
+ insist(action === 'preview' || action === 'apply', 'Import route not found.', 404)
+ insist(action !== 'apply' || (fingerprint && /^[a-f0-9]{64}$/.test(fingerprint)), 'Approve the preview fingerprint before applying.')
+ return c.json(await docusignImport(c.env, actor, await readJson(c.req.raw, DOCUSIGN_LIMIT), action === 'apply' ? fingerprint : undefined), 200, { 'cache-control': 'no-store' })
+})
 api.post('/api/inkwell/remote-import/jobs/:action',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner']),input=await readJson(c.req.raw,12000);return c.json(await remoteImportJob(c.env,actor,c.req.param('action'),input))})
 api.post('/api/inkwell/remote-import/:action',async c=>{sameOrigin(c.req.raw,c.env);const actor=await requireActor(c.req.raw,c.env,['owner']),input=await readJson(c.req.raw,12000),action=c.req.param('action');insist(['preview','apply'].includes(action),'Import route not found.',404);return c.json(action==='preview'?await previewRemoteImport(c.env,actor,input):await applyRemoteImport(c.env,actor,input))})
 api.get('/api/inkwell/contacts',async c=>{const actor=await requireActor(c.req.raw,c.env,contactRoles);return c.json({...await searchContacts(c.env,new URL(c.req.url).searchParams),recent:await recentRecipients(c.env,actor)})})

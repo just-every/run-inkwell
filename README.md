@@ -77,6 +77,13 @@ A person reviews the resulting prepared envelope in the workspace and approves
 it. Revoke the token in the same tab when finished. Tokens and signer codes must
 never go in source control, shell history, logs or screenshots.
 
+## Move in from Docusign
+
+Preview and apply saved Docusign eSignature API responses using an owner session.
+The import carries active supported team accounts, terminal agreements and
+their evidence, with a receipt for every skipped row. See the
+[Docusign file format and agent command](docs/import-docusign.md).
+
 ## Move in from DocuSeal
 
 In **Move in**, select `tests/fixtures/docuseal/archive.json` for a synthetic,
