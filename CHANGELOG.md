@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-02
+
+rer 0.2.163: setup finishes inside an agent sandbox that refuses ps.
+
+The agent door admits no Business token before a signed policy envelope binds the Business, and a missing Business settings row counts as stopped (Base d2b8df88). No database migrations are added in this release.
+
 ## 0.1.2 — 2026-12-02
 
 - Sign-in mail through a Business relay. `MAIL_FROM` and `MAIL_RELAY_URL` are switchable deploy settings beside `MAIL_PROVIDER` in `deploy.json`: the values the environment, an owned `--env-file` or a Business's `mail.sender` answer give are bound, and the shipped blank defaults bind only when none is given. Before, on Inkwell's pinned rer the relay's `MAIL_FROM` and `MAIL_RELAY_URL` never reached the Worker: the dry run passed, but the blank defaults were bound as plain values, so sign-in mail had no sender or relay. No migrations.

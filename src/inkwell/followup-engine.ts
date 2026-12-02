@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { smsWrite, dispatchSms, smsReady } from './sms'
 import { smsReplyCapability } from './sms-replies'
 import { followupPlace, currentFollowupRecipients, type FollowupRecipient } from './followup-recipients'
@@ -12,7 +13,7 @@ import { openLink } from './links'
 import { mailSuppressed } from './manual-invitations'
 export async function followupAttentionWrites(env:Env,e:Envelope,g:FollowupGrant,i:number,label:string) {
  const people=(await env.DB.prepare("SELECT id,email FROM oa_operators WHERE status='active' AND id IN (?,?)").bind(e.createdBy,g.escalationOwner).all<{id:string;email:string}>()).results
- return people.flatMap(p=>[env.DB.prepare("INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,followup_version,followup_envelope_version) VALUES(?,?,?,'notice',?,?,?,?,?,?)").bind(id(),e.id,i,p.email,`Follow-up: ${label}`,`A signing request needs attention.\n${new URL('/app',env.AUTH_ORIGIN).href}\n\nOpen the envelope in Inkwell to review it.`,now(),g.version,e.version+1),env.DB.prepare('INSERT INTO iw_notices(id,operator_id,envelope_id,event,at,title,recipient) VALUES(?,?,?,?,?,?,?)').bind(id(),p.id,e.id,'followup',now(),e.title,label)])
+ return people.flatMap(p=>[env.DB.prepare("INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,followup_version,followup_envelope_version) VALUES(?,?,?,'notice',?,?,?,?,?,?)").bind(id(),e.id,i,p.email,`Follow-up: ${label}`,`A signing request needs attention.\n${new URL('/app',env.AUTH_ORIGIN).href}\n\nOpen the envelope in ${branding.name} to review it.`,now(),g.version,e.version+1),env.DB.prepare('INSERT INTO iw_notices(id,operator_id,envelope_id,event,at,title,recipient) VALUES(?,?,?,?,?,?,?)').bind(id(),p.id,e.id,'followup',now(),e.title,label)])
 }
 export const contactsSinceGrant=(e:Envelope,g:FollowupGrant,i:number)=>identityEvents(e,followupPlace(i)).filter(event=>(event.action==='followup.sent'&&event.detail.signer===i||event.action==='signer.reminded'&&event.detail.signer===followupPlace(i))&&String(event.detail.passAt??event.at)>=(g.startedAt??g.at))
 export function insideWindow(g:FollowupGrant,at:number){return g.days.includes(dayOfWeek(localDate(at)))&&localHour(at)>=g.startHour&&localHour(at)<g.endHour}
@@ -95,7 +96,7 @@ async function chaseEnvelope(env:Env,before:Envelope,g:FollowupGrant,at:number) 
      const body=`${person.name},\n\n${causeText[cause]}\n${before.title}\n${new URL('/sign/'+token,env.AUTH_ORIGIN).href}\n\nSender: ${owner?.display_name??'Sender'} <${owner?.email??''}>\nThis reminder was sent automatically under ${owner?.display_name??'the sender'}'s follow-up settings.`
      if(sms){
       const capability=await smsReplyCapability(env,before,i)
-      writes.push(smsWrite(env,after,i,mobile!,'followup',`Inkwell: ${causeText[cause]}\n${before.title}\n${new URL('/sign/'+token,env.AUTH_ORIGIN).href}\nSender: ${owner?.display_name??'Sender'} <${owner?.email??''}>\nAutomatic follow-up under the sender’s settings. Reply ${capability} followed by your message to contact the sender.`))
+      writes.push(smsWrite(env,after,i,mobile!,'followup',`${branding.name}: ${causeText[cause]}\n${before.title}\n${new URL('/sign/'+token,env.AUTH_ORIGIN).href}\nSender: ${owner?.display_name??'Sender'} <${owner?.email??''}>\nAutomatic follow-up under the sender’s settings. Reply ${capability} followed by your message to contact the sender.`))
      }else writes.push(env.DB.prepare("INSERT INTO iw_mail(id,envelope_id,signer,kind,recipient,subject,body,created_at,followup_version,followup_envelope_version) VALUES(?,?,?,'notice',?,?,?,?,?,?)").bind(id(),before.id,i,person.email,`Reminder to sign: ${before.title}`,body,passAt,g.version,before.version+1))
      await appendEvent(after,'followup.sent','inkwell-followup',{signer:i,cause,version:g.version,member:g.memberId,passAt,channel:sms?'sms':'email'},passAt);s.contacts++
      if(s.contacts>=g.maxContacts)await tell('contact limit reached')

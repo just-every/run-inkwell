@@ -3609,7 +3609,7 @@
           "mode": "100644"
         },
         "src/modules/agent-door/credentials.ts": {
-          "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+          "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
           "mode": "100644"
         },
         "src/modules/agent-door/execution.ts": {
@@ -3621,7 +3621,7 @@
           "mode": "100644"
         },
         "src/modules/agent-door/operator-people.ts": {
-          "sha256": "00a1f112553c9a3ea27d0067044c277cf8dd465a78e26edd924746a9b5d977f1",
+          "sha256": "2b97a755ed9d02818df2df7b65fe4a78f88979d12eeea8b8752bbfad7332952e",
           "mode": "100644"
         },
         "src/modules/agent-door/people.ts": {
