@@ -5,6 +5,7 @@
       "browser": true,
       "hosted": true,
       "commands": [
+        "node scripts/check-test-budget.mjs",
         "pnpm exec rer check --profile first-party",
         "node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check",
         "pnpm run build",
@@ -24,7 +25,6 @@
         "pnpm run build",
         "pnpm run typecheck",
         "INKWELL_JOURNEY_SHARD=2/4 pnpm run test:api",
-        "pnpm run test:runtime",
         "INKWELL_JOURNEY_SHARD=2/4 pnpm run test:journey"
       ]
     },
@@ -38,7 +38,6 @@
         "pnpm run build",
         "pnpm run typecheck",
         "INKWELL_JOURNEY_SHARD=3/4 pnpm run test:api",
-        "pnpm run test:runtime",
         "INKWELL_JOURNEY_SHARD=3/4 pnpm run test:journey"
       ]
     },
@@ -52,7 +51,6 @@
         "pnpm run build",
         "pnpm run typecheck",
         "INKWELL_JOURNEY_SHARD=4/4 pnpm run test:api",
-        "pnpm run test:runtime",
         "INKWELL_JOURNEY_SHARD=4/4 pnpm run test:journey"
       ]
     }

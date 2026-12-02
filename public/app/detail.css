@@ -41,6 +41,10 @@
 .iw-alert strong { font-weight: 700; }
 .iw-app .iw-alert p { color: #790026; }
 .iw-decision > p { font-size: 14px; }
+.iw-context-sources { margin-block: 14px; overflow-wrap: anywhere; }
+.iw-context-sources dl { margin: 0; gap: 8px; }
+.iw-context-sources dt { font-weight: 650; }
+.iw-context-sources dd { margin: 0; }
 .iw-detail-foot .iw-check { font-size: 13.5px; }
 .iw-alert-turn { border-color: #ffe08a; background: var(--amber-wash); color: var(--amber-ink); }
 .iw-app .iw-alert-turn p { color: var(--amber-ink); }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 const people = [{ name: 'Mara Quinn', email: 'mara@freeform.example' }, { name: 'Noor Haddad', email: 'noor@freeform.example' }]
 const field = (signer, type = 'signature', extra = {}) => ({ id: `${type}-${signer}`, label: type === 'signature' ? 'Signature' : type, type, signer, page: 0, x: .1, y: .2 + signer * .3, width: .4, height: .06, ...extra })
@@ -34,7 +34,8 @@ function assertPlacedCertificate(certificate, record) {
 }
 async function publicVerify(h, bytes) { return (await h.mf.dispatchFetch(h.origin + '/api/verify', { method: 'POST', headers: { 'content-type': 'application/pdf' }, body: bytes })).json() }
 
-test('PREP-011: own placements resume behind verification/disclosure, enforce geometry and signature, survive policy disable, and bind PDF/certificate/archive custody', async () => {
+const privatePlacements = testVariants(test, "PREP-011: private placement, reassignment and completion evidence")
+privatePlacements('PREP-011: own placements resume behind verification/disclosure, enforce geometry and signature, survive policy disable, and bind PDF/certificate/archive custody', async () => {
  const h = await harness({ mailProvider: null })
  try {
   const policy = (await h.command('account.freeform', { enabled: true, expectedVersion: 0 })).result.policy
@@ -96,7 +97,7 @@ test('PREP-011: own placements resume behind verification/disclosure, enforce ge
  } finally { await h.close() }
 })
 
-test('PREP-011: reassignment clears unsigned placements and the replacement signs only their own new placements', async () => {
+privatePlacements('PREP-011: reassignment clears unsigned placements and the replacement signs only their own new placements', async () => {
  const h = await harness()
  try {
   await h.command('account.freeform', { enabled: true, expectedVersion: 0 })
@@ -119,7 +120,7 @@ test('PREP-011: reassignment clears unsigned placements and the replacement sign
  } finally { await h.close() }
 })
 
-test('PREP-011: one signer completes signature/date/initials/name/text, while decline, void and accepted paper signing discard unsigned placements', async () => {
+privatePlacements('PREP-011: one signer completes signature/date/initials/name/text, while decline, void and accepted paper signing discard unsigned placements', async () => {
  const h = await harness({ mailProvider: null })
  try {
   await h.command('account.freeform', { enabled: true, expectedVersion: 0 })

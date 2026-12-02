@@ -5,7 +5,7 @@
 // only they share, take a share back, move or delete it. Viewers and agent tokens have no templates. Group shares
 // (ADMIN-002) join this before they ship.
 import { id, insist, now, text, type Actor, type Env } from './model'
-import { atomic, commandWrite, memberRoleSql, roleGuard } from './storage'
+import { atomic, commandWrite, memberRoleSql, roleGuard, type Guard } from './storage'
 import type { CommandContext } from './envelopes'
 
 export type TemplateAccess = 'none' | 'use' | 'edit' | 'manage'
@@ -15,10 +15,20 @@ const rank: Record<TemplateAccess, number> = { none: 0, use: 1, edit: 2, manage:
 const highest = (...levels: TemplateAccess[]) => levels.reduce((a, b) => rank[b] > rank[a] ? b : a, 'none')
 const admin = (actor: Actor) => actor.role === 'owner' || actor.role === 'admin'
 
-/** The SQL condition for "this person may use template t" (alias t), with its bound values. */
-export function visibleSql(actor: Actor) {
+/** The SQL condition for a person's current template access (alias t), with its bound values. */
+export function visibleSql(actor: Actor, needed: 'use' | 'edit' = 'use') {
   if (admin(actor)) return { sql: '1=1', values: [] as string[] }
-  return { sql: "(t.created_by=?1 OR EXISTS(SELECT 1 FROM iw_template_folders f WHERE f.id=t.folder_id AND f.owner_id=?1) OR EXISTS(SELECT 1 FROM iw_template_shares s WHERE s.operator_id=?1 AND ((s.subject='template' AND s.subject_id=t.id) OR (s.subject='folder' AND s.subject_id=t.folder_id))))", values: [actor.id] }
+  const edit = needed === 'edit' ? " AND s.access='edit'" : ''
+  return { sql: `(t.created_by=?1 OR EXISTS(SELECT 1 FROM iw_template_folders f WHERE f.id=t.folder_id AND f.owner_id=?1) OR EXISTS(SELECT 1 FROM iw_template_shares s WHERE s.operator_id=?1${edit} AND ((s.subject='template' AND s.subject_id=t.id) OR (s.subject='folder' AND s.subject_id=t.folder_id))))`, values: [actor.id] }
+}
+
+export function templateUseGuard(actor: Actor, templateId: string, data: string): Guard {
+  const { sql } = visibleSql(actor)
+  const actors = Array.from(sql.matchAll(/\?1/g), () => actor.id)
+  return {
+    sql: `EXISTS(SELECT 1 FROM iw_templates t WHERE t.id=? AND t.data=? AND ${sql.replaceAll('?1', '?')})`,
+    values: [templateId, data, ...actors],
+  }
 }
 async function sharesFor(env: Env, actor: Actor) {
   return (await env.DB.prepare('SELECT subject,subject_id,access FROM iw_template_shares WHERE operator_id=?').bind(actor.id).all<{ subject: string; subject_id: string; access: 'use' | 'edit' }>()).results

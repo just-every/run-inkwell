@@ -68,6 +68,8 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     result = { ...result, outcome: 'refused', code: cause instanceof Error && ['decision_busy', 'approval_evidence_changed', 'consent_revoked'].includes(cause.message) ? cause.message : 'execution_failed' }
   } finally { if (locked) await releaseDecision(rt, row.id) }
   if (result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: saved.decision_id, approval_id: id, prepared_by: preparedBy(saved.principal), approved_by: by }
+  // The MCP retry reads the live resource. Keep only the decision and receipt.
+  if (saved.tool === 'resources/read') delete result.result
   result.execution_id = row.id
   const state = result.outcome === 'done' ? 'executed' : 'refused'
   // Keep the recorded outcome durable before attempting the final audit write.

@@ -1,9 +1,11 @@
+import { recipientLanguage } from './disclosure'
 import { recipientArtifact, recipientDocuments, remapCopyAudience } from './document-visibility'
 import { party as actingParty, appendEvent, clientEvidence, insist, now, object, randomCode, secret, sha256, text, type Client, type Envelope, type Env } from './model'
 import { atomic, commandWrite, commitEnvelope, getEnvelope, roleGuard, type Guard } from './storage'
 import { mailSuppressed } from './manual-invitations'
 import { insistAccess } from './members'
 import { readBlob } from './blobs'
+import { isSigningLanguage, localized, type SigningLanguage } from './signing-language'
 import { normalizeRoutingRule } from './routing'
 import { envelopeArtifact } from './envelopes'
 import { copyWrite, dispatchMail } from './mail'
@@ -15,10 +17,10 @@ import type { CommandContext } from './envelopes'
  * The completed envelope keeps both files in the sender's account. With mail not set up nothing is sent or recorded. */
 export const copyLimit = 20, attachmentLimit = 10_000_000
 export type Delivery = 'link' | 'attachment'
-export interface Party { name: string; email: string; role: 'signer' | 'copy' }
+export interface Party { name: string; email: string; role: 'signer' | 'copy'; language?: SigningLanguage }
 /** Signers first, in their list order, then copy recipients; a party's index is its place in this list. */
 /** ROUTE-005: a group's copy goes to the member who signed for it, never to the other members. */
-export const parties = (envelope: Envelope): Party[] => [...envelope.signers.map((_, i) => ({ ...actingParty(envelope, i), role: 'signer' as const })), ...(envelope.copies ?? []).map(c => ({ ...c, role: 'copy' as const }))]
+export const parties = (envelope: Envelope): Party[] => [...envelope.signers.map((signer, i) => ({ ...actingParty(envelope, i), language: recipientLanguage(signer), role: 'signer' as const })), ...(envelope.copies ?? []).map(c => ({ ...c, role: 'copy' as const }))]
 
 /** ROUTE-001's "receives a copy" role: 0–20 people with no action link, each email distinct from every signer's.
  * ROUTE-003: before completion each may carry an include rule (validated against the fields by validateCopyRouting). */
@@ -29,7 +31,9 @@ export function chooseCopies(value: unknown, signers: { email: string }[], rules
     const c = object(item), email = text(c.email, 'the copy recipient email', 254).toLowerCase(), includeWhen = normalizeRoutingRule(c.includeWhen)
     insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Provide a valid copy recipient email.')
     insist(rules || !includeWhen, 'A completed copy sent after completion has no routing rule.')
-    return { name: text(c.name, 'the copy recipient name', 100), email, ...(includeWhen ? { includeWhen } : {}) }
+    const language = c.language
+    insist(language === undefined || isSigningLanguage(language), 'Choose English or Spanish for each copy recipient.')
+    return { ...(language ? { language } : {}), name: text(c.name, 'the copy recipient name', 100), email, ...(includeWhen ? { includeWhen } : {}) }
   })
   const emails = [...signers.map(s => s.email), ...copies.map(c => c.email)]
   insist(new Set(emails).size === emails.length, 'Each signer and copy recipient must use a different email.')
@@ -122,34 +126,37 @@ export async function copyContext(env: Env, token: string, request: Request): Pr
 }
 export function copyView(context: CopyContext) {
   const party = parties(context.envelope)[context.link.party]
-  return { title: context.envelope.title, completedAt: context.envelope.events.find(e => e.action === 'envelope.completed')?.at, recipient: { name: party.name, email: party.email, role: party.role }, verified: context.verified, ...(context.verified&&context.envelope.documents?{documents:recipientDocuments(context.envelope,context.link.party)}:{}) }
+  return { title: context.envelope.title, language: party.language ?? 'en', completedAt: context.envelope.events.find(e => e.action === 'envelope.completed')?.at, recipient: { name: party.name, email: party.email, role: party.role }, verified: context.verified, ...(context.verified&&context.envelope.documents?{documents:recipientDocuments(context.envelope,context.link.party)}:{}) }
 }
 const linkGuard = (context: CopyContext, extra: string, values: unknown[]): Guard => ({ sql: `EXISTS(SELECT 1 FROM iw_copy_links WHERE token_hash=? AND ${extra})`, values: [context.link.token_hash, ...values] })
 /** A six-digit code to the recipient's own mailbox: one a minute, ten per link, each valid for 10 minutes. */
 export async function requestCopyCode(env: Env, context: CopyContext) {
-  insist(!mailSuppressed(env), 'Mail is not set up. Ask the sender for the completed documents.', 409)
-  const l = context.link
-  insist(!l.code_sent_at || l.code_sent_at < Date.now() - 60_000, 'Wait one minute before requesting another code.', 429)
-  insist(l.code_generation < 10, 'The code request limit was reached. Contact the sender.', 429)
+  const l = context.link, party = parties(context.envelope)[l.party], t = localized(party.language)
+  insist(!mailSuppressed(env), t('Mail is not set up. Ask the sender for the completed documents.', 'El correo no está configurado. Pida los documentos firmados a la persona remitente.'), 409)
+  insist(!l.code_sent_at || l.code_sent_at < Date.now() - 60_000, t('Wait one minute before requesting another code.', 'Espere un minuto antes de solicitar otro código.'), 429)
+  insist(l.code_generation < 10, t('The code request limit was reached. Contact the sender.', 'Se alcanzó el límite de solicitudes de códigos. Comuníquese con la persona remitente.'), 429)
   const code = randomCode(), generation = l.code_generation + 1, at = Date.now(), after = structuredClone(context.envelope)
   await appendEvent(after, 'copy.code_requested', `copy:${l.party + 1}`, { party: l.party, email: l.email })
   await commitEnvelope(env, context.envelope, after, null, [
     env.DB.prepare('UPDATE iw_copy_links SET code_hash=?,code_expires=?,code_attempts=0,code_sent_at=?,code_generation=? WHERE token_hash=?').bind(await sha256(`${env.SESSION_SECRET}:copy:${l.token_hash}:${generation}:${code}`), at + 10 * 60_000, at, generation, l.token_hash),
-    copyWrite(env, after, l.party, parties(after)[l.party], undefined, code)], [linkGuard(context, 'code_generation=?', [l.code_generation])])
+    copyWrite(env, after, l.party, party, undefined, code)], [linkGuard(context, 'code_generation=?', [l.code_generation])])
   await dispatchMail(env, after.id)
   return { ok: true }
 }
 /** Five tries per code; the right one opens this link in this browser for 24 hours. */
 export async function verifyCopyCode(env: Env, context: CopyContext, input: Record<string, unknown>) {
-  const l = context.link, code = text(input.code, 'the six-digit code', 6)
-  insist(/^\d{6}$/.test(code), 'Enter the six-digit code from your email.')
-  insist(l.code_hash && l.code_expires && l.code_expires > Date.now() && l.code_attempts < 5, 'This code expired, was already used, or reached its attempt limit. Request a new code.', 401)
+  const l = context.link, code = input.code, t = localized(parties(context.envelope)[l.party].language)
+  insist(typeof code === 'string' && /^\d{6}$/.test(code), t('Enter the six-digit code from your email.', 'Introduzca el código de seis dígitos de su correo electrónico.'))
+  insist(l.code_hash && l.code_expires && l.code_expires > Date.now() && l.code_attempts < 5, t(
+    'This code expired, was already used, or reached its attempt limit. Request a new code.',
+    'Este código caducó, ya se usó o alcanzó el límite de intentos. Solicite otro código.',
+  ), 401)
   const correct = await sha256(`${env.SESSION_SECRET}:copy:${l.token_hash}:${l.code_generation}:${code}`) === l.code_hash
   const guards = [linkGuard(context, 'code_hash=? AND code_attempts=? AND code_attempts<5 AND code_expires>?', [l.code_hash, l.code_attempts, Date.now()])], after = structuredClone(context.envelope)
   if (!correct) {
     await appendEvent(after, 'copy.code_rejected', `copy:${l.party + 1}`, { party: l.party, ...context.client })
     await commitEnvelope(env, context.envelope, after, null, [env.DB.prepare('UPDATE iw_copy_links SET code_attempts=code_attempts+1 WHERE token_hash=?').bind(l.token_hash)], guards)
-    insist(false, 'The code is incorrect.', 401)
+    insist(false, t('The code is incorrect.', 'El código es incorrecto.'), 401)
   }
   const session = secret()
   await appendEvent(after, 'copy.email_verified', `copy:${l.party + 1}`, { party: l.party, email: l.email, ...context.client })

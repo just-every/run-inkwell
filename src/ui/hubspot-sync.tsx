@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { request, dateTime } from './types'
 import { ErrorNotice, useAction } from './feedback'
-import { HubspotLaunch } from './hubspot-launch'
+import { HubspotLaunch, type CrmTemplate } from './hubspot-launch'
 import { HubspotWritebacks } from './hubspot-writebacks'
 
 type Definition = { accountId:string; scope:{kind:'all'|'selected';recordIds?:string[]}; properties:string[]; mappings:{name:string;email:string;phone?:string;company?:string};destination:'shared_contacts';updateBehavior:'preserve_local_edits';cadence:'once'|'hourly'|'daily' }
@@ -13,7 +13,7 @@ type Conflict = {id:string;recordId:string;status:string;local:Contact|null;prov
 const runLabels={ready:'Ready to continue',reading:'Reading contacts',failed:'Needs attention',completed:'Completed',stopped:'Stopped'}
 const remainingLabels={more_pages:'More contacts to import',complete:'No remaining contacts',stopped:'Authorization stopped'}
 type Progress = {runs:Run[];conflicts:Conflict[]}
-export function HubspotSettings({provider="hubspot",templates,onPrepared}:{provider?:"hubspot"|"salesforce";templates:{id:string;title:string}[];onPrepared:(id:string)=>Promise<void>}) {
+export function HubspotSettings({provider="hubspot",templates,onPrepared}:{provider?:"hubspot"|"salesforce";templates:CrmTemplate[];onPrepared:(id:string)=>Promise<void>}) {
  const salesforce=provider==='salesforce',label=salesforce?'Salesforce':'HubSpot'
  const [config,setConfig]=useState<Configuration>(),[progress,setProgress]=useState<Progress>(),[scope,setScope]=useState<'all'|'selected'>('all'),[records,setRecords]=useState(''),[cadence,setCadence]=useState<Definition['cadence']>('once'),[consent,setConsent]=useState(false),[message,setMessage]=useState('')
  const [includePhone,setIncludePhone]=useState(true),[includeCompany,setIncludeCompany]=useState(true)

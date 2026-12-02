@@ -1,3 +1,4 @@
+import { adHocPreparationGuard } from './send-policy-scopes'
 import {watermark} from './test-mode'
 import { configurePayment } from './payment-authority'
 import { parsePaymentRequirement, samePaymentRequirement, type PaymentRequirement } from './payment-requirement'
@@ -18,7 +19,9 @@ import { accessCodeHash, appendEvent, insist, now, object, sha256, text, type Ac
 import { commandWrite, commitEnvelope, getEnvelope } from './storage'
 import { chooseExpiry } from './expiry'
 import { chooseReminders } from './reminders'
+import { isSigningLanguage } from './signing-language'
 import { chooseCopies } from './completed-copies'
+import { insistInboundDefinition } from './inbound-approval'
 import { insistAccess } from './members'
 import type { CommandContext } from './envelopes'
 import { mailSuppressed } from './manual-invitations'
@@ -60,6 +63,8 @@ export async function readDraft(env: Env, input: Record<string, unknown>, base: 
     const keep = s.keepAccessCode === true && !code
     insist(!keep || (previous?.signers[i]?.email === email && previous.signers[i].accessCode), `Enter the access code for ${email} again: a kept code stays with the same recipient in the same place.`)
     accessCodes.push(keep ? 'keep' : code)
+    const language = s.language === undefined && chosen?.email === email ? chosen?.language : s.language
+    insist(language === undefined || isSigningLanguage(language), 'Choose English or Spanish for each recipient.')
     const message = optional(s.message, 'the private message', 1000)
     // IDV-001: link only is a choice per recipient, refused when mail is off (the owner's private link would be the only factor).
     insist(s.linkOnly === undefined || typeof s.linkOnly === 'boolean', 'Choose email code or link only for each recipient.')
@@ -77,7 +82,7 @@ export async function readDraft(env: Env, input: Record<string, unknown>, base: 
     insist(provider.providerAuth !== 'voice' || s.phone || previous?.signers[i]?.phone, 'Enter a US phone number for voice verification.')
     const sms = smsIdentity({sms:s.sms,phone:s.phone,linkOnly:s.linkOnly,inPerson,group:s.group},previous?.signers[i])
     insist(!sms.sms || smsReady(env), 'SMS delivery is not configured. Ask the owner to configure Twilio.',503)
-    return { ...(payment?{payment,paymentAuthority}:{}), ...provider, ...sms, ...(unresolved ? {unresolvedIdentity:true as const} : {}), ...(s.delegates === undefined ? {} : {delegates:delegatedPlaces(s.delegates)}), ...(role !== 'signer' ? { role } : {}), ...(witnesses ? { witnesses } : {}), ...(s.includeWhen===undefined?{}:{includeWhen:normalizeRoutingRule(s.includeWhen)}), ...(group ? groupPlace(group) : { name: unresolved ? '' : text(s.name, 'the signer name', 100), email }), order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(code || keep ? { accessCode: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}) }
+    return { ...(language ? { language } : {}), ...(payment?{payment,paymentAuthority}:{}), ...provider, ...sms, ...(unresolved ? {unresolvedIdentity:true as const} : {}), ...(s.delegates === undefined ? {} : {delegates:delegatedPlaces(s.delegates)}), ...(role !== 'signer' ? { role } : {}), ...(witnesses ? { witnesses } : {}), ...(s.includeWhen===undefined?{}:{includeWhen:normalizeRoutingRule(s.includeWhen)}), ...(group ? groupPlace(group) : { name: unresolved ? '' : text(s.name, 'the signer name', 100), email }), order: order as number, ...(inPerson ? { inPerson: true } : {}), ...(code || keep ? { accessCode: true } : {}), ...(s.linkOnly ? { linkOnly: true } : {}), ...(message ? { message } : {}) }
   }))
   if(previous?.signers.some((signer,i)=>signer.payment&&!samePaymentRequirement(signer.payment,signers[i]?.payment)))insist(actor&&['owner','admin'].includes(actor.role),'Only an owner or admin can remove a payment requirement.',403)
   validateDelegationGrants(signers);requireDelegationAuthority(signers,actor)
@@ -133,8 +138,23 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
   insist(!before.imported && before.status === 'prepared', 'Only a draft that has not been approved can be edited.', 409)
   // ROUTE-004: a draft waiting for internal approval is locked; a rejected one keeps its rejection until it is sent again.
   insist(before.internalApproval?.state !== 'pending', 'This envelope is waiting for internal approval and cannot be edited.', 409)
-  const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor)
-  const after: Envelope = { ...(before.microsoftSource ? {microsoftSource:structuredClone(before.microsoftSource)} : {}), folderId:before.folderId,id: before.id, version: before.version, status: 'prepared', createdAt: before.createdAt, createdBy: before.createdBy, ...(before.sendHold ? { sendHold: before.sendHold } : {}), ...(before.template ? { template: before.template } : {}), ...(before.templates ? { templates: structuredClone(before.templates) } : {}), ...(before.approvalRules ? { approvalRules: structuredClone(before.approvalRules) } : {}), ...(before.copiedFrom ? { copiedFrom: before.copiedFrom } : {}), ...(before.approvalRule ? { approvalRule: before.approvalRule } : {}), ...(before.internalApproval ? { internalApproval: before.internalApproval } : {}), events: structuredClone(before.events), ...(before.supplements ? { supplements: structuredClone(before.supplements) } : {}), ...draft }
+  const guards = await adHocPreparationGuard(env,context.actor)
+  let source
+  if (before.template?.wordSourceSha256) {
+    insist(input.pdfBase64 === undefined && input.documents === undefined && input.microsoftUploadId === undefined && !input.freeForm,
+      'Generate a new Word draft to change its PDF.', 409)
+    source = await readBlob(env.DB, before.id, 'original', before.originalSha256)
+  }
+  const { draft, bytes, accessCodes, originals } = await readDraft(env, input, now(), before, context.actor, undefined, undefined, undefined, undefined, source)
+  insistInboundDefinition({ ...draft, events: before.events })
+  if (before.events.some(event => event.action === 'agent.context_prepared')) {
+    const previous = new Map(before.fields.map(field => [field.id, field.prefill]))
+    for (const field of draft.fields) {
+      const prior = previous.get(field.id)
+      if (field.prefill && (prior?.value !== field.prefill.value || prior.source !== field.prefill.source)) field.prefill.source = 'Sender edit'
+    }
+  }
+  const after: Envelope = { ...(before.testMode ? { testMode: true as const } : {}), ...(before.brand ? { brand: before.brand } : {}), ...(before.microsoftSource ? {microsoftSource:structuredClone(before.microsoftSource)} : {}), folderId:before.folderId,id: before.id, version: before.version, status: 'prepared', createdAt: before.createdAt, createdBy: before.createdBy, ...(before.sendHold ? { sendHold: before.sendHold } : {}), ...(before.bulkBatch ? { bulkBatch: before.bulkBatch } : {}), ...(before.template ? { template: before.template } : {}), ...(before.templates ? { templates: structuredClone(before.templates) } : {}), ...(before.approvalRules ? { approvalRules: structuredClone(before.approvalRules) } : {}), ...(before.copiedFrom ? { copiedFrom: before.copiedFrom } : {}), ...(before.approvalRule ? { approvalRule: before.approvalRule } : {}), ...(before.internalApproval ? { internalApproval: before.internalApproval } : {}), events: structuredClone(before.events), ...(before.supplements ? { supplements: structuredClone(before.supplements) } : {}), ...draft }
   await appendEvent(after, 'envelope.updated', context.actor.id, draftDetail(draft))
   const result = { id: after.id }
   await commitEnvelope(env, before, after, context.actor, [
@@ -142,7 +162,7 @@ export async function updateDraft(env: Env, context: CommandContext, input: Reco
     env.DB.prepare("DELETE FROM iw_blobs WHERE envelope_id=? AND kind GLOB 'document-[0-9]*'").bind(after.id), ...await documentWrites(env,after.id,originals),...consumedUploadWrites(env,input),
     env.DB.prepare(`DELETE FROM iw_access_codes WHERE envelope_id=?${accessCodes.some(code => code === 'keep') ? ` AND signer NOT IN (${accessCodes.flatMap((code, i) => code === 'keep' ? [i] : []).join(',')})` : ''}`).bind(after.id),
     ...await accessCodeWrites(env, after.id, accessCodes),
-    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)])
+    commandWrite(env.DB, context.actor.id, context.commandId, context.fingerprint, result)],guards)
   await readBlob(env.DB, after.id, 'original', after.originalSha256)
   return result
 }

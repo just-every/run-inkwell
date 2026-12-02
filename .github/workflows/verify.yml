@@ -3,7 +3,6 @@ name: Verify
 on:
   push:
     branches: ['**']
-  pull_request:
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -18,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: seed-verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: seed-verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -111,6 +110,14 @@ jobs:
         if: ${{ hashFiles('edition.json', 'sources.lock.json') != '' }}
         run: node node_modules/@runeditrun/rer/edition-authoring/cli.mjs check
       - run: pnpm run deps
+      - name: Install the PDF sealing test dependencies
+        if: matrix.browser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python3 -m venv "$RUNNER_TEMP/inkwell-pdf-seal"
+          "$RUNNER_TEMP/inkwell-pdf-seal/bin/pip" install -r services/pdf-seal/requirements.txt
+          printf 'INKWELL_SEAL_PYTHON=%s/inkwell-pdf-seal/bin/python\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Install and probe Chromium before system dependencies
         if: matrix.browser
         run: |

@@ -1,0 +1,6 @@
+{
+  "APP_NAME": "Northwind Freight",
+  "PRIMARY_COLOR": "#173B63",
+  "OWNER_EMAIL": "compliance@northwind-freight.example",
+  "MAIL_PROVIDER": "development"
+}

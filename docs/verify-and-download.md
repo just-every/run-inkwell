@@ -14,6 +14,19 @@ Open a completed envelope from **Envelopes**. Its buttons download:
 | **Audit JSON** | Every event in the envelope's audit trail, including opaque comment metadata without comment text. |
 | **Record custody export** | The complete document record and private comment transcripts, for the record holder’s export and custody. Restoring custody does not grant the new owner access to a thread in the app. |
 
+On an installation with a PDF sealer configured, **Artifact integrity** shows the seal on the
+completed envelope. The stored combined PDF and individual executed PDFs carry the installation's
+PAdES signature. A PDF validator such as Adobe Acrobat can check that the sealed bytes are intact
+and identify the signing certificate. The completion certificate records the seal, the
+signing certificate fingerprint and the executed PDF fingerprint.
+
+An installation without a sealer continues to produce executed PDFs with SHA-256 fingerprints.
+If a configured sealer fails, the final action can be retried when service resumes. A recipient
+who can see exactly the pages in a stored component receives that sealed component. When Inkwell
+assembles a new extract, the service seals only the selected pages with its current certificate.
+Use a PDF validator to check the extract. Inkwell's public fingerprint check covers the stored
+combined PDF and completion certificate.
+
 ## Copies for everyone who took part
 
 When the last person signs, every signer and every copy recipient you added under
@@ -66,6 +79,6 @@ While an envelope awaits signature, open **Document comments**, choose a page, w
 
 ## Several documents in one envelope
 
-Use **Additional PDF** while preparing or editing a draft to add up to 20 ordered PDFs, 100 MiB together. Move a document up or down, remove it, or choose **Required to sign**, **Optional to sign** or **View only**. Every required document needs a signature field for every recipient; view-only documents have no signing fields. A matching template offers its fields for the added document, and applies only when you choose it.
+Use **Additional PDF or Word document** while preparing or editing a draft to add up to 20 ordered documents, 100 MiB together after conversion. With a configured converter, Inkwell converts Word documents (.docx) to PDFs and places their text tags as signing fields. Move a document up or down, remove it, or choose **Required to sign**, **Optional to sign** or **View only**. Every required document needs a signature field for every recipient; view-only documents have no signing fields. A matching template offers its fields for the added document, and applies only when you choose it.
 
 Each signer completes all assigned documents in one session. The envelope detail lists originals and executed documents in order; **Executed PDF** downloads the combined record. One certificate covers the individual and combined fingerprints. Copies and templates preserve the document bytes while clearing signatures for the new envelope.

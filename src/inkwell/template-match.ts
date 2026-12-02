@@ -1,3 +1,4 @@
+import type { PDFDocument } from 'pdf-lib'
 import { templateOriginal } from './template-documents'
 import { uploadedBytes } from './documents'
 // TMPL-005: an uploaded PDF is compared with the documents of the templates this person may use. A template is offered
@@ -15,7 +16,15 @@ import { templateBytes, visibleTemplates, type Template } from './templates'
 export const textThreshold = .8
 const minimumWords = 20, maxOffers = 5
 
-function shingles(words: string[]) { const runs = new Set<string>(); for (let i = 0; i + 2 < words.length; i++) runs.add(words.slice(i, i + 3).join(' ')); return runs }
+async function documentShingles(document: PDFDocument) {
+  const pages = await documentWords(document)
+  const runs = new Set<string>()
+  if (pages.reduce((count, words) => count + words.length, 0) < minimumWords) return runs
+  for (const [page, words] of pages.entries()) {
+    for (let i = 0; i + 2 < words.length; i++) runs.add(page + ':' + words.slice(i, i + 3).join(' '))
+  }
+  return runs
+}
 function similarity(a: Set<string>, b: Set<string>) { let shared = 0; for (const run of a) if (b.has(run)) shared++; return shared / (a.size + b.size - shared) }
 const sameGeometry = (a: Template['pageSizes'], b: Template['pageSizes']) => a.length === b.length && a.every((size, i) => Math.abs(size.width - b[i].width) <= 1 && Math.abs(size.height - b[i].height) <= 1)
 
@@ -25,16 +34,17 @@ export async function matchTemplates(env: Env, actor: Actor, input: Record<strin
   let upload: Set<string> | undefined
   const matches: { template: { id: string; title: string; version: number }; method: 'fingerprint' | 'text'; confidence: number }[] = []
   for (const template of await visibleTemplates(env, actor)) {
+    if (template.word) continue
     const candidates=template.documents?.map((d,i)=>({sha256:d.sha256,pageSizes:template.pageSizes.slice(d.pageStart,d.pageStart+d.pages),bytes:()=>templateOriginal(env,template,i),index:i}))??[{sha256:template.originalSha256,pageSizes:template.pageSizes,bytes:()=>templateBytes(env,template),index:undefined}];
     let best:typeof matches[number]|undefined;
     for(const candidate of candidates){
       const named={id:template.id,title:template.title,version:template.version??1,...(candidate.index===undefined?{}:{document:candidate.index})};
       if(candidate.sha256===fingerprint){best={template:named,method:'fingerprint',confidence:100};break;}
       if(!sameGeometry(candidate.pageSizes,pageSizes))continue;
-      if(!upload){const words=documentWords(document);upload=shingles(words.length>=minimumWords?words:[]);}
+      upload ??= await documentShingles(document)
       if(!upload.size)continue;
-      const words=documentWords((await parsePdf(await candidate.bytes())).document);if(words.length<minimumWords)continue;
-      const score=similarity(upload,shingles(words));if(score>=textThreshold&&(!best||score*100>best.confidence))best={template:named,method:'text',confidence:Math.floor(score*100)};
+      const candidateRuns=await documentShingles((await parsePdf(await candidate.bytes())).document)
+      const score=similarity(upload,candidateRuns);if(score>=textThreshold&&(!best||score*100>best.confidence))best={template:named,method:'text',confidence:Math.floor(score*100)};
     }
     if(best)matches.push(best);
   }

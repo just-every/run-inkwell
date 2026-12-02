@@ -1,10 +1,33 @@
 import { insist } from './model'
 import { readBytes } from './body'
 
-export function csvRows(source: string): string[][] {
- const rows:string[][]=[];let row:string[]=[],cell='',quoted=false
- for(let i=0;i<source.length;i++){const c=source[i];if(quoted){if(c==='"'&&source[i+1]==='"'){cell+='"';i++}else if(c==='"')quoted=false;else cell+=c}else if(c==='"'&&!cell)quoted=true;else if(c===','){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&source[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
- insist(!quoted,'Close the quoted CSV field.');if(cell||row.length){row.push(cell);rows.push(row)}return rows
+export function csvRows(source: string, strict = false): string[][] {
+ const rows: string[][] = []
+ let row: string[] = [], cell = '', quoted = false, closed = false
+ for (let i = 0; i < source.length; i++) {
+  const c = source[i]
+  if (quoted) {
+   if (c === '"' && source[i + 1] === '"') { cell += '"'; i++ }
+   else if (c === '"') { quoted = false; closed = true }
+   else cell += c
+  } else if (c === ',' || c === '\n' || c === '\r') {
+   row.push(cell)
+   cell = ''
+   closed = false
+   if (c !== ',') {
+    if (c === '\r' && source[i + 1] === '\n') i++
+    rows.push(row)
+    row = []
+   }
+  } else {
+   insist(!strict || (!closed && (c !== '"' || !cell)), `Malformed quoting in CSV record ${rows.length + 1}.`)
+   if (c === '"' && !cell) quoted = true
+   else cell += c
+  }
+ }
+ insist(!quoted, 'Close the quoted CSV field.')
+ if (cell || row.length || (strict && closed)) { row.push(cell); rows.push(row) }
+ return rows
 }
 const xmlText=(s:string)=>s.replace(/<[^>]*>/g,'').replace(/&#x([a-f\d]+);|&#(\d+);|&(amp|lt|gt|quot|apos);/gi,(_,hex,dec,name)=>hex||dec?String.fromCodePoint(parseInt(hex??dec,hex?16:10)):({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"} as Record<string,string>)[name])
 /** Read the first ordinary worksheet, bounded before and during inflation. Macros and formulas are never executed. */

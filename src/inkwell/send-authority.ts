@@ -1,3 +1,4 @@
+import { revisionPinEvent } from './approved-revision'
 import { appendEvent, canonical, now, sha256, type Envelope, type Env } from './model'
 import { dispatchMail } from './mail'
 import { confirmedTemplateGuard } from './template-confirmation'
@@ -5,9 +6,13 @@ import { heldNoticeWrites } from './send-hold-notices'
 import { commitEnvelope, memberRoleSql, type Guard } from './storage'
 
 /** Fingerprint only the prepared sending definition, excluding decisions derived from it and approval history. */
-export const sendingFingerprint = (e: Envelope) => sha256(canonical({
+export const sendingFingerprint = (e: Envelope) => {
+ const pin = revisionPinEvent(e)
+ return sha256(canonical({
+  ...(pin ? { revisionPin: pin.hash } : {}),
   ...(e.customFields?.length?{customFields:e.customFields}:{}), ...(e.tags?.length?{tags:e.tags}:{}),
   ...(e.freeForm ? { freeForm: true } : {}), ...(e.part11?{part11:e.part11}:{}),
+  ...(e.brand ? { brand: e.brand } : {}),
   template: e.template ?? null, ...(e.templates?{templates:e.templates,approvalRules:e.approvalRules??[]}:{}), ...(e.documents?{documents:e.documents}:{}),
   ...(e.testMode?{testMode:true}:{}), ...(e.bulkBatch?{bulkBatch:e.bulkBatch}:{}), sendOrigin: e.sendOrigin ?? null, ...(e.formSubmission?{formSubmission:e.formSubmission}:{}), consumerDisclosure: e.consumerDisclosure ?? null, adoptionMethods: e.adoptionMethods ?? null, title: e.title, filename: e.filename, originalSha256: e.originalSha256, expiresAt: e.expiresAt,
   signers: e.signers.map(({ routeResult, activatedAt, ...signer }) => signer), fields: e.fields,
@@ -15,6 +20,7 @@ export const sendingFingerprint = (e: Envelope) => sha256(canonical({
   subject: e.subject ?? '', message: e.message ?? '', reminders: e.reminders ?? null,
   allowPaper: Boolean(e.allowPaper), allowReassign: Boolean(e.allowReassign), approvalRule: e.approvalRule ?? null,
 }))
+}
 export async function confirmedSendGuard(envelope: Envelope, operator: string, action: string) {
   const guard = sendAuthorityGuard(envelope, operator)
   const confirmation = envelope.events.findLast(e => e.action === action)

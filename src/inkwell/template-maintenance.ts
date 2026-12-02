@@ -32,6 +32,7 @@ async function stableFields(fields: Field[], baseline: Field[], template: Templa
 
 async function candidates(env: Env, actor: Actor, templateId: string) {
   const { template } = await loadTemplate(env, actor, templateId, 'use')
+  insist(!template.word, 'Edit the Word source to change a Word template.', 409)
   insist(actor.id === template.createdBy, 'Only the template’s maker can review and publish its suggestions.', 403)
   const rows = (await env.DB.prepare("SELECT e.data FROM iw_envelopes e JOIN iw_events v ON v.envelope_id=e.id AND v.sequence=0 WHERE json_extract(v.data,'$.detail.template.id')=? ORDER BY e.id").bind(template.id).all<{ data: string }>()).results
   const groups = new Map<string, Candidate>()

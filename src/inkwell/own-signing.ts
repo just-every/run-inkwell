@@ -10,9 +10,10 @@ import type { CommandContext } from './envelopes'
 /** Provider-selected invitations open unverified: membership locates the recipient but never replaces their required check. */
 /** ROUTE-009: how the member's Inkwell session was signed in, from Base's session and the token that started it. */
 export async function signInMethod(env: Env, sessionId?: string) {
-  const row = sessionId ? await env.DB.prepare('SELECT s.kind AS session, t.kind AS token FROM oa_sessions s LEFT JOIN oa_tokens t ON t.id=s.source_token_id WHERE s.id=?').bind(sessionId).first<{ session: string; token: string | null }>() : null
+  const row = sessionId ? await env.DB.prepare('SELECT primary_method AS method, second_factor AS factor FROM iw_session_sign_in WHERE id=?').bind(sessionId).first<{ method: string; factor: 'passkey' | 'totp' | 'recovery' | null }>() : null
   if (!row) return 'not recorded'
-  return row.session === 'native' ? row.token === 'invite' ? 'emailed invitation link' : row.token === 'magic' ? 'emailed sign-in link' : 'owner setup' : row.session === 'oidc' ? 'single sign-on (OIDC)' : row.session === 'password' ? 'password' : row.session === 'dev' ? 'local development sign-in' : 'review sign-in'
+  const names = { passkey: 'passkey', totp: 'authenticator app', recovery: 'recovery code' }
+  return row.factor ? `${row.method} + ${names[row.factor]}` : row.method
 }
 export async function openOwnSigning(env: Env, context: CommandContext, input: Record<string, unknown>) {
   const before = await getEnvelope(env.DB, text(input.id, 'an envelope ID'))

@@ -16,6 +16,29 @@ async function apply(h,archive) {
 async function records(h) {return (await h.send('/api/inkwell/import/records',undefined,h.owner)).value.records}
 async function envelope(h,id) {return (await h.send(`/api/inkwell/envelopes/${id}`,undefined,h.owner)).value.envelope}
 
+test('ADMIN-009: a two-factor policy change during import prevents the job from committing',async()=>{
+ const h=await harness()
+ try {
+  const archive=await fixture()
+  const {fingerprint}=(await h.post('/api/inkwell/import/preview',{archive})).value
+  // Simulate a policy change between the import's initial and final authority checks.
+  await h.db.batch([
+   h.db.prepare("INSERT INTO iw_account_audit_context(singleton,actor_id,actor_kind) VALUES(1,'test-owner','operator')"),
+   h.db.prepare('CREATE TRIGGER require_factor_during_import AFTER INSERT ON ik_jobs BEGIN UPDATE oa_two_factor_policy SET required=1 WHERE singleton=1; END'),
+  ])
+  const refused=await h.post('/api/inkwell/import/apply',{archive,fingerprint},h.owner,409)
+  assert.match(refused.value.error,/GUARD/)
+  assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM ik_jobs').first()).n,0)
+  assert.equal((await h.db.prepare('SELECT required FROM oa_two_factor_policy').first()).required,0)
+  await h.db.batch([
+   h.db.prepare('DROP TRIGGER require_factor_during_import'),
+   h.db.prepare('DELETE FROM iw_account_audit_context'),
+  ])
+  await h.post('/api/inkwell/import/apply',{archive,fingerprint})
+  assert.equal((await records(h)).length,1)
+ } finally {await h.close()}
+})
+
 // Imported-envelope fixtures enter the same native store a portability restore uses.
 async function imported(h,{title,source,createdAt='2001-01-01T00:00:00.000Z'}) {
  const archive=await fixture(), pdf=archive.files[0].base64

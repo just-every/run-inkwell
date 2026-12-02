@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from '../fixtures/mail-subjects.mjs'
 import {recipientFreeformActions} from './recipient-freeform-actions.mjs'
 import {recipientTemplateActions} from './recipient-template-actions.mjs'
 import assert from 'node:assert/strict'
@@ -98,7 +99,7 @@ export async function recipientActions() {
           const url = invitation.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0], base = '/api' + new URL(url).pathname
           const page = await (await newContext(false)).newPage(); page.setDefaultTimeout(20000); await page.goto(url)
           await page.getByRole('button', { name: 'Email me a code', exact: true }).click(); await page.getByText('Code sent. Check your email.', { exact: true }).waitFor()
-          const code = app.mail(email, 'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0]
+          const code = app.mail(email, verificationCodeSubject).text.match(/\b\d{6}\b/)[0]
           await page.getByLabel('Email verification code', { exact: true }).fill(code); await page.getByRole('button', { name: 'Verify code', exact: true }).click()
           await page.getByRole('checkbox', { name: /I have read the/ }).check(); await page.getByRole('button', { name: 'Agree and continue', exact: true }).click()
           return { page, base }

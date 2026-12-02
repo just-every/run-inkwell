@@ -32,6 +32,7 @@
 .iw-row-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #f0f4f8; color: #1641a3; }
 .iw-cell-envelope strong { display: block; color: var(--ink); font-size: 15px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .iw-cell-envelope small { display: block; margin-top: 2px; color: #52617b; font-size: 13.5px; overflow-wrap: anywhere; }
+.iw-cell-envelope .iw-row-metadata { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iw-cell-signers { display: grid; gap: 6px; color: #1d2433; }
 .iw-progress { display: block; width: 100%; max-width: 128px; height: 10px; overflow: hidden; border-radius: 8px; background: #e3e8ee; }
 .iw-progress > span { display: block; height: 100%; border-radius: 8px; background: var(--app-gradient); }

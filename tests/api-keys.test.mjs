@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 const bearer = token => ({ authorization: `Bearer ${token}` })
 const actor = async (h, cookie = h.owner) => (await h.send('/api/inkwell', undefined, cookie)).value.actor
@@ -19,7 +19,8 @@ async function sender(h, email) {
   return { cookie, ...person }
 }
 
-test('API-001: fresh owners/admins mint bound expiring keys once; secrets never appear in receipts, listings, archives or restored installations', async () => {
+const keyLifecycle = testVariants(test, "API-001: key issuance, self-service, rotation and expiry warnings")
+keyLifecycle('API-001: fresh owners/admins mint bound expiring keys once; secrets never appear in receipts, listings, archives or restored installations', async () => {
   const h = await harness()
   try {
     const owner = await actor(h), admin = await h.invite('ada.keys@harbour.example', 'admin'), sam = await sender(h, 'sam.keys@harbour.example'), viewer = await h.invite('vic.keys@harbour.example', 'member')
@@ -74,7 +75,8 @@ test('API-001: fresh owners/admins mint bound expiring keys once; secrets never 
   } finally { await h.close() }
 })
 
-test('API-001: scopes and live record access constrain HTTP clients; draft preparation is idempotent per key and never sends, even with a browser cookie', async () => {
+const keyOperations = testVariants(test, 'API-001: API key scopes, live record access and sending')
+keyOperations('API-001: scopes and live record access constrain HTTP clients; draft preparation is idempotent per key and never sends, even with a browser cookie', async () => {
   const h = await harness()
   try {
     const sam = await sender(h, 'sam.client@harbour.example'), other = await sender(h, 'other.client@harbour.example')
@@ -141,7 +143,7 @@ test('API-001: scopes and live record access constrain HTTP clients; draft prepa
   } finally { await h.close() }
 })
 
-test('API-001: scope changes and revokes apply to the next call; rotation has bounded overlap and member restoration never revives suspended keys', async () => {
+keyLifecycle('API-001: scope changes and revokes apply to the next call; rotation has bounded overlap and member restoration never revives suspended keys', async () => {
   const h = await harness()
   try {
     const owner = await actor(h), sam = await sender(h, 'sam.lifecycle@harbour.example'), key = await mint(h, sam.id, ['envelopes:read', 'envelopes:prepare'], { name: 'synthetic-inkwell-81' })
@@ -222,7 +224,7 @@ test('API-001: scope changes and revokes apply to the next call; rotation has bo
 })
 
 
-test('API-001 and SEND-001: OpenAPI clients send only with explicit key scope and autonomous policy, with atomic creation, live deferred fences and fresh human recovery',async()=>{
+keyOperations('API-001 and SEND-001: OpenAPI clients send only with explicit key scope and autonomous policy, with atomic creation, live deferred fences and fresh human recovery',async()=>{
  const h=await harness()
  try {
   const owner=await actor(h),sam=await sender(h,'send.api@harbour.example'),key=await mint(h,sam.id,['envelopes:read','artifacts:read','envelopes:prepare','envelopes:send','envelopes:manage'])
@@ -311,7 +313,7 @@ test('API-001: rolling request/send limits return Retry-After and API command re
 })
 
 
-test('API-001: hourly 30/7-day warnings name only key metadata and retain single-claim delivery outcomes',async()=>{
+keyLifecycle('API-001: hourly 30/7-day warnings name only key metadata and retain single-claim delivery outcomes',async()=>{
  const h=await harness()
  try {
   const owner=await actor(h),key=await mint(h,owner.id,['envelopes:read']),revoked=await mint(h,owner.id,['envelopes:read'])
@@ -333,7 +335,7 @@ test('API-001: hourly 30/7-day warnings name only key metadata and retain single
 })
 
 
-test('API-001: template clients preserve pinned fields and prefill, enforce live use access and hold stale template revisions',async()=>{
+keyOperations('API-001: template clients preserve pinned fields and prefill, enforce live use access and hold stale template revisions',async()=>{
  const h=await harness()
  try {
   const sam=await sender(h,'template.api@harbour.example'),other=await sender(h,'other.template.api@harbour.example'),definition=await draft('Pinned API template')
@@ -375,7 +377,8 @@ test('API-001: template clients preserve pinned fields and prefill, enforce live
  }finally{await h.close()}
 })
 
-test('API-001: management clients correct unsigned recipients, rotate their identity links and preserve signed fields with per-key retries',async()=>{
+const scopedManagement = testVariants(test, "API-001: scoped management corrects recipients or resends invitations")
+scopedManagement('API-001: management clients correct unsigned recipients, rotate their identity links and preserve signed fields with per-key retries',async()=>{
  const h=await harness()
  try {
   const sam=await sender(h,'correct.client@harbour.example'),other=await sender(h,'other.correct@harbour.example')
@@ -406,7 +409,7 @@ test('API-001: management clients correct unsigned recipients, rotate their iden
  }finally{await h.close()}
 })
 
-test('API-001: scoped invitation resends preserve or revoke links explicitly and retries never send duplicate mail',async()=>{
+scopedManagement('API-001: scoped invitation resends preserve or revoke links explicitly and retries never send duplicate mail',async()=>{
  const h=await harness()
  try {
   const sam=await sender(h,'resend.client@harbour.example'),key=await mint(h,sam.id,['envelopes:send','envelopes:manage']),sendOnly=await mint(h,sam.id,['envelopes:send'])
@@ -428,7 +431,7 @@ test('API-001: scoped invitation resends preserve or revoke links explicitly and
  }finally{await h.close()}
 })
 
-test('API-001: explicit self-service permission lets a sender mint only self-bound keys and permission loss permanently suspends them',async()=>{
+keyLifecycle('API-001: explicit self-service permission lets a sender mint only self-bound keys and permission loss permanently suspends them',async()=>{
  const h=await harness()
  try {
   const owner=await actor(h),sam=await sender(h,'self.keys@harbour.example'),other=await sender(h,'other.self.keys@harbour.example'),viewer=await h.invite('viewer.self.keys@harbour.example','member')

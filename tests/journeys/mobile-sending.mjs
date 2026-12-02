@@ -8,7 +8,20 @@ import { PDFDocument } from 'pdf-lib'
 import { screenshots } from './worker.mjs'
 import { startInkwellWithMail } from './mail-worker.mjs'
 
-const inkwell = await startInkwellWithMail()
+const records = {
+  SPF: ['send.harbour.example', 'v=spf1 include:mail-provider.example -all'],
+  DKIM: ['provider._domainkey.harbour.example', 'p=c3ludGhldGljLXB1YmxpYy1rZXk='],
+  DMARC: ['_dmarc.harbour.example', 'v=DMARC1; p=quarantine'],
+}
+const dns = new Map(Object.values(records))
+let dkimPublished = false
+const inkwell = await startInkwellWithMail({ firstInvitationSent: false, networkEdge(request) {
+  const url = new URL(request.url)
+  if (url.hostname !== 'cloudflare-dns.com') return
+  const name = url.searchParams.get('name')
+  const value = name === records.DKIM[0] && !dkimPublished ? undefined : dns.get(name)
+  return Response.json(value ? { Status: 0, Answer: [{ name: name + '.', type: 16, data: JSON.stringify(value) }] } : { Status: 3 })
+} })
 try {
   const pdf = await PDFDocument.create(); pdf.addPage([612, 792])
   const title = 'Harbour Studio — phone template'
@@ -21,6 +34,20 @@ try {
   // The signed-in wordmark and browser title are the installation's name, the one sign-in reads.
   const { name: brand } = JSON.parse(await readFile('src/branding.json', 'utf8'))
   assert.ok((await page.locator('.iw-brand [data-rer-name]').first().innerText()).startsWith(brand) && (await page.title()).startsWith(brand), 'shell names the installation')
+  await page.getByRole('button', { name: 'Settings', exact: true }).tap()
+  await page.getByRole('link', { name: 'Mail readiness' }).tap()
+  await page.getByRole('heading', { name: 'Mail readiness' }).waitFor()
+  for (const [kind, [name, value]] of Object.entries(records)) {
+    await page.getByLabel(`${kind} records`).fill(`TXT ${name} ${value}`)
+  }
+  await page.getByRole('button', { name: 'Save records and check DNS' }).tap()
+  await page.getByText('DKIM · Fail').waitFor()
+  await page.locator('code').filter({ hasText: `TXT ${records.DKIM.join(' ')}` }).waitFor()
+  await noSideways('mail readiness')
+  dkimPublished = true
+  await page.getByRole('link', { name: 'Check DNS again' }).tap()
+  await page.getByText('DKIM · Pass').waitFor()
+  await page.getByRole('link', { name: 'Return to the workspace' }).tap()
   const sendFromTemplate = async (name, email) => {
     await page.getByRole('button', { name: 'Templates' }).tap()
     await page.getByRole('button', { name: `Use ${title}` }).tap()

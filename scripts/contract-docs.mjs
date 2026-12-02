@@ -14,7 +14,9 @@ const source=original.replace(/(this committed candidate has )\d+ done, \d+ part
 if(mode==='write')writeFileSync('CONTRACT.md',source)
 else if(source!==original)throw new Error('Regenerate the contract summary counts.')
 const contract=parseContract(source),lines=source.split('\n')
-let acceptance=readFileSync('ACCEPTANCE.md','utf8').replace(/\d+ done, \d+ partial and \d+ missing/g,`${contract.counts.done} done, ${contract.counts.partial} partial and ${contract.counts.missing} missing`)
+let acceptance=readFileSync('ACCEPTANCE.md','utf8')
+ .replace(/\d+ done, \d+ partial and \d+ missing/g,`${contract.counts.done} done, ${contract.counts.partial} partial and ${contract.counts.missing} missing`)
+ .replace(/(\d+ missing, )\d+ total\./,(_,prefix)=>`${prefix}${contract.counts.total} total.`)
 for(const id of selected){
  const clause=contract.clauses.find(clause=>clause.id===id)
  if(!clause)throw new Error(`Unknown clause ${id}`)

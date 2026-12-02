@@ -17,18 +17,35 @@ rer dev just-every/run-inkwell
 
 The first line installs `rer` for you alone (with its own Node if you have no Node 22 or later); the second clones,
 installs and starts Inkwell. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-inkwell` does
-both in one line. To start it again later, run `cd run-inkwell && rer dev`. The checkout pins rer **0.2.45**, Node
-**22.20.0** and pnpm **10.12.4**. Rer installs the pinned dependencies and selects
-the pinned tools itself. First launch builds and migrates the local D1 database.
+both in one line. If you already cloned the repository, run `rer dev` from the
+checkout root. If the installer just ran and the command is missing, run
+`~/.local/bin/rer dev` or add `$HOME/.local/bin` to your PATH.
+The checkout's RER, Node and pnpm pins are in `package.json`. RER normally
+selects them automatically. For tool download failures, follow the
+[runtime recovery steps](RUN-LOCALLY.md#recover-pinned-tool-downloads).
+First launch builds and migrates the local D1 database.
+For setup cleanup failures in containers, see the
+[container launch instructions](RUN-LOCALLY.md#run-in-a-linux-container-without-an-init-process).
 Open the private `RER_OPEN` URL printed by the command. It signs in the local
 owner; complete the setup page, then open the workspace. Do not share this URL.
-No external email is sent in local mode. Stop with `rer dev --stop` (or
-`npx --yes @runeditrun/rer@0.2.45 dev --stop`).
+The default development mail configuration sends no external email. Stop with `rer dev --stop`.
 
-For ordinary email-link sign-in, use `rer dev --login`, open the local outbox
-address it prints, and follow the newest sign-in message. Confirm the link.
-The outbox requires the local browser key granted by RER_OPEN; a public request
-cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-inkwell`, then from the checkout `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev`; use the same saved owner on setup reruns.
+For ordinary email-link sign-in, use `rer dev --login`, open its private
+`RER_OPEN` URL in your browser to unlock the local outbox, and follow the
+newest sign-in message. Confirm the link. To install for a real owner, run
+`rer install`, `rer setup --owner-email YOU@YOUR-DOMAIN` and `rer dev` from
+the checkout root. Use the same saved owner on setup reruns.
+
+## Adapt it for your business
+
+Use the [adaptation guide](docs/adapt-inkwell.md) to set brand, customer
+wording, envelope fields and workflow defaults. The
+[Harbour & Vine example](examples/harbour-and-vine/README.md) shows how to make
+a two-venue booking template and export agreements by venue. The
+[Atlas Robotics example](examples/atlas-robotics/README.md) configures a
+warehouse commissioning workflow. The
+[Northwind Freight example](examples/northwind-freight/README.md) uses a rate
+confirmation with a required load number and next-business-day reminders.
 
 ## Send an agreement
 
@@ -42,11 +59,12 @@ cannot read it. To install for a real owner, run `npx -y @runeditrun/rer install
 3. Review **View document and fields**, the recipients, and eligibility for
    electronic signing. Check the approval box and choose **Approve and invite
    first recipient**. Preparation alone sends nothing.
-4. Locally, open the development outbox at `/__dev/outbox` from the authenticated
-   local browser. Read the **Please sign** message and open its signing link.
-   Click **Email me a code**, then read the separate verification message in
-   the outbox and enter its six-digit code. In a deployed installation the
-   configured mail provider delivers these messages to the recipient.
+4. With default development mail, use the signing link and one-time verification code
+   shown to the owner on the envelope detail screen. To rehearse the recipient
+   view, open the link in a separate browser profile and enter the code. If
+   needed, **Create new signing link** replaces the previous link and code.
+   With a mail provider configured, recipients follow their
+   invitation and request the code by email.
 5. Review the document, fill your fields, and explicitly consent before signing.
    The next recipient's invitation is created only after the previous signature
    is recorded. Repeat for recipient two. Refresh the sender workspace.
@@ -63,10 +81,12 @@ Do not use it for documents excluded from electronic signing. The certificate
 records the actual email-code check, consent and sequence; it is not KYC or
 notarization. An unfinished envelope can be voided with a recorded reason.
 
-Owner/admin roles can prepare, approve and void. Members can read native
-records. Only the owner manages agent credentials, move-in, backup/restore and
-erasure. Server handlers enforce these boundaries independently of the UI.
-Identity settings are linked from the workspace.
+## Add a teammate
+
+Invite them from **Settings → People**. After they accept, choose their role.
+A Viewer reads every native envelope. A Sender works on their own envelopes and
+can access records explicitly shared with them. See [add a teammate](docs/team-access.md)
+for the invitation, sharing and restore steps.
 
 ## Agent preparation
 
@@ -77,7 +97,15 @@ A person reviews the resulting prepared envelope in the workspace and approves
 it. Revoke the token in the same tab when finished. Tokens and signer codes must
 never go in source control, shell history, logs or screenshots.
 
-## Move in from DocuSeal
+Agents connected through Business can follow an agreement live and replay
+missed status changes from a cursor. See [Company agents](docs/agent-door.md#follow-an-agreement).
+
+## Move in
+
+Import Docusign envelope history from an Envelope Recipient Report CSV using
+the [Move in guide](docs/move-in.md).
+
+### DocuSeal
 
 In **Move in**, select `tests/fixtures/docuseal/archive.json` for a synthetic,
 documented-shape example. **Run dry-run preview**, review the counts and
@@ -90,38 +118,24 @@ submission detail JSON plus separately supplied signed/audit PDF bytes. No API
 keys or provider calls are needed. Imported records remain provider evidence;
 Inkwell never invents historical signing verification.
 
-## Backup, restore and erasure
+## Export, back up and restore
 
-**Archive → Download full archive** saves document bytes, fields, audit history,
-import originals/journals and erasure tombstones. Browser transfers are limited
-to 24 MiB; the CLI supports larger installations. Restore into a fresh installation
-using **Inkwell archive JSON**, confirm the file, then **Restore archive**.
-Authentication, sessions, API tokens, verification codes and pending mail jobs
-are not transferred; the destination keeps its own owner and private settings.
-Existing signer invitations can request new codes after restore at their saved
-origin. A changed origin needs new envelopes; do not repurpose an old link.
+Use **Archive → Export document records** for ordinary files (PDFs, audit and
+custody JSON, a CSV index and fingerprints). Owners and admins can export
+native envelopes. The owner can also export imported custody.
 
-The owner can permanently erase a native prepared, completed or voided envelope
-from its detail screen by typing `ERASE`. Void active envelopes first. Export
-again after erasure and keep that newest archive as the erasure journal. On a
-fresh destination, attach it as **Later erasure archive** when attempting to
-restore an older backup. Old backups cannot know about later deletion without
-that journal; keep it separately. Import undo reverses native imported records
-but intentionally keeps its source custody and journal.
+Use **Archive → Whole installation archive** as owner for a restorable browser
+backup (NDJSON). For local installations, you can also stop dev and use
+`rer export --output exports/inkwell.rer`. The browser and CLI have matching
+restore commands. See [backup and restore](docs/backup-and-restore.md) for the
+formats, empty-destination steps, excluded settings and erasure journal.
 
-The CLI uses the same Base archive policy, in its streaming `.rer` format:
+## Upgrade an adapted copy
 
-```sh
-rer dev --stop
-rer export --output exports/inkwell.rer
-# In a fresh, configured destination:
-rer import --input /private/path/inkwell.rer --yes
-# When restoring against a later erasure journal:
-rer import --input /private/path/older.rer --journal /private/path/newer.rer --yes
-```
-
-Browser `.json` and CLI `.rer` are different wrappers around Base's archive
-stream. Use the matching restore door. Private archives contain personal data.
+Use the [upgrade guide](docs/upgrading.md) to merge a tagged release, rehearse
+with a private backup and verify your business settings and access before
+updating the installation. The [Northwind Freight example](examples/northwind-freight/README.md)
+uses the same process with a branded setup, a load number and a reminder rule.
 
 ## Deploy to your Cloudflare account
 
@@ -154,15 +168,24 @@ provider delivery is claimed by this first seed round.
 
 ```sh
 rer install
-pnpm run test:api
-pnpm run typecheck
+rer run test:api
+rer run typecheck
 rer verify
 ```
 
-Stop dev before builds or verification. Verify builds the real Worker, runs
-public-route integration tests and ordinary email-link sign-in, then checks the
-hosted output and hydration. GitHub runs one Verify workflow per main commit.
-The suite stays below the [200-test budget](test-budget.json).
+Stop dev before builds or verification. `rer verify` runs all partitions in
+[verification.json](verification.json), including the production Worker build,
+typecheck, API tests, runtime tests and Chromium journeys. It then checks
+hosted output and hydration. The runner downloads Playwright's headless
+Chromium when needed. Install full Chromium with `pnpm exec playwright install chromium`
+for journeys that exercise the browser's print support. For a standalone journey, set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use a compatible installed Chromium.
+For a quick configuration check, run `rer check --profile first-party`.
+For a focused API test, run `node --test --test-name-pattern 'MANAGE-002' tests/api.test.mjs`
+with the pinned tools on PATH. Some cases share fixtures prepared by earlier
+tests in the same file. Include those cases in the filter or run the full file.
+See [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the CI partitions and test budget.
+The suite follows the [200-test budget](test-budget.json).
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see
 [reuse and trust boundaries](docs/provenance.md). The run site's look (the design desk's

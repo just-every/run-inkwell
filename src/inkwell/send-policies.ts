@@ -1,7 +1,9 @@
-import { encodedScope, principalScopes, sendPolicyScopes } from './send-policy-scopes'
-import { canonical, insist, now, Refusal, sha256, text, type Env, type Envelope } from './model'
+import { encodedScope, principalScopes, senderPermissions, sendingRole, sendPolicyScopes, templatesOnlyRefusal } from './send-policy-scopes'
+import { canonical, insist, now, Refusal, sha256, text, type Env, type Envelope, type SendCredential } from './model'
 import { atomic, commandWrite, roleGuard, memberRoleSql, type Guard } from './storage'
+import { usesOnlyTemplates } from './template-record.mjs'
 import type { CommandContext } from './envelopes'
+import { oauthSendCredential } from './oauth-authority'
 
 /** ADMIN-004 / SEND-001: per-source, versioned send policies at the account scope. A policy says whether a source may send
  * (`off`, `person` = with the sending person's eligibility confirmation, `autonomous` = with no per-envelope human
@@ -14,7 +16,7 @@ export type SendMode = 'off' | 'person' | 'autonomous'
 export interface SendPolicy { scope: 'account' | 'group' | 'profile'; scopeId?: string; source: SendSource; mode: SendMode; templates: string[] | null; requireInternalApproval: boolean; deferredRelease: boolean; version: number; actor: string | null; at: string | null; reason: string | null }
 export interface SendPolicyVersion extends SendPolicy { before: Pick<SendPolicy, 'mode' | 'templates' | 'requireInternalApproval' | 'deferredRelease' | 'version'> }
 /** What an envelope records about the policy that allowed it: the source, who the send is for, and each contributing policy version. */
-export interface SendPolicyRecord { source: SendSource; mode: SendMode; principal: string; credential: { kind: 'api_key' | 'web_form' | 'hubspot' | 'salesforce'; id: string; version: number; memberVersion: number } | null; policies: { scope: 'account' | 'group' | 'profile'; scopeId?: string; version: number }[]; templates: string[] | null; requireInternalApproval: boolean; deferredRelease: boolean; fingerprint: string }
+export interface SendPolicyRecord { source: SendSource; mode: SendMode; principal: string; credential: (SendCredential & { version: number; memberVersion: number }) | null; policies: { scope: 'account' | 'group' | 'profile'; scopeId?: string; version: number }[]; templates: string[] | null; requireInternalApproval: boolean; deferredRelease: boolean; fingerprint: string }
 export interface SendDecision { allowed: boolean; code?: string; reason?: string; requiresApproval: boolean; record: SendPolicyRecord; fence: Guard; versionFence: Guard }
 export const sourceLabel: Record<SendSource, string> = { ad_hoc: 'ad hoc', template: 'template', bulk: 'bulk', web_form: 'web form', api: 'API', integration: 'HubSpot integration', microsoft: 'Microsoft 365', salesforce: 'Salesforce integration' }
 /** Opt-in defaults: the person-based sources start with the person's confirmation, every other source starts off. */
@@ -97,6 +99,7 @@ async function sendCredential(env: Env, envelope: Envelope, principal: string) {
  if(!origin)return {record:null,active:true,guard:{sql:'1=1',values:[]} as Guard}
  if(origin.credential.kind==='salesforce'){const {salesforceSendCredential}=await import('./salesforce-envelope-authority');return salesforceSendCredential(env,origin.credential.id,principal)}
  if(origin.credential.kind==='hubspot'){const {hubspotSendCredential}=await import('./hubspot-envelope-authority');return hubspotSendCredential(env,origin.credential.id,principal)}
+ if(origin.credential.kind==='oauth_grant')return oauthSendCredential(env,origin.credential.id,principal)
  if(origin.credential.kind==='web_form'){const {formCredential}=await import('./web-forms');return formCredential(env,origin.credential.id,principal)}
  const row=await env.DB.prepare('SELECT id,version,member_version FROM iw_api_keys WHERE id=?').bind(origin.credential.id).first<{id:string;version:number;member_version:number}>()
  const guard:Guard={sql:`EXISTS(SELECT 1 FROM iw_api_keys k JOIN oa_operators o ON o.id=k.member_id AND o.version=k.member_version WHERE k.id=? AND k.version=? AND k.member_id=? AND o.status='active' AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND k.expires_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND CASE WHEN o.role='member' THEN ${memberRoleSql('o.id')} ELSE o.role END=k.member_role AND k.member_role IN ('owner','admin','sender') AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='envelopes:send')) AND ?=?`,values:[origin.credential.id,row?.version??-1,principal,now(),origin.principal,principal]}
@@ -115,9 +118,30 @@ export async function evaluateSendPolicy(env: Env, envelope: Envelope, principal
   else if (options.stage === 'release' && policy.requireInternalApproval && !options.approved) [code, reason] = ['send_policy_approval', `The effective send policy for ${label} sends now requires an internal approval first.`]
   if (!credential.active) [code,reason]=['send_credential','The sending credential is no longer active or its bound member no longer has sending authority. A current editor must confirm again.']
   else if(envelope.sendOrigin && policy.mode === 'person') [code,reason]=['send_policy_person','The effective source policy requires a person to confirm each send. Prepare a draft for an editor instead.']
+  const permissionFences: Guard[] = []
+  const templateOnly = usesOnlyTemplates(envelope)
+  if (envelope.bulkBatch || !templateOnly) {
+    const {role,fence} = await sendingRole(env,principal)
+    const permissions = senderPermissions(role,memberships.list)
+    permissionFences.push(fence)
+    if (envelope.bulkBatch && !permissions.bulkSend) {
+      [code,reason] = ['bulk_permission','Bulk sending requires a grant from an owner or admin.']
+    } else if (!templateOnly && permissions.templatesOnly) {
+      const refusal = templatesOnlyRefusal()
+      code = refusal.code
+      reason = refusal.message
+    }
+  }
+  if (envelope.bulkBatch) {
+    const heldSql = "EXISTS(SELECT 1 FROM iw_bulk_batches WHERE id=? AND state='held')"
+    const batchId = envelope.bulkBatch.id
+    const held = await env.DB.prepare(`SELECT ${heldSql} AS held`).bind(batchId).first<number>('held')
+    permissionFences.push({sql:`${heldSql}=?`,values:[batchId,held]})
+    if (held) [code,reason] = ['bulk_held','This batch is held. Create and approve a new preview to send the remaining rows.']
+  }
   const effective = { source, mode: policy.mode, principal, credential: credential.record, policies: policies.map(p=>({...scopeParts(p.scope==='account'?'account':`${p.scope}:${p.scopeId}`),version:p.version})), templates: policy.templates, requireInternalApproval: policy.requireInternalApproval, deferredRelease: policy.deferredRelease }
   const record: SendPolicyRecord = { ...effective, fingerprint: await sha256(canonical(effective)) }
-  const guards = [credential.guard,memberships.fence,...policies.map(p=>versionGuard(source,p.version,p.scope==='account'?'account':`${p.scope}:${p.scopeId}`))]
+  const guards = [credential.guard,memberships.fence,...permissionFences,...policies.map(p=>versionGuard(source,p.version,p.scope==='account'?'account':`${p.scope}:${p.scopeId}`))]
   const fence: Guard = {sql:guards.map(g=>`(${g.sql})`).join(' AND '),values:guards.flatMap(g=>g.values)}
   return { allowed: !code, ...(code ? { code, reason } : {}), requiresApproval: policy.requireInternalApproval, record, versionFence: fence, fence: { sql: `${fence.sql} AND ?=1`, values: [...fence.values, code ? 0 : 1] } }
 }

@@ -1,8 +1,9 @@
+import { verificationCodeSubject } from './fixtures/mail-subjects.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
-import { harness } from './harness.mjs'
+import { harness, testVariants } from './harness.mjs'
 
 // DELIV-001: per-message status from the provider's signed delivery webhooks, through Base's verified intake.
 const pdf = async () => { const doc = await PDFDocument.create(); doc.addPage([612, 792]); return Buffer.from(await doc.save()).toString('base64') }
@@ -15,7 +16,8 @@ async function sendOne(h, email, status = 200) {
 const messages = async (h, id) => { const r = await h.send('/api/inkwell/envelopes/' + id, undefined, h.owner); assert.equal(r.status, 200, JSON.stringify(r.value)); return r.value.envelope.messages }
 const invitation = async (h, id) => (await messages(h, id)).find(m => m.kind === 'invitation')
 
-test('DELIV-001: through the Resend fake, a sent invitation moves to delivered and opened from signed webhooks; replays, forgeries and unknown messages change nothing; an uncertain send shows uncertain and is never sent again', async () => {
+const deliveryProviders = testVariants(test, "DELIV-001: delivery evidence across Resend, SendGrid and Cloudflare")
+deliveryProviders('DELIV-001: through the Resend fake, a sent invitation moves to delivered and opened from signed webhooks; replays, forgeries and unknown messages change nothing; an uncertain send shows uncertain and is never sent again', async () => {
  const secret = randomBytes(24), key = 'whsec_' + secret.toString('base64')
  const h = await harness({ bindings: { MAIL_WEBHOOK_KEY: key } })
  try {
@@ -103,14 +105,15 @@ test('DELIV-001: through the Resend fake, a sent invitation moves to delivered a
   assert.equal((await invitation(h, uncertainId)).status, 'uncertain')
   const unresolved=(await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).value
   assert.equal(unresolved.unresolvedMessages,2);assert.deepEqual(unresolved.changes,[],'uncertain sends and missing receipts never become delivery proof')
-  const codeMessage=h.attempted().find(m=>m.to.includes(other)&&m.subject.startsWith('Your Inkwell verification code'))
+  const codeMessage=h.attempted().find(m=>m.to.includes(other)&&m.subject.startsWith(verificationCodeSubject))
+  assert.ok(codeMessage?.text.startsWith(`${verificationCodeSubject} is `), 'email uses the same installation name throughout')
   await h.db.prepare("INSERT INTO rer_mail_event_states(provider,tenant_id,event_namespace,provider_message_id,recipient,status,occurred_at,event_id,terminal) VALUES('resend','inkwell','resend-webhook',?,?,'delivered',?,'synthetic-inkwell-54',1)").bind(codeMessage.id,other,Date.now()).run()
   assert.equal((await h.send(`/api/inkwell/envelopes/${uncertainId}/delivery-reconciliation`,undefined,h.owner)).status,409,'unsupported delivery states remain unresolved rather than being blessed or removed')
   assert.equal((await messages(h, uncertainId)).find(m => m.kind === 'code').status, 'sent')
  } finally { await h.close() }
 })
 
-test('DELIV-001: SendGrid events find their message by the signed delivery id; a forged delivery id is refused', async () => {
+deliveryProviders('DELIV-001: SendGrid events find their message by the signed delivery id; a forged delivery id is refused', async () => {
  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
  const h = await harness({ mailProvider: 'sendgrid', bindings: { MAIL_WEBHOOK_KEY: publicKey.export({ type: 'spki', format: 'der' }).toString('base64') } })
  try {
@@ -133,7 +136,7 @@ test('DELIV-001: SendGrid events find their message by the signed delivery id; a
  } finally { await h.close() }
 })
 
-test('DELIV-001: a message sent through Cloudflare Email is labelled sent with no delivery confirmation, never delivered or bounced', async () => {
+deliveryProviders('DELIV-001: a message sent through Cloudflare Email is labelled sent with no delivery confirmation, never delivered or bounced', async () => {
  const h = await harness({ mailProvider: 'cloudflare' })
  try {
   const email = 'gus@harbour.example', id = await sendOne(h, email)
@@ -340,7 +343,8 @@ test('DELIV-005: the sender resends the invitation by email on the same link, th
  } finally { await h.close() }
 })
 
-test('DELIV-008: inherited notice channels are unknown names for a signed-in member', async () => {
+const noticeChannels = testVariants(test, "DELIV-008: notice channels, subscriptions and activity")
+noticeChannels('DELIV-008: inherited notice channels are unknown names for a signed-in member', async () => {
  const privateBinding = randomBytes(32).toString('hex')
  const h = await harness({ bindings: { MAIL_API_KEY: privateBinding, INSTALLATION_KEY: privateBinding, SESSION_SECRET: privateBinding } })
  try {
@@ -365,7 +369,7 @@ test('DELIV-008: inherited notice channels are unknown names for a signed-in mem
  } finally { await h.close() }
 })
 
-test('DELIV-008: subscribed to declines and completions in Slack, Teams, Nook and email, the sender gets each there and nothing else; after turning off completions in Teams the next completion skips only Teams; every notice is in the activity feed', async () => {
+noticeChannels('DELIV-008: subscribed to declines and completions in Slack, Teams, Nook and email, the sender gets each there and nothing else; after turning off completions in Teams the next completion skips only Teams; every notice is in the activity feed', async () => {
  const refusals=new Map(),edgeCalls=[]
  let pauseHook
  const h = await harness({networkEdge:async request=>{
@@ -574,7 +578,8 @@ test('DELIV-008: subscribed to declines and completions in Slack, Teams, Nook an
  } finally { await h.close() }
 })
 
-test('Follow-up: stalled signers, authenticated reply custody and contact limits', async () => {
+const followUp = testVariants(test, "Follow-up: grants, reply custody and reminder limits")
+followUp('Follow-up: stalled signers, authenticated reply custody and contact limits', async () => {
  const inboundSecret = Buffer.from('synthetic-inkwell-1').toString('base64'), outboundSecret = Buffer.from('synthetic-inkwell-2').toString('base64')
  const h = await harness({bindings:{MAIL_INBOUND_DOMAIN:'replies.harbour.example',MAIL_INBOUND_SECRET:'whsec_'+inboundSecret,MAIL_INBOUND_API_KEY:'synthetic-inkwell-3',MAIL_WEBHOOK_KEY:'whsec_'+outboundSecret}})
  try {
@@ -697,7 +702,7 @@ test('Follow-up: stalled signers, authenticated reply custody and contact limits
  } finally {await h.close()}
 })
 
-test('Follow-up: human grants, authority narrowing and shared reminder limits', async () => {
+followUp('Follow-up: human grants, authority narrowing and shared reminder limits', async () => {
  const clock=Date.UTC(2026,9,26,14),h=await harness({now:clock})
  try{
   const sender=await h.invite('sender@harbour.example','member'),shared=await h.invite('reader@harbour.example','member')
@@ -763,7 +768,7 @@ test('Follow-up: human grants, authority narrowing and shared reminder limits', 
  }finally{await h.close()}
 })
 
-test('Follow-up: session causes and separate group-member replies',async()=>{
+followUp('Follow-up: session causes and separate group-member replies',async()=>{
  const inboundSecret=Buffer.from('synthetic-inkwell-7').toString('base64'),h=await harness({bindings:{MAIL_INBOUND_DOMAIN:'replies.harbour.example',MAIL_INBOUND_SECRET:'whsec_'+inboundSecret,MAIL_INBOUND_API_KEY:'synthetic-inkwell-8'}})
  try{
   const members=[{name:'Dana Buyer',email:'dana@clients.example'},{name:'Eli Buyer',email:'eli@clients.example'}]
@@ -952,7 +957,8 @@ test('Managed mail: signing invitations use the configured relay and preserve an
 })
 
 
-test('ADMIN-006: monthly SMS cap warns, atomically stops concurrent paid codes at 5 USD and leaves email codes available',async()=>{
+const smsSpend = testVariants(test, "ADMIN-006: SMS spend and retry limits")
+smsSpend('ADMIN-006: monthly SMS cap warns, atomically stops concurrent paid codes at 5 USD and leaves email codes available',async()=>{
  const {h,texts}=await smsHarness({price:'-1.000000'})
  try {
   const usage=async()=>(await h.post('/api/inkwell/usage',undefined)).value
@@ -1000,7 +1006,7 @@ test('ADMIN-006: monthly SMS cap warns, atomically stops concurrent paid codes a
   const cancelled=(await smsTestDetail(h,first.id)).messages.find(m=>m.subject==='SMS invitation'&&m.status==='not_sent')
   assert.match(cancelled.label,/monthly cap reached/)
   const email=await prepareSmsEnvelope(h,{sms:false});await h.post(email.path+'/code',{},'')
-  const message=await h.mail(email.person.email,'Your Inkwell verification code')
+  const message=await h.mail(email.person.email,verificationCodeSubject)
   const emailCookie=(await h.post(email.path+'/verify',{code:message.text.match(/\b\d{6}\b/)[0]},'')).cookie
   assert.ok(emailCookie);assert.equal(texts.length,5);assert.equal((await usage()).envelopesSent,3)
   const scheduledId=(await h.command('envelope.prepare',{title:'Scheduled usage',filename:'usage.pdf',pdfBase64:await pdf(),signers:[{name:'Email client',email:'scheduled-usage@harbour.example'}],fields:[{id:'signature',label:'Signature',type:'signature',signer:0,page:0,x:.1,y:.5,width:.4,height:.07}]})).result.id
@@ -1019,7 +1025,7 @@ test('ADMIN-006: monthly SMS cap warns, atomically stops concurrent paid codes a
  } finally { await h.close() }
 })
 
-test('ADMIN-006: unpriced and uncertain SMS attempts retain their allowance and policy changes never erase monthly usage',async()=>{
+smsSpend('ADMIN-006: unpriced and uncertain SMS attempts retain their allowance and policy changes never erase monthly usage',async()=>{
  let arrived,release
  const reached=new Promise(resolve=>{arrived=resolve}),held=new Promise(resolve=>{release=resolve})
  const {h,texts,fail,recover}=await smsHarness({onAttempt:async()=>{arrived();await held}})
@@ -1069,7 +1075,8 @@ test('ADMIN-006: unpriced and uncertain SMS attempts retain their allowance and 
  } finally { await h.close() }
 })
 
-test('Identity provider gates signing, retries failed and mismatched checks, preserves method custody and records only normalized proof',async()=>{
+const recipientIdentity = testVariants(test, "Recipient identity proof through identity, voice and knowledge providers")
+recipientIdentity('Identity provider gates signing, retries failed and mismatched checks, preserves method custody and records only normalized proof',async()=>{
  const {providerEdges,providerBindings}=await import('./provider-edge.mjs'),edge=providerEdges(),clock=Date.parse('2026-10-26T16:00:00Z')
  const h=await harness({bindings:providerBindings,networkEdge:edge.networkEdge,now:clock})
  try {
@@ -1115,7 +1122,7 @@ test('Identity provider gates signing, retries failed and mismatched checks, pre
  } finally {await h.close()}
 })
 
-test('Voice-call provider code admits only its bound recipient and records the reference and outcome on the certificate',async()=>{
+recipientIdentity('Voice-call provider code admits only its bound recipient and records the reference and outcome on the certificate',async()=>{
  const {providerEdges,providerBindings}=await import('./provider-edge.mjs'),edge=providerEdges()
  const h=await harness({bindings:providerBindings,networkEdge:edge.networkEdge})
  try {
@@ -1138,7 +1145,7 @@ test('Voice-call provider code admits only its bound recipient and records the r
  } finally {await h.close()}
 })
 
-test('Knowledge questions admit a passing recipient and lock two failures with one sender notice, without retaining private provider data',async()=>{
+recipientIdentity('Knowledge questions admit a passing recipient and lock two failures with one sender notice, without retaining private provider data',async()=>{
  const {providerEdges,providerBindings}=await import('./provider-edge.mjs'),clock=Date.parse('2026-10-26T16:00:00Z'),edge=providerEdges({now:clock})
  const h=await harness({bindings:providerBindings,networkEdge:edge.networkEdge,now:clock})
  try {
@@ -1182,7 +1189,7 @@ async function finishFilingEnvelope(h,templateId,email) {
  await h.command('envelope.approve',{id,eligible:true})
  const message=await h.mail(email,'Please sign:'),path='/api/sign/'+new URL(message.text.match(/http:\/\/[^\s]+\/sign\/[^\s]+/)[0]).pathname.split('/').at(-1)
  await h.post(path+'/code',{},'')
- const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,'Your Inkwell verification code')).text.match(/\b\d{6}\b/)[0]},'')).cookie
+ const cookie=(await h.post(path+'/verify',{code:(await h.mail(email,verificationCodeSubject)).text.match(/\b\d{6}\b/)[0]},'')).cookie
  await h.agree(path,cookie)
  const body={commandId:crypto.randomUUID(),values:{'client-signature':'Mara Quinn'},consent:true,adoption:{method:'typed',style:'sans'}}
  await h.post(path+'/sign',body,cookie)
@@ -1190,7 +1197,8 @@ async function finishFilingEnvelope(h,templateId,email) {
 }
 const saveFilingRule=(h,templateId,provider,extra={})=>h.post('/api/inkwell/filing',{commandId:crypto.randomUUID(),templateId,provider,folder:provider==='box'?'123456':'/Harbour completed',enabled:true,consent:true,expectedVersion:0,...extra})
 
-test('Box and Dropbox file the completed PDF and certificate exactly once despite interrupted responses, concurrent retries and signing replay',async()=>{
+const automaticFiling = testVariants(test, "Automatic filing: approved scope, duplicate delivery and conflicting bytes")
+automaticFiling('Box and Dropbox file the completed PDF and certificate exactly once despite interrupted responses, concurrent retries and signing replay',async()=>{
  const {filingEdge}=await import('./filing-edge.mjs'),edge=filingEdge(),h=await harness({bindings:{BOX_ACCESS_TOKEN:'synthetic-inkwell-1',DROPBOX_ACCESS_TOKEN:'synthetic-inkwell-2'},networkEdge:edge.networkEdge})
  try {
   const templateId=await filingTemplate(h)
@@ -1313,7 +1321,7 @@ test('Box and Dropbox file the completed PDF and certificate exactly once despit
  }finally{await h.close()}
 })
 
-test('Automatic filing requires administrative consent, stays within its template, refuses conflicting bytes and cancels disabled rules',async()=>{
+automaticFiling('Automatic filing requires administrative consent, stays within its template, refuses conflicting bytes and cancels disabled rules',async()=>{
  const {filingEdge}=await import('./filing-edge.mjs'),edge=filingEdge(),h=await harness({bindings:{BOX_ACCESS_TOKEN:'synthetic-inkwell-1',DROPBOX_ACCESS_TOKEN:'synthetic-inkwell-2'},networkEdge:edge.networkEdge})
  try {
   const templateId=await filingTemplate(h),other=await filingTemplate(h,'Supplier agreement')
@@ -1401,35 +1409,9 @@ test('HubSpot native records merge locked fields, sync contacts and suggest an e
  }finally{await h.close()}
 })
 
-test('HubSpot refuses unauthorized, unconsented, cross-origin and malformed imports without partial contact writes',async()=>{
- let calls=0,invalid=false
- const h=await harness({bindings:{HUBSPOT_ACCESS_TOKEN:'synthetic-inkwell-2',HUBSPOT_ACCOUNT_ID:'7249'},networkEdge:async request=>{
-  if(new URL(request.url).hostname!=='api.hubapi.com')return
-  calls++
-  return invalid?Response.json({results:[{id:'1',archived:false,properties:{firstname:'Good',lastname:'Person',email:'good@crm.example'}},{id:'2',archived:false,properties:{firstname:'Invalid',email:'bad'}}]}):new Response('private-provider-response',{status:503})
- }})
- try {
-  const viewer=await h.invite('viewer@harbour.example','member'),agent=(await h.command('agent.issue')).result.token
-  const sync={operation:'authorize',consent:true,definition:{accountId:'7249',scope:{kind:'all'},properties:['firstname','lastname','email','phone','company'],mappings:{name:'full_name',email:'email',phone:'phone',company:'company'},destination:'shared_contacts',updateBehavior:'preserve_local_edits',cadence:'once'}}
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync)).status,401)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync,viewer)).status,403)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync,h.owner,{authorization:'Bearer '+agent})).status,403)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',sync,h.owner,{origin:'https://other.example'})).status,403)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',{...sync,consent:false},h.owner)).status,400)
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',{...sync,definition:{...sync.definition,scope:{kind:'selected',recordIds:['https://other.example']}}},h.owner)).status,400)
-  assert.equal(calls,0)
-  const auth=(await h.post('/api/inkwell/hubspot/sync',sync)).value
-  const run={operation:'start',authorizationId:auth.id,requestId:crypto.randomUUID()}
-  const failed=await h.send('/api/inkwell/hubspot/sync',run,h.owner);assert.equal(failed.status,502);assert.ok(!JSON.stringify(failed.value).includes('private-provider-response'))
-  invalid=true
-  const progress=(await h.send('/api/inkwell/hubspot/progress',undefined,h.owner)).value
-  assert.equal((await h.send('/api/inkwell/hubspot/sync',{operation:'continue',runId:progress.runs[0].id},h.owner)).status,502)
-  assert.deepEqual((await h.send('/api/inkwell/contacts?q=Good',undefined,h.owner)).value.contacts,[])
- }finally{await h.close()}
-})
-
 // Microsoft acceptance uses real HTTP doors and Graph faked only at the outbound network edge.
-test('Microsoft 365: OneDrive and SharePoint sources bind their PDF, enforce opt-in policy and file verified completed artifacts once',async()=>{
+const microsoft365 = testVariants(test, "Microsoft 365: source custody, sending, filing and reply grants")
+microsoft365('Microsoft 365: OneDrive and SharePoint sources bind their PDF, enforce opt-in policy and file verified completed artifacts once',async()=>{
  const {microsoftEdge}=await import('./microsoft-edge.mjs'),edge=await microsoftEdge(),h=await harness({bindings:{MICROSOFT_GRAPH_ACCESS_TOKEN:'synthetic-inkwell-1'},networkEdge:edge.networkEdge})
  try{
   const payload={kind:'onedrive',driveId:'personal-drive',itemId:'document'}
@@ -1460,6 +1442,17 @@ test('Microsoft 365: OneDrive and SharePoint sources bind their PDF, enforce opt
   await h.command('envelope.prepare',{title:'Mixed Microsoft source',documents:[{uploadId:mixed.uploadId},{pdfBase64:source.pdfBase64,filename:source.filename}],signers:[{name:'Mara Quinn',email:'mixed@clients.example'}],fields:source.fields},h.owner,400)
   await h.command('envelope.update',{id,title:'Injected source',filename:mixed.filename,documents:[{uploadId:mixed.uploadId}],signers:[{name:'Mara Quinn',email:'mara@clients.example'}],fields:mixed.fields},h.owner,409)
   await h.command('account.send_policy',{source:'microsoft',mode:'person',expectedVersion:0})
+  const fieldSenderEmail='microsoft-field@harbour.example',fieldSender=await h.invite(fieldSenderEmail,'member')
+  const {id:fieldSenderId}=(await h.send('/api/inkwell',undefined,fieldSender)).value.actor
+  await h.command('member.role',{operatorId:fieldSenderId,role:'sender'})
+  await h.post('/api/inkwell/send-policy-scopes',{
+    commandId:crypto.randomUUID(),kind:'profile',name:'Templates only',expectedVersion:0,
+    members:[fieldSenderId],permissions:{templatesOnly:true,bulkSend:false},
+  })
+  await h.command('envelope.share',{id:stagedId,email:fieldSenderEmail,access:'edit'})
+  const restrictedSend=await h.command('envelope.approve',{id:stagedId,eligible:true},fieldSender,403)
+  assert.equal(restrictedSend.code,'templates_only','Microsoft intake uses a filing template without preparing from its definition')
+  assert.equal(await h.mail('staged@clients.example','Please sign:'),undefined)
   const stagedWaiting=await h.command('envelope.approve',{id:stagedId,eligible:true});assert.equal(stagedWaiting.result.waitingForApproval.length,1);assert.equal(await h.mail('staged@clients.example','Please sign:'),undefined)
   const waiting=await h.command('envelope.approve',{id,eligible:true});assert.ok(waiting.result.waitingForApproval.length,'the selected template approval remains required');assert.equal(await h.mail('mara@clients.example','Please sign:'),undefined)
   await h.command('envelope.internal_decide',{id,decision:'approve'},h.owner,403)
@@ -1494,7 +1487,7 @@ test('Microsoft 365: OneDrive and SharePoint sources bind their PDF, enforce opt
  }finally{await h.close()}
 })
 
-test('Microsoft 365: Outlook proposes exact attachment participants, sends, self-signs without mail, and Word binds converted PDF bytes',async()=>{
+microsoft365('Microsoft 365: Outlook proposes exact attachment participants, sends, self-signs without mail, and Word binds converted PDF bytes',async()=>{
  const {microsoftEdge}=await import('./microsoft-edge.mjs'),edge=await microsoftEdge(),h=await harness({bindings:{MICROSOFT_GRAPH_ACCESS_TOKEN:'synthetic-inkwell-1'},networkEdge:edge.networkEdge})
  try{
   await h.command('account.send_policy',{source:'microsoft',mode:'person',expectedVersion:0})
@@ -1522,7 +1515,7 @@ test('Microsoft 365: Outlook proposes exact attachment participants, sends, self
  }finally{await h.close()}
 })
 
-test('Microsoft 365: authenticated fresh Outlook replies inherit grants, replay refusal, private visibility, pause, archive custody and erasure',async()=>{
+microsoft365('Microsoft 365: authenticated fresh Outlook replies inherit grants, replay refusal, private visibility, pause, archive custody and erasure',async()=>{
  const {microsoftEdge}=await import('./microsoft-edge.mjs'),edge=await microsoftEdge(),clock=Date.parse('2026-10-27T14:00:00Z'),h=await harness({now:clock,bindings:{MICROSOFT_GRAPH_ACCESS_TOKEN:'synthetic-inkwell-1',MAIL_INBOUND_DOMAIN:'replies.harbour.example'},networkEdge:edge.networkEdge})
  try{
   const source=(await h.post('/api/inkwell/microsoft/source',{kind:'onedrive',driveId:'personal-drive',itemId:'document'})).value

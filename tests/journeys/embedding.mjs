@@ -1,3 +1,4 @@
+import { verificationCodeSubject } from '../fixtures/mail-subjects.mjs'
 import assert from 'node:assert/strict'
 import { embeddingLimitCases } from '../embedding-limits.mjs'
 import { embeddingAuthorityCases } from '../embedding-cases.mjs'
@@ -60,11 +61,18 @@ try{
   await frame.getByRole('button',{name:'Email me a code',exact:true}).waitFor()
   const visibleLocation=await frame.locator('body').evaluate(()=>location.href)
   assert.notEqual(visibleLocation,launchUrl,'redemption removes the launch credential from the visible location')
-  assert.equal(await frame.locator('body').evaluate((el,secret)=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>value.includes(secret)),new URL(launchUrl).pathname.split('/').at(-1)),false,'launch credentials never enter browser storage')
+  const storedCredential=await frame.locator('body').evaluate((_,secret)=>{
+   for(const name of ['localStorage','sessionStorage']){
+    try{if(Object.values(window[name]).some(value=>value.includes(secret)))return true}
+    catch(error){if(error.name!=='SecurityError')throw error}
+   }
+   return false
+  },new URL(launchUrl).pathname.split('/').at(-1))
+  assert.equal(storedCredential,false,'launch credentials never enter any storage available to the frame')
   const popupPromise=page.waitForEvent('popup');await page.evaluate(url=>{window.open(url)},app.origin+'/payment-return');const popup=await popupPromise;await popup.setViewportSize({width,height:width===390?844:1000});await popup.waitForLoadState();await popup.evaluate(origin=>opener.postMessage({type:'inkwell.signed'},origin),allowedOrigin);await page.evaluate(()=>postMessage({type:'inkwell.signed'},location.origin));assert.deepEqual(await events(page),[],'wrong event origin and source window are ignored');await popup.screenshot({path:join(proof,`${width}-native-continuation.png`),fullPage:true});await axe(popup,'Payment return '+width);await popup.close()
   await frame.getByRole('button',{name:'Email me a code',exact:true}).click()
   await frame.getByRole('status').filter({hasText:'Code sent. Check your email.'}).waitFor()
-  const code=app.mail(email,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0]
+  const code=app.mail(email,verificationCodeSubject).text.match(/\b\d{6}\b/)[0]
   await frame.getByLabel('Email verification code',{exact:true}).fill(code)
   await frame.getByRole('button',{name:'Verify code',exact:true}).click()
   await frame.getByRole('checkbox',{name:/I have read the electronic record/}).check()
@@ -95,7 +103,7 @@ try{
   launchUrl=await launch('sign',tokenFor(declineEmail));await page.reload()
   await frame.getByRole('button',{name:'Email me a code',exact:true}).click()
   await frame.getByRole('status').filter({hasText:'Code sent. Check your email.'}).waitFor()
-  await frame.getByLabel('Email verification code',{exact:true}).fill(app.mail(declineEmail,'Your Inkwell verification code').text.match(/\b\d{6}\b/)[0])
+  await frame.getByLabel('Email verification code',{exact:true}).fill(app.mail(declineEmail,verificationCodeSubject).text.match(/\b\d{6}\b/)[0])
   await frame.getByRole('button',{name:'Verify code',exact:true}).click()
   await frame.getByRole('button',{name:'Decline to sign…',exact:true}).click()
   await frame.getByLabel('Reason for declining',{exact:true}).fill('The consulting scope needs revision.')
@@ -107,7 +115,7 @@ try{
   // Preparation uses an empty browser context: no ambient native member cookie is available to the frame.
   launchUrl=await launch('prepare');await page.reload()
   await frame.getByRole('heading',{name:'Prepare an envelope',exact:true}).waitFor().catch(async error=>{console.error(await frame.locator('body').innerText());throw error})
-  await frame.getByLabel('Fixed PDF document',{exact:true}).setInputFiles({name:'consulting.pdf',mimeType:'application/pdf',buffer:bytes})
+  await frame.getByLabel('PDF or Word document',{exact:true}).setInputFiles({name:'consulting.pdf',mimeType:'application/pdf',buffer:bytes})
   await frame.locator('.iw-pdf-page').first().scrollIntoViewIfNeeded()
   await frame.locator('.iw-pdf-page[data-rendered]').first().waitFor()
   await frame.getByLabel('Envelope title',{exact:true}).fill(`Harbour Studio embedded send ${width}`)

@@ -13,9 +13,12 @@ const projection = (record: NonNullable<Awaited<ReturnType<ResourceDefinition['r
   return { snapshot: canonical({ json: value, text, untrusted, serialized: json === undefined ? undefined : JSON.parse(json) }), text: text ?? json, untrusted }
 }
 
+export const resourceDefinition = (rt: Runtime, uri: string) =>
+  rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, uri))
+
 /** A resource read uses the same admission, decision and execution as a tool. */
 export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefined {
-  const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, uri))
+  const resource = resourceDefinition(rt, uri)
   if (!resource) return undefined
   let snapshot: string | undefined
   const consentFence = async (ctx: ToolContext) => {
@@ -40,13 +43,15 @@ export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefin
       await consentFence(ctx)
       const record = await resource.read(uri, resourceContext(ctx))
       const current = record && projection(record)
-      const contents = current && [{ uri, mimeType: resource.mimeType ?? 'application/json', text: current.text,
-        ...(current.untrusted ? { _meta: { 'com.runeditrun/untrusted': true } } : {}) }]
       // Fence the awaited read itself, including a revocation inside its hook.
       await consentFence(ctx)
-      if (!contents) throw new ToolRefusal('resource_unavailable')
-      if (current?.snapshot !== snapshot) throw new ToolRefusal('resource_changed')
-      return { result: { contents } }
+      if (!current) throw new ToolRefusal('resource_unavailable')
+      if (current.snapshot !== snapshot) throw new ToolRefusal('resource_changed')
+      if (ctx.resourceByteBudget !== undefined && new TextEncoder().encode(current.text).byteLength > ctx.resourceByteBudget) {
+        throw new ToolRefusal('budget_exhausted')
+      }
+      return { result: { contents: [{ uri, mimeType: resource.mimeType ?? 'application/json', text: current.text,
+        ...(current.untrusted ? { _meta: { 'com.runeditrun/untrusted': true } } : {}) }] } }
     },
   }
 }

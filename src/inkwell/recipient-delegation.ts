@@ -110,7 +110,7 @@ export async function completeDelegation(env: Env, context: SigningContext, inpu
     if (!mobile.phone) delete changed.phone
     if (role === 'editor' && entry.message !== undefined) { insist(typeof entry.message === 'string' && entry.message.length <= 1000, 'Keep a private message to 1000 characters.'); if (entry.message.trim()) changed.message = text(entry.message, 'the private message', 1000); else delete changed.message }
     if (changedIdentity) {
-      delete changed.disclosure; delete changed.adoption; delete changed.initialsAdoption; delete changed.signingTimeZone; delete changed.part11; delete changed.hostedSender; delete changed.viewedDocuments
+      delete changed.disclosure; delete changed.adoption; delete changed.initialsAdoption; delete changed.signingTimeZone; delete changed.signingLanguage; delete changed.part11; delete changed.hostedSender; delete changed.viewedDocuments
       writes.push(env.DB.prepare(`UPDATE iw_signers SET token_hash=?,link_sealed=NULL,code_hash=NULL,code_expires=NULL,code_attempts=0,code_sent_at=NULL,code_generation=code_generation+1,session_hash=NULL,session_expires=NULL,progress=NULL WHERE envelope_id=? AND ${placeRowsSql}`).bind(await sha256(secret()), after.id, ...placeRows(place)),
         env.DB.prepare('UPDATE iw_access_codes SET passed_token=NULL,attempts=0 WHERE envelope_id=? AND signer=?').bind(after.id, place),
         env.DB.prepare("UPDATE iw_mail SET state='cancelled',body='' WHERE envelope_id=? AND signer=? AND state='pending'").bind(after.id, place),

@@ -3,8 +3,8 @@
 This edition owns `.github/workflows/verify.yml` and
 `.github/workflows/verify-nightly.yml`. They merge Base's seed Verify
 lifecycle with Inkwell's four partitions, their assertions and a 15-minute
-shard deadline. Verify runs on every branch push, pull requests and manual
-dispatch. Do not dispatch or re-run Verify for a SHA that already has a run.
+shard deadline. Branch pushes trigger Verify. Manual dispatch is also
+available. Do not dispatch or re-run Verify for a SHA that already has a run.
 
 A plan job checks reusable workflow permissions and shared artifact names with
 `node scripts/verify-ci.mjs --check-workflows`, then plans coverage from
@@ -25,8 +25,8 @@ installed authoring package and runs `pnpm run deps`. It installs Chromium and
 adds Chromium's system libraries only after a failed launch probe. The pnpm
 store, Chromium and apt package caches live in the runner's temporary
 directory. The partition then runs `rer check --profile first-party`, the
-source lock check, the build, TypeScript, its quarter of the API suite, the
-runtime tests and its quarter of the browser journeys. The
+source lock check, the build, TypeScript, its quarter of the API suite and its
+quarter of the browser journeys. Partition 1 also runs the runtime smoke test. The
 `INKWELL_JOURNEY_SHARD=N/4` selector makes the partitions. Partition 1 runs
 them through `pnpm run verify`, which keeps rer's hosted-output and hydration
 checks; the other partitions use `pnpm run verify:app`. Without the selector,
@@ -36,9 +36,11 @@ Nightly journeys runs the nightly shard, the 100-recipient capacity journey,
 on Monday and Thursday at 05:57 UTC. Release tags beginning with `v` and a
 manual Nightly journeys dispatch run every push and nightly shard.
 
-`tests/run-api.mjs` discovers every file ending in `.test.mjs` in `tests/`.
-The test budget covers these registrations, the selected browser journeys, and the
-hosted-output and runtime checks. The current browser set keeps the owner and
+`node scripts/check-test-budget.mjs` checks the count and cap in
+`test-budget.json` on partition 1. It counts the API registrations discovered
+by `tests/run-api.mjs`, one per configured browser journey, the runtime smoke
+test and standalone nightly journey, and the four checks run by `rer verify`
+after the application suite. The current browser set keeps the owner and
 signer journeys, with overlapping integration scenarios covered through HTTP.
 `tests/journeys/run.mjs` lists every ordinary browser journey explicitly,
 including the HubSpot configuration, import, launch and completion journey.
