@@ -1,6 +1,7 @@
 // The operator's frame: the white sidebar with the mark, the workspace navigation and the signed-in person,
 // and the top bar with search, the clock and New envelope.
 import { useEffect, useState, type ReactNode } from 'react'
+import branding from '../branding.json'
 import { Icon, type IconName } from './icons'
 import { clockTime, type Actor } from './types'
 
@@ -9,7 +10,7 @@ export const roleLabel = { owner: 'Owner', admin: 'Admin', sender: 'Sender', vie
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || '·'
 
 export function Brand({ href = '/app' }: { href?: string }) {
-  return <a className="iw-brand" href={href}><img src="/brand/mark.svg" width={36} height={36} alt="" /><span data-rer-name>Inkwell</span></a>
+  return <a className={branding.name.length > 14 ? 'iw-brand iw-brand-long' : 'iw-brand'} href={href}><img src="/brand/mark.svg" width={36} height={36} alt="" /><span data-rer-name>{branding.name}</span></a>
 }
 
 export function Sidebar({ place, actor, waiting, onGo }: { place: Place; actor?: Actor; waiting: number; onGo: (place: Place) => void }) {

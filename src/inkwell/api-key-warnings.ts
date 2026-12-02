@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { htmlBody } from './mail'
 import { operatorMail } from '../mail.server.mjs'
 import { id, type Env } from './model'
@@ -21,7 +22,7 @@ export async function warnApiKeys(env: Env, at: number) {
    const body=`Your API key “${key.name}” (${key.prefix}…${key.last_four}) expires at ${key.expires_at} (UTC).
 Rotate or replace it before expiry. This is an expiry warning, not a request to reveal the secret.
 ${new URL('/app',env.AUTH_ORIGIN).href}`
-   const result=await sender.send({deliveryId:warning,from:env.MAIL_FROM,to:[key.email],subject:`Inkwell API key expiry: ${days}-day warning`,text:body,html:htmlBody(body,'Open Inkwell'),headers:{'Auto-Submitted':'auto-generated'}})
+   const result=await sender.send({deliveryId:warning,from:env.MAIL_FROM,to:[key.email],subject:`${branding.name} API key expiry: ${days}-day warning`,text:body,html:htmlBody(body,`Open ${branding.name}`),headers:{'Auto-Submitted':'auto-generated'}})
    state=['accepted','development'].includes(result.status)?'sent':result.status;message=result.providerMessageId??null
   }catch{state='uncertain'}
   await env.DB.prepare('UPDATE iw_api_key_warnings SET state=?,finished_at=?,provider=?,provider_message_id=? WHERE id=?').bind(state,stamp,env.MAIL_PROVIDER??null,message,warning).run()

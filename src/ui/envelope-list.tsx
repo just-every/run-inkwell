@@ -1,5 +1,6 @@
 // The Envelopes screen's body: the heading with what is in flight, the agent strip, the status chips, the date and
 // sender filters, and one page of the table. Every count and row comes from the server's search (MANAGE-001).
+import branding from '../branding.json'
 import { canApprove, canEdit, shortDay, type Actor, type Bucket, type Envelope, type Page, type Person } from './types'
 import { nextAction, pill, signedCount, titleParts, liveSigners } from './envelope-view'
 import { Icon } from './icons'
@@ -23,9 +24,9 @@ export function AgentStrip({ prepared, actor, agents, onReview, onAccess }: { pr
   const waiting = prepared.counts.draft, first = prepared.envelopes[0]
   const active = agents.filter(agent => !agent.revokedAt).length
   const summary = prepared.total ? `prepared ${prepared.total} envelope${prepared.total === 1 ? '' : 's'} with a preparation token.` : active ? `${active} preparation token${active === 1 ? ' is' : 's are'} active. Nothing prepared yet.` : 'no preparation token yet. Agents can prepare envelopes; a person approves each one.'
-  return <section className="iw-agent" aria-label="Inkwell agent">
+  return <section className="iw-agent" aria-label={`${branding.name} agent`}>
     <img src="/brand/mark.svg" width={34} height={34} alt="" />
-    <p><strong>Inkwell agent:</strong> {summary}</p>
+    <p><strong>{branding.name} agent:</strong> {summary}</p>
     {waiting > 0 && first && canEdit(actor) && <button className="iw-link" onClick={() => onReview(first.id)}>{waiting} envelope{waiting === 1 ? ' needs' : 's need'} your approval.</button>}
     {onAccess && <button className="iw-agent-access" onClick={onAccess}>Agent access</button>}
   </section>

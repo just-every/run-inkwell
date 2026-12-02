@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { usageMonth, admitSmsUsage, smsReceiptCharge, cancelCappedSms } from './usage'
 import { dayOfWeek, localDate, localHour } from './followup-time'
 import { id, insist, now, Refusal, type Envelope, type Env } from './model'
@@ -31,7 +32,7 @@ export function smsIdentity(value: { sms?: unknown; phone?: unknown; linkOnly?: 
 }
 export function smsInvitation(env: Env, e: Envelope, signer: number, token: string) {
   insist(e.signers[signer]?.phone, 'Add this recipient’s US mobile number before resending by SMS.', 409)
-  return smsWrite(env, e, signer, e.signers[signer].phone!, 'invitation', `Inkwell: ${e.signers[signer].name}, review ${e.title}: ${new URL('/sign/' + token, env.AUTH_ORIGIN).href}\nThis signing link is private and expires ${e.expiresAt}.`)
+  return smsWrite(env, e, signer, e.signers[signer].phone!, 'invitation', `${branding.name}: ${e.signers[signer].name}, review ${e.title}: ${new URL('/sign/' + token, env.AUTH_ORIGIN).href}\nThis signing link is private and expires ${e.expiresAt}.`)
 }
 
 /** Insert after the recipient's link/code writes in the same guarded transaction. Follow-up producers must use the active explicit grant in this transaction; its version and the

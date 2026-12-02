@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { EnvelopeFiling } from './envelope-folders'
 import { TooltipButton } from './tooltip-button'
 import { Part11Profile } from './part11'
@@ -129,7 +130,7 @@ export function EnvelopeDetail({ envelope, actor, refresh, onClose, onOpen, onEd
     <EnvelopeFollowup key={envelope.id} envelope={envelope} editable={mayEdit} refresh={refresh} />
     <InternalApprovalStatus envelope={envelope} refresh={refresh} />
     {deciding && <div className="iw-decision">
-      <div className="iw-alert"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>{preparedByAgent(envelope) ? 'Prepared by the Inkwell agent.' : 'Prepared and saved.'}</strong><p>Nothing is sent until a person approves it.</p></div></div>
+      <div className="iw-alert"><span className="iw-alert-mark" aria-hidden="true">!</span><div><strong>{preparedByAgent(envelope) ? `Prepared by the ${branding.name} agent.` : 'Prepared and saved.'}</strong><p>Nothing is sent until a person approves it.</p></div></div>
       <h3>Human approval</h3>
       <RoutingPreview signers={envelope.signers} fields={envelope.fields} copies={envelope.copies} />
       <p>Review the document and recipients before sending invitations. Signatures are collected in routing order; recipients who share a number sign at the same time.</p>

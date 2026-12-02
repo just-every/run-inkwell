@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { customEnvelopeFields } from './envelope-metadata'
 import QRCode from 'qrcode/lib/browser.js'
 import { operatorMail } from '../mail.server.mjs'
@@ -112,7 +113,7 @@ export async function requestFormCode(env:Env,request:Request,formId:string,inpu
  if(!await env.DB.prepare(`SELECT 1 WHERE ${quota.sql}`).bind(...quota.values).first())throw new Refusal('This email has reached the three-code hourly limit.',429,'form_code_limit')
  await atomic(env.DB,[...form.guards,quota],[env.DB.prepare('INSERT INTO iw_form_challenges(id,form_id,email,email_hash,code_hash,created_at,expires_at) VALUES(?,?,?,?,?,?,?)').bind(challenge,formId,email,emailHash,hash,at,at+10*minute)])
  let state='uncertain'
- try{const body=`Your Inkwell web-form verification code is ${code}.\nIt expires in 10 minutes.\nForm: ${form.definition.title}`;const result=await sender.send({deliveryId:challenge,from:env.MAIL_FROM,to:[email],subject:'Your Inkwell web-form verification code',text:body,html:htmlBody(body,'Verify your email'),headers:{'Auto-Submitted':'auto-generated'}});state=['accepted','development'].includes(result.status)?'sent':result.status}catch{state='uncertain'}
+ try{const body=`Your ${branding.name} web-form verification code is ${code}.\nIt expires in 10 minutes.\nForm: ${form.definition.title}`;const result=await sender.send({deliveryId:challenge,from:env.MAIL_FROM,to:[email],subject:`Your ${branding.name} web-form verification code`,text:body,html:htmlBody(body,'Verify your email'),headers:{'Auto-Submitted':'auto-generated'}});state=['accepted','development'].includes(result.status)?'sent':result.status}catch{state='uncertain'}
  await env.DB.prepare('UPDATE iw_form_challenges SET mail_state=? WHERE id=?').bind(state,challenge).run()
  return {challengeId:challenge,expiresInSeconds:600}
 }
