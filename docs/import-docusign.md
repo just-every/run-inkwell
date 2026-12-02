@@ -5,6 +5,13 @@ Docusign account snapshot. Inkwell reads the file locally and creates no invitat
 signing links, mail jobs or provider requests. Save a restore point before loading
 into an existing installation.
 
+**Landing status — hold for the provider-export move-in.** The command accepts the
+Inkwell bundle described below. A local review submitted a representative Docusign
+document archive ZIP and an unwrapped user-list response directly to the command.
+Both received HTTP 400. The timed rehearsal starts after an agent collects and
+packages the responses. Docusign documents its ZIP download under the `archive`
+document ID. [Docusign document downloads](https://developers.docusign.com/docs/esign-rest-api/reference/envelopes/envelopedocuments/get/)
+
 ## Prepare the export
 
 The file contains saved **Docusign eSignature REST API v2.1 responses**. Docusign
