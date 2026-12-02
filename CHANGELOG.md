@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — 2026-12-01
+
+rer 0.2.163: setup finishes inside an agent sandbox that refuses ps.
+
+The agent door admits no Business token before a signed policy envelope binds the Business, and a missing Business settings row counts as stopped (Base d2b8df88). No database migrations are added in this release.
+
 ## 0.1.1 — 2026-11-30
 
 - Release carries the site bundle.

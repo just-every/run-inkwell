@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
-  "previousVersion": "0.1.0",
-  "publicReleaseNotes": "Release carries the site bundle.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "rer 0.2.163: setup finishes inside an agent sandbox that refuses ps.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Use the declared setup manifest and packaging operations. Preserve the signatures project identity and applied migration bytes."

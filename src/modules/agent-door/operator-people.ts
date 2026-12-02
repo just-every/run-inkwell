@@ -14,7 +14,8 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
   const businessOwner = async () => (await options.db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1').first<{ owner_id: string | null }>())?.owner_id ?? null
   return {
     person: read,
-    async businessStopped() { return Boolean(await options.db.prepare('SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1').first()) },
+    // A missing settings row is a stopped Business (Base d2b8df88): only a present row with stopped=0 admits Business authority.
+    async businessStopped() { return (await options.db.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{ stopped: number }>())?.stopped !== 0 },
     async sponsor({ sub }) {
       // Keep subject mapping for signed policy adoption after the door stops admitting Business calls.
       if (await businessOwner() === sub) {
