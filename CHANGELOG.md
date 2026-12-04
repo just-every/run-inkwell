@@ -2,7 +2,8 @@
 
 ## 0.1.4 — 2026-12-04
 
-- Inkwell pins rer 0.2.190 with the current Base agent door and Business settings.
+- Inkwell pins rer 0.2.191 with the current Base agent door and Business settings.
+  Deployment smoke can check the configured owner-mail sender and its acceptance receipt.
 - Company setup fills a public signing guide with the company
   name, introduction and support mailbox. Staff use the native workspace.
 - The agreement agent door proves its authentication challenge and the five

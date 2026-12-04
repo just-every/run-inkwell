@@ -1,7 +1,7 @@
 Inkwell uses Base’s shared door through its production Worker at `/mcp`,
 `/api/rer/agent-policy`, `/agents` and the native person approval and audit doors.
 MCP versions 2026-07-28 and 2025-11-25 use one registry. Inkwell pins
-`@runeditrun/rer@0.2.190` with Base `125433419f539aba1f49128403c7529ee4e62c25`.
+`@runeditrun/rer@0.2.191` with Base `9adaa7ddd1b59e660a05511798ed5ade659ce205`.
 An anonymous `POST /mcp` receives 401 and a Bearer resource-metadata challenge.
 Use a current credential to discover the declared tools with `tools/list`.
 

@@ -38,7 +38,7 @@ is tracked. To keep the seed defaults in a shared branch, run branded setup in
 a separate checkout and keep its branding diff there. Follow the
 [adaptation guide](docs/adapt-inkwell.md) for the workspace and recipient surfaces.
 
-With rer 0.2.190, `rer setup --answers PATH --non-interactive` also accepts
+With rer 0.2.191, `rer setup --answers PATH --non-interactive` also accepts
 `company.name`, `company.about` and `company.email`. Use the public company
 name, an optional introduction for recipients and an optional public support
 mailbox. Setup writes the signing guide inputs to `src/first-run.json`. The

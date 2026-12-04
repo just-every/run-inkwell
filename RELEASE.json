@@ -1,7 +1,7 @@
 {
   "version": "0.1.4",
   "previousVersion": "0.1.3",
-  "publicReleaseNotes": "Inkwell now uses rer 0.2.190. Set up a company signing guide with approved public details, discover agreement tools through MCP, and follow shared instructions for adaptation and upgrades. Additive migrations bound agent replay and preserve policy and roster retirement digests.",
+  "publicReleaseNotes": "Inkwell now uses rer 0.2.191 and supports the owner-mail sender check in deployment smoke. Set up a company signing guide with approved public details, discover agreement tools through MCP, and follow shared instructions for adaptation and upgrades. Additive migrations bound agent replay and preserve policy and roster retirement digests.",
   "migrations": [
     "migrations/core/0090_bulk_preview_revision.sql",
     "migrations/core/0090_chest_filing.sql",

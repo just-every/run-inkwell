@@ -38,7 +38,7 @@ the checkout root. Use the same saved owner on setup reruns.
 
 ## Adapt it for your business
 
-With rer 0.2.190, put your company’s public name and optional signing
+With rer 0.2.191, put your company’s public name and optional signing
 introduction and support mailbox under `company.name`, `company.about`
 and `company.email` in the private setup answers. After the owner is claimed,
 `/` gives recipients the signing guide and links to PDF verification and staff
