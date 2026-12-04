@@ -2,6 +2,7 @@ import { agentResponse } from './inkwell/door/index.ts'
 import { embedResponse } from './inkwell/embed-response'
 import { complianceRequest } from './inkwell/compliance/requests'
 import { hostedResponse } from './inkwell/in-person'
+import { signingPortalResponse } from './inkwell/signing-portal'
 import { withDemo } from './modules/demo/index.mjs'
 import { seedDemo } from './demo'
 import { rejectedResponse } from './base/rejected-response'
@@ -41,14 +42,14 @@ export default withDemo({
     if (embedded) return embedded
     const auth = await authResponse(request, env)
     if (auth) return noTransform(auth, request)
-    // The installed variant: the Lobby at / and the public claim state it reads.
+    // Serve company signing guidance after the installation is claimed.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const product = await importResponse(request, runtimeBindings(env)) ?? await archiveResponse(request,env)
     if (product) return product
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return noTransform(state, request)
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
-    if (lobby) return noTransform(lobby, request)
+    const home = await signingPortalResponse(request, runtimeBindings(env)) ?? await lobbyResponse(request, runtimeBindings(env), identity)
+    if (home) return noTransform(home, request)
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request), request)))
     })
   },

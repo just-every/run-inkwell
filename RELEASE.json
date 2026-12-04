@@ -1,8 +1,25 @@
 {
-  "version": "0.1.3",
-  "previousVersion": "0.1.2",
-  "publicReleaseNotes": "rer 0.2.163: setup finishes inside an agent sandbox that refuses ps.",
-  "migrations": [],
+  "version": "0.1.4",
+  "previousVersion": "0.1.3",
+  "publicReleaseNotes": "Set up a company signing guide with the owner’s approved public details, discover the agreement tools through MCP, and follow shared instructions for adaptation and upgrades.",
+  "migrations": [
+    "migrations/core/0090_bulk_preview_revision.sql",
+    "migrations/core/0090_chest_filing.sql",
+    "migrations/core/0090_hubspot_contact_observed.sql",
+    "migrations/core/0090_mail_readiness.sql",
+    "migrations/core/0090_oauth.sql",
+    "migrations/core/0090_onboarding_tasks.sql",
+    "migrations/core/0090_sender_permission_audit.sql",
+    "migrations/core/0090_signing_brands.sql",
+    "migrations/core/0090_template_ownership_audit.sql",
+    "migrations/core/0090_template_stages.sql",
+    "migrations/core/0090_two_factor.sql",
+    "migrations/core/0090_word_templates.sql",
+    "migrations/core/0090_word_upload_expiry.sql",
+    "migrations/core/0091_onboarding_receipt_assignee.sql",
+    "migrations/core/0091_pending_invitations.sql",
+    "migrations/core/0091_template_stage_archive_compatibility.sql"
+  ],
   "breaking": false,
   "agentUpdateInstructions": "Use the declared setup manifest and packaging operations. Preserve the signatures project identity and applied migration bytes."
 }

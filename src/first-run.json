@@ -1,0 +1,7 @@
+{
+  "opens": "the company's signing guide at / and staff workspace at /app",
+  "takes": {
+    "about": { "label": "public introduction for signers" },
+    "email": { "label": "public signing support mailbox" }
+  }
+}

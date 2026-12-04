@@ -57,6 +57,7 @@
           "src/demo",
           "src/ui",
           "src/auth.server.ts",
+          "src/first-run.json",
           "src/server.ts",
           "package.json"
         ]
@@ -92,7 +93,6 @@
       "source": {
         "kind": "local",
         "paths": [
-          "VERIFY-WORKFLOW.md",
           "scripts/edition-authoring/adopt.mjs",
           "scripts/edition-authoring/lock.mjs"
         ],
@@ -110,10 +110,6 @@
           ]
         },
         "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          },
           {
             "path": "scripts/edition-authoring/adopt.mjs",
             "originPath": "default-seed/scripts/base-cli/edition-authoring/adopt.mjs"

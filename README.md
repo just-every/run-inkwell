@@ -38,6 +38,12 @@ the checkout root. Use the same saved owner on setup reruns.
 
 ## Adapt it for your business
 
+With rer 0.2.190, put your company’s public name and optional signing
+introduction and support mailbox under `company.name`, `company.about`
+and `company.email` in the private setup answers. After the owner is claimed,
+`/` gives recipients the signing guide and links to PDF verification and staff
+sign-in. Include only details approved for publication. See [setup inputs](ONBOARDING.md).
+
 Use the [adaptation guide](docs/adapt-inkwell.md) to set brand, customer
 wording, envelope fields and workflow defaults. The
 [Harbour & Vine example](examples/harbour-and-vine/README.md) shows how to make
@@ -184,7 +190,7 @@ For a quick configuration check, run `rer check --profile first-party`.
 For a focused API test, run `node --test --test-name-pattern 'MANAGE-002' tests/api.test.mjs`
 with the pinned tools on PATH. Some cases share fixtures prepared by earlier
 tests in the same file. Include those cases in the filter or run the full file.
-See [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the CI partitions and test budget.
+See [verification.json](verification.json) for the CI partitions.
 The suite follows the [200-test budget](test-budget.json).
 
 Started from Base `fc0e1041efa55771142bbb57c4ab4743147e264d`; see

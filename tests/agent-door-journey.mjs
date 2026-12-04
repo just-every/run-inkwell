@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import surface from '../agent-surface.json' with { type: 'json' }
 import { agreementPreparation, latestLocalAgent } from './agent-door-fixtures.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, seconds, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
 
@@ -56,7 +57,7 @@ export async function agreementResourcesJourney(harness) {
     const owner = { sub: crypto.randomUUID(), email: 'owner@harbour.example' }
     const sender = { sub: crypto.randomUUID(), email: 'sender@harbour.example' }
     const context = { origin: app.origin, signer, business: crypto.randomUUID(), consent: crypto.randomUUID(), seq: 0, revision: 0,
-      person: owner, agentId: crypto.randomUUID(), surface: { tools: [], specialist: 'agreement operations' } }
+      person: owner, agentId: crypto.randomUUID(), surface }
     const iat = seconds()
     const settings = await signJws(pair.privateKey, signer.kid, 'rer-business-settings+jwt', {
       v: 1, iss: signer.issuer, aud: 'self-host', sub: signer.installationId, business: context.business,
@@ -72,13 +73,23 @@ export async function agreementResourcesJourney(harness) {
     const signedPolicy = await policyEnvelope(context, autonomousPolicy())
     await app.post('/api/rer/agent-policy', { policy: signedPolicy.policy }, '')
 
-    const ownerToken = await accessToken(context, { scope: 'agreements:prepare agreements:read' })
+    const ownerToken = await accessToken(context)
     const senderContext = { ...context, person: sender, agentId: crypto.randomUUID() }
     const senderToken = await accessToken(senderContext, { scope: 'agreements:read' })
     const prepareOnly = await accessToken(context, { scope: 'agreements:prepare' })
     const mcp = (token, method, params = {}) => app.send('/mcp', { jsonrpc: '2.0', id: 1, method, params }, '', {
-      Authorization: `Bearer ${token}`, 'MCP-Protocol-Version': '2025-11-25',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}), 'MCP-Protocol-Version': '2025-11-25',
     })
+    const unauthenticated = await mcp(null, 'tools/list')
+    assert.equal(unauthenticated.status, 401)
+    const metadataPath = '/.well-known/oauth-protected-resource/mcp'
+    assert.equal(unauthenticated.headers.get('www-authenticate'), `Bearer resource_metadata="${app.origin}${metadataPath}"`)
+    const metadata = await app.send(metadataPath)
+    assert.equal(metadata.status, 200)
+    assert.equal(metadata.value.resource, app.origin + '/mcp')
+    const tools = await mcp(ownerToken, 'tools/list')
+    assert.equal(tools.status, 200)
+    assert.deepEqual(tools.value.result.tools.map(tool => tool.name).sort(), surface.tools.map(tool => tool.name).sort())
     const read = (token, uri, requestState) => mcp(token, 'resources/read', { uri, requestState })
     const list = await mcp(senderToken, 'resources/templates/list')
     assert.equal(list.status, 200)

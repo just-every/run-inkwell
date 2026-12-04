@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 — 2026-12-04
+
+- Company setup with rer 0.2.190 fills a public signing guide with the company
+  name, introduction and support mailbox. Staff use the native workspace.
+- The agreement agent door proves its authentication challenge and the five
+  declared tools through authenticated MCP discovery.
+- Shared agent instructions cover setup, adaptation, deployment and upgrades.
+- See RELEASE.json for the additive migrations since 0.1.3.
+
 ## 0.1.3 — 2026-12-02
 
 rer 0.2.163: setup finishes inside an agent sandbox that refuses ps.

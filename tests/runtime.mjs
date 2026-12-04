@@ -30,6 +30,7 @@ try {
   assert.deepEqual(Object.keys(health.deployment ?? {}).sort(), ['fingerprint', 'sourceSha', 'versionId'])
   const document = await fetch(origin)
   assert.equal(document.status, 200)
+  assert.equal(document.headers.get('x-rer-document'), 'lobby', 'an unclaimed installation opens the setup lobby')
   const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url)))
   const escapedName = branding.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const lobbyName = escapedName.replaceAll('"', '&quot;').replaceAll("'", '&#39;')

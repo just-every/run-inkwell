@@ -325,12 +325,6 @@
         "repository": "base",
         "source": "export/HOMEPAGE-VARIANTS.md",
         "target": "HOMEPAGE-VARIANTS.md"
-      },
-      {
-        "component": "base",
-        "repository": "base",
-        "source": "export/VERIFY-WORKFLOW.md",
-        "target": "VERIFY-WORKFLOW.md"
       }
     ]
   },
@@ -434,13 +428,6 @@
       "component": "base",
       "repository": "base",
       "source": "export/SEED-COMMAND-CONTRACT.md"
-    },
-    "VERIFY-WORKFLOW.md": {
-      "sha256": "befd010a8a91cdcf6d8fac6e2cb3356f00d2f3df8d29137065678ff64d788b2c",
-      "mode": 420,
-      "component": "base",
-      "repository": "base",
-      "source": "export/VERIFY-WORKFLOW.md"
     },
     "deploy-site.json": {
       "sha256": "01fc14d0d646cdc72725dc97ca5f9144164f3b74cbcedc8a4ce4e7505dfae996",

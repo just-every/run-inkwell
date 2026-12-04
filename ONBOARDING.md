@@ -24,7 +24,8 @@ The foundation edition owns:
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's actual name and color.
+- `src/branding.json`, which stores the app's actual name and color;
+- `src/first-run.json`, which declares public content for the company's signing guide.
 
 The manifest declares branding, owner and mail inputs and an optional identity
 provider. For branded local setup, pass `APP_NAME`, `PRIMARY_COLOR` (a hex
@@ -36,6 +37,13 @@ hook saves the name and colour to `src/branding.json` before building and preser
 is tracked. To keep the seed defaults in a shared branch, run branded setup in
 a separate checkout and keep its branding diff there. Follow the
 [adaptation guide](docs/adapt-inkwell.md) for the workspace and recipient surfaces.
+
+With rer 0.2.190, `rer setup --answers PATH --non-interactive` also accepts
+`company.name`, `company.about` and `company.email`. Use the public company
+name, an optional introduction for recipients and an optional public support
+mailbox. Setup writes the signing guide inputs to `src/first-run.json`. The
+guide at `/` is available once the owner is claimed. Publish only approved
+company details in that file. Keep the answers file private.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,

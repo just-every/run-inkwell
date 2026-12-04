@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "signatures/inkwell",
-  "manifest": "c347efdc21449f059d2e122081667b9fc80636a043fbf290f524e035ad7afb5c",
+  "manifest": "8480ee391af954ed0c82277888f9e88c313971ba11e7caed68a0818e587b8b88",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
@@ -62,6 +62,7 @@
           "src/demo",
           "src/ui",
           "src/auth.server.ts",
+          "src/first-run.json",
           "src/server.ts",
           "package.json"
         ]
@@ -101,7 +102,6 @@
       "source": {
         "kind": "local",
         "paths": [
-          "VERIFY-WORKFLOW.md",
           "scripts/edition-authoring/adopt.mjs",
           "scripts/edition-authoring/lock.mjs"
         ],
@@ -119,10 +119,6 @@
           ]
         },
         "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          },
           {
             "path": "scripts/edition-authoring/adopt.mjs",
             "originPath": "default-seed/scripts/base-cli/edition-authoring/adopt.mjs"
@@ -190,19 +186,19 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "75513f87dfce03f54b34d4f0e7881e8262173cca2e95372bfe6263eee89e8229",
+      "sha256": "e541ae98a793052f6100b4d0d72971fbf1c4184af88b729a15734a7d3d6b4409",
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "02d7cdb69f52c252b16fd22cd98a4f0425263395fa5eff7a0ddf9c7e8aa7f0cd",
+      "sha256": "480e390d7c2258b896bacb6df879937a8da2578ea52483d7a0a8d7acca461c50",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c0c6d2abc7047342765a1e0e3f7ff1b12752fda1e6f79b4c039866050416113a",
+      "sha256": "8ecdac80400151b5c39ca50614e5163199162db04b69052db2c2f9b2986e376f",
       "executable": false
     },
     "composition.lock.json": {
-      "sha256": "a10b4b9d579b3477303ad7554b2fd84469f499c7cb1c067dd291735fa29aa3cd",
+      "sha256": "8d4ec5023b163dca20bc1206cc0e792af5035ca2e8288f40a2df2e39ca60f892",
       "executable": false
     },
     "CONTRACT.md": {
@@ -342,7 +338,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "c347efdc21449f059d2e122081667b9fc80636a043fbf290f524e035ad7afb5c",
+      "sha256": "8480ee391af954ed0c82277888f9e88c313971ba11e7caed68a0818e587b8b88",
       "executable": false
     },
     "examples/atlas-robotics/branding.json": {
@@ -862,7 +858,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "d7519b24f2e5187df5c85e9a13121095bb86bcd22434fb479444bd342c66c318",
+      "sha256": "9732660ddba713dc1aff38641356b3264edcb7b9980fc1f34c045dc16971d7f1",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -874,7 +870,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9192793c5823b8d7d1da486f3c5a4ca711412fa0ada09970bbbb022a5441831f",
+      "sha256": "8ab99d9c365e0832eb16cf5071e2ace6018a8035c05e1f0c4702917d31c86ed1",
       "executable": false
     },
     "packaging.json": {
@@ -1038,11 +1034,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "ef9b5f8eb8ca62793843df480ae41ee92f159cf7604b5de2d79dd45ce078210b",
+      "sha256": "04fd958eac3e13312df6d335d7482ea8e1b5ba0c238a4315341b690ad7e0ad7a",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7269d038ca32e7b81d5d0283a65ac4efb7b54d94db8e7df379066e9e0dfd1805",
+      "sha256": "c06071b170facb442bde2d0bdeb77772154a7e8c1ef7153a3ab7da2e0e1fb8d6",
       "executable": false
     },
     "rer-project.json": {
@@ -2013,6 +2009,10 @@
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
       "executable": false
     },
+    "src/first-run.json": {
+      "sha256": "4f8fa3014e08594df31cb5baf73d36150e7bc7c62e9fe82738cd67d08fccf82b",
+      "executable": false
+    },
     "src/foundation/runtime/icon-head.ts": {
       "sha256": "ce4fa9ca48534d926469829abd372d1c81c6de31fb18cb4df567bc84a598e86f",
       "executable": false
@@ -2831,6 +2831,10 @@
     },
     "src/inkwell/signing-language.ts": {
       "sha256": "05ae85d93ecb814bf932e23c83c893f2d2e45ba5ee18b92ac16a6b580df4ec66",
+      "executable": false
+    },
+    "src/inkwell/signing-portal.ts": {
+      "sha256": "fd5fda9116ca4445908af47730305060e1218d6f49e55100b2a046e242e43866",
       "executable": false
     },
     "src/inkwell/signing.ts": {
@@ -5634,7 +5638,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "bcb4ccadf8b94dbc98806a0650acb4e438d08b2fc1a5fa520e9303a9fd17f685",
+      "sha256": "f95d89555eeb9226f4250d80b072d61f2e9529958ee41f0e9cee9669b39f3888",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -6234,11 +6238,11 @@
       "executable": false
     },
     "tests/agent-door-journey.mjs": {
-      "sha256": "4c66b9dce21ddf458e26acc2ade9a294255be397f4d209e2b1fa0fa22a7324c4",
+      "sha256": "082a341296a94a2220b533af01d115a0706ed900c5fb5f482594cd610d0134cd",
       "executable": false
     },
     "tests/agent-door.test.mjs": {
-      "sha256": "919e6b92149faa73069bde949b246f239421fd78ee4b5198f7bdc7bc83cb3e2c",
+      "sha256": "4c69f592b61b9457e49d2041ec59a2fb1fc10d27104be8a547997ac235b0a380",
       "executable": false
     },
     "tests/agent-events.test.mjs": {
@@ -6682,7 +6686,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "dc877dcb6f65c7fa82598eb5a8c4fe4f40fb666e0bf3611b26dfe5611d0f19c4",
+      "sha256": "b3f63738a976336def6eab55da8f2b52f5ed300489b8b19a5bfb6e6eeb15e430",
       "executable": false
     },
     "tests/salesforce-edge.mjs": {
@@ -6741,12 +6745,8 @@
       "sha256": "2628c7b6a22daf6dd8d23fe91bacf641a3a3cb2b1f453bde4a1f0c63847fb419",
       "executable": false
     },
-    "VERIFY-WORKFLOW.md": {
-      "sha256": "4b9f91c2967629f434202c3a2872dc1c7305b8f6b8f3298432f5063399567bc4",
-      "executable": false
-    },
     "vite.config.ts": {
-      "sha256": "8cbb342a315eba6d297797e2697b76e7cdb7ca28393c03e59410e88a921063d7",
+      "sha256": "e016d288978ce88b271b03f2da2a0e39fd6839216712a8ef290801d52b131ac8",
       "executable": false
     },
     "vite.site.config.ts": {
