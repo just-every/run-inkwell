@@ -636,6 +636,18 @@
       "name": "core-0091_template_stage_archive_compatibility.sql",
       "sha256": "3e90fb897402792d99e2f45c08b3b41aacf3da36f397f6309a544b4fb4f3e0dd",
       "sql": "-- Stage approvals are installation state. Named indexes are part of the\n-- archive schema fingerprint even when their table's rows are excluded.\nDROP INDEX IF EXISTS iw_template_stages_by_template;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0092_agent_door_replay_privacy.sql",
+      "sha256": "0a823e5553d10a90b5df54bc18b1cd14f903e83f121286ba2e3304fe7019b741",
+      "sql": "-- Upgrade the existing Inkwell door to bounded replay and retain policy-reference suppression.\nALTER TABLE agent_door_agents ADD COLUMN tombstone TEXT;\nALTER TABLE agent_door_calls ADD COLUMN expires_at INTEGER;\n-- Backfill only legacy completed calls, using their start, never upgrade time.\nUPDATE agent_door_calls SET expires_at=created_at + 30*24*60*60*1000\nWHERE state NOT IN ('running','pending') AND expires_at IS NULL;\nCREATE INDEX IF NOT EXISTS agent_door_calls_expiry ON agent_door_calls(expires_at);\nCREATE TABLE IF NOT EXISTS agent_door_replay_aliases (\n  agent TEXT NOT NULL, alias TEXT NOT NULL, call_id TEXT NOT NULL, tombstone TEXT NOT NULL,\n  PRIMARY KEY(agent,alias)\n);\nCREATE TRIGGER IF NOT EXISTS agent_door_delete_replay_aliases AFTER DELETE ON agent_door_calls\nBEGIN\n  DELETE FROM agent_door_replay_aliases WHERE agent=OLD.agent AND call_id=OLD.decision_id;\nEND;\nCREATE INDEX IF NOT EXISTS agent_door_replay_aliases_call ON agent_door_replay_aliases(agent,call_id);\n\nCREATE TABLE agent_door_retired_refs (digest TEXT PRIMARY KEY, marker TEXT NOT NULL);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0093_business_retired.sql",
+      "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -144,20 +144,6 @@
         "$fixture": "preparation",
         "pointer": ""
       },
-      "resource": {
-        "uriTemplate": "inkwell://agreements/{id}",
-        "state": {
-          "id": {
-            "$from": "prepare",
-            "pointer": "/id"
-          },
-          "status": "prepared",
-          "title": {
-            "$fixture": "preparation",
-            "pointer": "/title"
-          }
-        }
-      },
       "expect": [
         {
           "class": "standard",

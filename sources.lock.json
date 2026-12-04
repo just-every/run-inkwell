@@ -182,7 +182,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "cdf767b77f9ec215ee937e232ff47b81edf1d0c03b8d534cb596661b9f5b693b",
+      "sha256": "2d1f1ffa455712d32566c3c27358660d188ee3cec95da07862292242c74361b1",
       "executable": false
     },
     "AGENTS.md": {
@@ -190,7 +190,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "4b606593b39d3ffc80f71dfa99ec20d59b00b0bd13a6e0b9f3b902cbf7208253",
+      "sha256": "1342f8ec2ad9bac933890ccbc0944da1e392ef1fbef0df10cd00a94646c55e9d",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -230,7 +230,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "aa5c680fe0c5800aebeef31661344d597cd15010f62190c8840bd510f9f6b8a1",
+      "sha256": "c83cd2008ef5b7742081d175fc41d1cdfd06397b5930fa616335fe8be732288e",
       "executable": false
     },
     "docs/agent-workflows.md": {
@@ -434,7 +434,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e83d65877bed797a9e8fcabbf87cf718cd338005dbbab393ec6db3372be2742e",
+      "sha256": "911b6980c6c81cf77d4b3952ce76148b3108bc18db363902eb2bbf82d5a9780d",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -3358,7 +3358,7 @@
       "executable": false
     },
     "src/modules/agent-door/tests/door.test.ts": {
-      "sha256": "6b112dd5835e266bc007c0d39026debad6248833d6f3a60e6e0da7114c0cfc11",
+      "sha256": "4ad02bdc85f7b0b120742cc4d7c4a8e912ec7490c7f6666f8cb48519d06f4f12",
       "executable": false
     },
     "src/modules/agent-door/tests/execution.test.ts": {

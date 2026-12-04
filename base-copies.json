@@ -326,7 +326,7 @@
       },
       "acknowledged": {
         "ONBOARDING.md": {
-          "sha256": "d7519b24f2e5187df5c85e9a13121095bb86bcd22434fb479444bd342c66c318",
+          "sha256": "9732660ddba713dc1aff38641356b3264edcb7b9980fc1f34c045dc16971d7f1",
           "mode": "100644"
         }
       }
@@ -3654,7 +3654,7 @@
       },
       "acknowledged": {
         "src/modules/agent-door/tests/door.test.ts": {
-          "sha256": "6b112dd5835e266bc007c0d39026debad6248833d6f3a60e6e0da7114c0cfc11",
+          "sha256": "4ad02bdc85f7b0b120742cc4d7c4a8e912ec7490c7f6666f8cb48519d06f4f12",
           "mode": "100644"
         },
         "src/modules/agent-door/tests/execution.test.ts": {

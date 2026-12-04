@@ -21,7 +21,7 @@ test('policy adoption closes the door until answered and preserves the last vali
   assert.equal((await r.adopt(null)).status, 200)
   const listed = await r.mcp('tools/list'); assert.deepEqual(listed.result.tools, [])
   const refused = await r.tool('records.write', args()); assert.equal(code(refused), 'policy_unset'); assert.equal(decision(refused).disposition, 'unset'); assert.deepEqual(await rows(r), [])
-  const setup = refused.result._meta['com.runeditrun/error'].setup_url; assert.equal(new URL(setup).origin, r.c.origin)
+  const setup = refused.result._meta['com.runeditrun/error'].setup_url; assert.equal(setup, `${r.c.signer.issuer}/business/${r.c.business}/settings/policy`)
   const correlation = async (expected: string, tool = 'records.write') => {
    const key = crypto.randomUUID(), trace = '00-11111111111111111111111111111111-1111111111111111-01'
    const reply = await r.mcp('tools/call', { name: `synthetic.${tool}`, arguments: { ...args(), idempotency_key: key, confirmExternal: true }, _meta: { traceparent: trace } })
@@ -205,7 +205,8 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
    {name:'synthetic.access.change',scope:'records:write',readOnly:false,classes:['access'],clauses:['BASE-AGENT-006']},
    {name:'synthetic.events.list',scope:'events:read',readOnly:true,classes:['standard'],clauses:['BASE-AGENT-010']}],notTools:[],resources:['synthetic://record/{id}'],witness:{tool:'synthetic.records.list',args:{}},journey:[
     {id:'list',tool:'synthetic.records.list',args:{},expect:[{class:'standard'}]},
-    {id:'write',tool:'synthetic.records.write',args:{id:'synthetic-base-1',value:'synthetic-base-1'},expect:[{class:'standard'}],inject:{confirmExternal:true}},
+    {id:'write',tool:'synthetic.records.write',args:{id:'synthetic-base-1',value:'synthetic-base-1'},expect:[{class:'standard'}],inject:{confirmExternal:true},
+     resource:{uriTemplate:'synthetic://record/{id}',state:{id:'synthetic-base-1',value:'synthetic-base-1'}}},
     {id:'send',tool:'synthetic.records.send',args:{id:'synthetic-base-1'},expect:[{class:'external'},{class:'sensitive'}]},
     {id:'access',tool:'synthetic.access.change',args:{id:'synthetic-base-other'},expect:[{class:'access'}]},
     {id:'erase',tool:'synthetic.records.erase',args:{id:'synthetic-base-1'},expect:[{class:'destructive'}]},

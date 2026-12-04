@@ -1,8 +1,9 @@
 Inkwell uses Base’s shared door through its production Worker at `/mcp`,
 `/api/rer/agent-policy`, `/agents` and the native person approval and audit doors.
-MCP versions 2026-07-28 and 2025-11-25 use one registry. The runtime is based on
-Base `2135c394939f4a737adabdc8003b0e667b31ac5a`. The runtime includes agreement events. The CLI dependency is pinned to
-released `@runeditrun/rer@0.2.134`.
+MCP versions 2026-07-28 and 2025-11-25 use one registry. Inkwell pins
+`@runeditrun/rer@0.2.190` with Base `125433419f539aba1f49128403c7529ee4e62c25`.
+An anonymous `POST /mcp` receives 401 and a Bearer resource-metadata challenge.
+Use a current credential to discover the declared tools with `tools/list`.
 
 The declared subset is tools, resources, events, subscriptions, policy, pause, audit and idempotency.
 The agreement-operations target also covers a seeded week, integrations,
@@ -144,15 +145,17 @@ subset does not claim those native queues are integrated.
 No provider cost, spend reservation or spend-cap enforcement is claimed;
 `spend: {none: true}` describes this journey. Discovery request capacity and
 native PDF/recipient validation are capacity bounds, not company policy limits.
-Installation-bound Business mappings, policies, pending approvals and credentials
-are excluded from document archives and require fresh admission after restore.
+Restored installations require fresh admission. Archives carry the value-free
+policy and roster retirement digests. Installation-bound Business mappings,
+policies, replay custody, pending approvals and credentials stay local.
+Completed agent replay claims expire after 30 days.
 Client erasure across retained shared-door evidence and multi-sponsor isolation
 need separate integrated proof. The target contract’s unavailable jobs remain
 gaps; they are not registered as placeholder tools or relabeled as device work.
 
 ## Verification coverage
 
-The verifier exercises all four tools and the agreement resource against a disposable production build with real migrations. The native journeys check draft links, detail parity for an owner and a shared sender, byte limits, preparation attribution, changed-argument replay refusal, real artifact integrity and scope and revocation refusals.
+The verifier exercises all five tools and the agreement resources against a disposable production build with real migrations. The native journeys check draft links, detail parity for an owner and a shared sender, byte limits, preparation attribution, changed-argument replay refusal, real artifact integrity and scope and revocation refusals.
 
 The native Agent Door journey checks preparation attribution, changed-argument replay refusal, real artifact integrity, narrow local credentials, revocation and indistinguishable missing records. Unknown Business subjects and changed token email are explicit refusal probes. Independent inactive or excluded sponsors and cross-sponsor isolation remain separate gaps.
 
