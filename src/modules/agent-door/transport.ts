@@ -24,6 +24,8 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   if (request.method !== 'POST') return rpcError(null, -32600, 'Method not allowed', 405)
   const state = await policyState(rt), authenticated = await authenticate(rt.options, request, state.business)
   const principal = authenticated && await narrowPrincipal(rt, authenticated)
+  // Challenge before reading the body or negotiating transport headers, even
+  // for initialize. Keep resource metadata available at its well-known URL.
   if (!principal) return rpcError(null, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   const rpc = await parseRequest(rt, request)
   if (rpc instanceof Response) return rpc
@@ -39,6 +41,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   if (rpc.method === 'tools/call') {
     const answer = await callTool(rt, String(params.name ?? ''), params.arguments, principal, 'mcp', meta.traceparent, undefined, params.requestState, meta['com.runeditrun/native-proof'])
     if (answer.status === 401) return rpcError(rpc.id, -32001, 'Unauthorized', 401, { code: answer.result.code }, challenge(rt))
+    if (answer.status === 409) return rpcError(rpc.id, -32000, 'Subject erasure in progress', 409, { code: answer.result.code })
     if (answer.status === 500) return rpcError(rpc.id, -32603, 'Tool execution failed', 500, { code: answer.result.code })
     if (answer.result.code === 'tool_not_found') return rpcError(rpc.id, -32602, 'Unknown tool', 400, { code: 'tool_not_found' })
     if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
@@ -48,7 +51,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     }) : undefined
     return rpcResult(rpc, toolResult({ ...answer.result, resources }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
-  if (rpc.method === 'tools/list') return rpcResult(rpc, { ...cache, tools: policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.classes.every(cls => answered(state.document, cls))).map(describeTool) })
+  if (rpc.method === 'tools/list') return rpcResult(rpc, { ...cache, tools: policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && tool.classes.every(cls => answered(state.document, cls))).map(describeTool) })
   if (rpc.method === 'resources/templates/list') return rpcResult(rpc, { ...cache, resourceTemplates: !offers(rt.options.capabilities, 'resources') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.resources ?? []].filter(resource => !resource.scope || principal.scopes.includes(resource.scope)).sort((a, b) => a.uriTemplate.localeCompare(b.uriTemplate)).map(({ read: _read, classify: _classify, classes: _classes, scope: _scope, ...resource }) => resource) })
   if (rpc.method === 'prompts/list') return rpcResult(rpc, { ...cache, prompts: !offers(rt.options.capabilities, 'prompts') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.prompts ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(({ messages: _messages, ...prompt }) => prompt) })
   if (rpc.method === 'resources/read') {

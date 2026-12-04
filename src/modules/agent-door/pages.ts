@@ -1,3 +1,5 @@
+import { pendingRetirement } from './retired-refs.ts'
+import { retirementNotice } from './page-words.ts'
 import type { AuditRow } from './audit.ts'
 import { approvalDoor, type approvalView } from './approvals.ts'
 import { businessRole, matchingRefs } from './people.ts'
@@ -73,14 +75,14 @@ function shell(rt: Runtime, title: string, content: string, status = 200, curren
   })
 }
 
-const choice = (cls: ClassId) => `<div class="field" data-policy-question="${cls}"><label for="choice-${cls}">${escape(className(cls))}</label><p id="help-${cls}" class="meta">${escape(classDefinition(cls).when)}</p><select id="choice-${cls}" data-policy-class="${cls}" aria-describedby="help-${cls}" aria-errormessage="error-${cls}"><option value="">Choose…</option>${(['autonomous', 'review', 'approval', 'blocked'] as const).map(value => `<option value="${value}">${answers[value]}</option>`).join('')}</select><p id="error-${cls}" class="field-error" hidden>Choose an answer.</p></div>`
-const paidAI = '<fieldset class="field" data-paid-ai aria-describedby="error-paid-ai"><legend>Can agents use paid AI?</legend><label class="choice"><input type="radio" name="paidAI" value="no"> No</label><label class="choice"><input type="radio" name="paidAI" value="yes"> Yes</label><p id="error-paid-ai" class="field-error" hidden></p></fieldset>'
+const choice = (cls: ClassId, current: string) => `<div class="field" data-policy-question="${cls}"><label for="choice-${cls}">${escape(className(cls))}</label><p id="help-${cls}" class="meta">${escape(classDefinition(cls).when)}</p><select id="choice-${cls}" data-policy-class="${cls}" aria-describedby="help-${cls}" aria-errormessage="error-${cls}"><option value="">Choose…</option>${(['autonomous', 'review', 'approval', 'blocked'] as const).map(value => `<option value="${value}"${value === current ? ' selected' : ''}>${answers[value]}</option>`).join('')}</select><p id="error-${cls}" class="field-error" hidden>Choose an answer.</p></div>`
+const paidAI = '<fieldset class="field" data-paid-ai aria-describedby="error-paid-ai"><legend>Can agents use paid AI?</legend><label class="choice"><input type="radio" name="paidAI" value="no" checked> No</label><label class="choice"><input type="radio" name="paidAI" value="yes"> Yes</label><p id="error-paid-ai" class="field-error" hidden></p></fieldset>'
 
 function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
   const missing = unanswered(rt, state), current = publicState(rt, state), classes = declaredClasses(rt)
-  const quick = owner && !rt.options.trust && !state.document
+  const quick = owner && !rt.options.trust && state.revision === 0
   let content = '<h2 id="policy-title">Agent policy</h2>'
-  if (quick) content += '<p>Choose what agents may do. They wait until every answer is set.</p>'
+  if (quick) content += '<p>Your agent uses these defaults. Change any action your company wants to review.</p>'
   else {
     content += `<dl class="fields">${classes.map(cls => `<div${missing.includes(cls) ? ` data-policy-question="${cls}"` : ''}><dt>${escape(className(cls))}</dt><dd>${escape(missing.includes(cls) || !state.document ? 'Not answered' : policyAnswer(state.document, cls))}</dd></div>`).join('')}</dl>`
     if (missing.length) content += '<p>Agents wait on anything not answered.</p>'
@@ -89,7 +91,7 @@ function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
   if (rt.options.trust) content += `<p>Managed in Business.${state.expires !== null ? ` Valid until ${time(state.expires)}.` : ''}</p><a href="${escape(setupUrl(rt, state))}">Manage policy in Business</a>`
   else if (owner) {
     const draft = state.document ?? { schema: SCHEMA, catalogue: CATALOGUE, rules: [], reviewers: ['role:owner'], spend: { none: true } }
-    if (quick) content += `<form action="/agents/api/policy" method="post" data-json-action data-create-policy data-method="PUT" novalidate>${classes.map(choice).join('')}${paidAI}<p><button type="submit">Save policy</button></p></form>`
+    if (quick) content += `<form action="/agents/api/policy" method="post" data-json-action data-create-policy data-method="PUT" novalidate>${classes.map(cls => choice(cls, state.document?.rules.find(rule => rule.class === cls)?.do ?? 'autonomous')).join('')}${paidAI}<p><button type="submit">Save policy</button></p></form>`
     content += `<details data-policy-editor><summary>Edit policy document</summary><form action="/agents/api/policy" method="post" data-json-action data-method="PUT"><label for="policy-document">Policy document</label><p id="policy-help" class="meta">Each declared class needs an unscoped rule: autonomous, review, approval or blocked. Review rules need reviewers; approval rules need approvers and a wait such as P1D. For paid AI, set spend caps; they are not enforced here. Saving applies the policy at once.</p><textarea id="policy-document" name="document" rows="16" spellcheck="false" aria-describedby="policy-help" required>${pretty(draft)}</textarea><p class="meta">Example rules</p><pre>${pretty([
       { id: 'internal-work', class: 'standard', do: 'review' },
       { id: 'external-approval', class: 'external', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
@@ -114,7 +116,7 @@ function approvalFeed(rt: Runtime, items: Approval[]): string {
 function activity(rt: Runtime, rows: AuditRow[]): string {
   return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${rows.length ? `<ul class="stack">${rows.map(row => {
     const name = escape(actionName(rt, row.tool, row.resource))
-    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(row.agent.name)} for ${escape(row.sponsor.name)} · ${escape(activityOutcome(row.decision, row.outcome, row.code))} · ${time(row.at)}</p></li>`
+    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(row.tombstone ? 'Erased record' : row.agent.name)}${row.tombstone ? '' : ' for ' + escape(row.sponsor.name)} · ${escape(activityOutcome(row.decision, row.outcome, row.code))} · ${time(row.at)}</p></li>`
   }).join('')}</ul>` : empty('No agent activity yet.')}</section>`
 }
 
@@ -139,6 +141,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   const paused = state.paused || state.localPaused, complete = publicState(rt, state).policy.complete
   const policy = canAudit ? setup(rt, state, role === 'owner') : ''
   let content = `<div class="heading"><div><h1>Agents</h1><p data-agents-state>${paused ? 'Agents are paused.' : 'Agents are on.'}</p>${state.paused ? '<p>Paused in Business.</p>' : ''}</div>${role === 'owner' ? `<div class="actions">${action('/agents/api/pause', state.localPaused ? 'Resume agents' : 'Pause agents', 'data-agents-pause', `<input type="hidden" name="paused" value="${!state.localPaused}">`)}</div>` : ''}</div>`
+  if (canAudit && await pendingRetirement(rt.options.db, state.document)) content += `<p data-policy-retirement>${escape(retirementNotice)} <a href="${escape(rt.options.trust ? setupUrl(rt, state) : '#policy-title')}">${rt.options.trust ? 'Manage policy in Business' : 'Edit policy'}</a></p>`
   if (!complete) content += policy
   content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
   if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
@@ -151,6 +154,7 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   const response = await approvalDoor(rt, request, person, id)
   if (!response.ok) return shell(rt, 'Approval', '<h1>Request not found</h1><p>It does not exist, or it is not yours to see.</p><a href="/agents">Open Agents</a>', response.status)
   const { approval } = await response.json() as { approval: Approval }
+  if (approval.code === 'subject_erased') return shell(rt, 'Approval', '<h1>Record erased</h1><p>This approval is closed because the record was erased.</p><a href="/agents">Open Agents</a>', 200)
   const by = approval.prepared_by
   const sponsor = typeof by.for === 'string' ? '' : by.for.id
   const eligible = await matchingRefs(rt, person, sponsor, approval.approvers)

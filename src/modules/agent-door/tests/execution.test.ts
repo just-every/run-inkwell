@@ -108,9 +108,10 @@ test('execution audit survives a final-write fault, resource reads obey policy, 
  } finally {await r.close()}
  const local=await runtime({paired:false})
  try {
+  const prior=(await local.person('/agents/api/state')).body.policy.revision
   const document={...autonomousPolicy(),spend:{caps:[{seed:'synthetic',specialist:'operations',microusd_per_day:500}]}}
   const response=await local.fetch('/agents/api/policy',{method:'PUT',headers:{origin:local.c.origin,cookie:local.c.person.cookie,'content-type':'application/json'},body:JSON.stringify({document})})
   assert.equal(response.status,409); assert.equal((await response.json()).code,'spend_caps_not_enforced')
-  assert.equal((await local.person('/agents/api/state')).body.policy.revision,null)
+  assert.equal((await local.person('/agents/api/state')).body.policy.revision,prior)
  } finally {await local.close()}
 })

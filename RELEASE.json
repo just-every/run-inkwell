@@ -1,7 +1,7 @@
 {
   "version": "0.1.4",
   "previousVersion": "0.1.3",
-  "publicReleaseNotes": "Set up a company signing guide with the owner’s approved public details, discover the agreement tools through MCP, and follow shared instructions for adaptation and upgrades.",
+  "publicReleaseNotes": "Inkwell now uses rer 0.2.190. Set up a company signing guide with approved public details, discover agreement tools through MCP, and follow shared instructions for adaptation and upgrades. Additive migrations bound agent replay and preserve policy and roster retirement digests.",
   "migrations": [
     "migrations/core/0090_bulk_preview_revision.sql",
     "migrations/core/0090_chest_filing.sql",
@@ -18,7 +18,9 @@
     "migrations/core/0090_word_upload_expiry.sql",
     "migrations/core/0091_onboarding_receipt_assignee.sql",
     "migrations/core/0091_pending_invitations.sql",
-    "migrations/core/0091_template_stage_archive_compatibility.sql"
+    "migrations/core/0091_template_stage_archive_compatibility.sql",
+    "migrations/core/0092_agent_door_replay_privacy.sql",
+    "migrations/core/0093_business_retired.sql"
   ],
   "breaking": false,
   "agentUpdateInstructions": "Use the declared setup manifest and packaging operations. Preserve the signatures project identity and applied migration bytes."

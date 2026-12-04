@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PDFDocument } from 'pdf-lib'
-import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
+import { createHash } from 'node:crypto'
+import { accessToken, autonomousPolicy, canonical, heldPolicy, policyEnvelope, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
+import { emailDigest } from '../src/modules/business-settings/retire.ts'
+import { retiredDigest } from '../src/modules/agent-door/retired-refs.ts'
 import { harness } from './harness.mjs'
 
 const version = '2026-07-28'
@@ -11,9 +14,11 @@ const eventId = message => message.params._meta['com.runeditrun/eventId']
 async function businessFixture() {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const signer = { issuer: 'https://business.harbour.example', installationId: 'inkwell-test', kid: 'test', privateKey: pair.privateKey }
+  const keys = { [signer.kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) }
   const bindings = {
     RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId,
-    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [signer.kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) }),
+    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
+    RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer: signer.issuer, audience: 'self-host', subject: signer.installationId, keys }),
   }
   const credentials = (app, person) => ({
     origin: app.origin, signer, person, business: 'harbour', consent: 'event-test', agentId: 'agreement-follower',
@@ -166,13 +171,33 @@ test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in orde
     await app.post('/api/inkwell/erase', { id: first, confirmation: 'ERASE' })
     assert.deepEqual(await list({ after: notifications[0] }), filtered, 'an erased event remains usable as an opaque cursor')
 
+    const retired = { id: 'retired-colleague', email: 'retired@harbour.example', name: 'Former Colleague', role: 'member', invite: 1 }
+    const retirementId = crypto.randomUUID()
+    const digest = await emailDigest(retired.email)
+    const refDigest = await retiredDigest('person:' + retired.id)
+    await app.db.batch([
+      app.db.prepare('INSERT INTO bs_retired(digest,invite,erasure_id) VALUES(?,?,?)').bind(digest, retired.invite, retirementId),
+      app.db.prepare('INSERT INTO agent_door_retired_refs(digest,marker) VALUES(?,?)').bind(refDigest, 'person:erased:' + retirementId),
+    ])
     const archive = (await app.send('/api/inkwell/archive', undefined, app.owner)).value
     assert.ok(!archive.ndjson.includes(eventId(visible)), 'the feed cursor stays with the source installation')
     const restored = await harness({ bindings: fixture.bindings })
     try {
       await restored.post('/api/inkwell/archive/restore', { archive })
-      await restored.db.prepare('INSERT INTO bs_settings (singleton,owner_id) VALUES (1,?)').bind('business-owner').run()
       const restoredCredentials = fixture.credentials(restored, { email: owner.email, sub: 'business-owner' })
+      assert.equal(await restored.db.prepare('SELECT marker FROM agent_door_retired_refs WHERE digest=?').bind(refDigest).first('marker'), 'person:erased:' + retirementId)
+      const now = Math.floor(Date.now() / 1000)
+      const roster = await signJws(restoredCredentials.signer.privateKey, restoredCredentials.signer.kid, 'rer-business-settings+jwt', {
+        v: 1, iss: restoredCredentials.signer.issuer, aud: 'self-host', sub: restoredCredentials.signer.installationId,
+        business: restoredCredentials.business, owner_id: restoredCredentials.person.sub, email: owner.email,
+        jti: crypto.randomUUID(), iat: now, exp: now + 300, rev: 1, values: {}, logo: null, team: [retired],
+      })
+      const mailBefore = restored.sent()
+      const { value: settings } = await restored.post('/api/rer/business-settings', { settings: roster }, '')
+      assert.deepEqual(settings.retired, [retired.email], 'restored roster retirement blocks the previous invitation')
+      assert.equal(await restored.db.prepare('SELECT 1 FROM bs_team WHERE email=?').bind(retired.email).first(), null)
+      assert.equal(restored.sent(), mailBefore)
+
       await restored.post('/api/rer/agent-policy', { policy: (await policyEnvelope(restoredCredentials, autonomousPolicy())).policy }, '')
       const restoredToken = await accessToken(restoredCredentials)
       const replay = async args => (await (await mcp(restored, restoredToken, 'tools/call', { name: eventsTool, arguments: args })).json()).result
@@ -208,6 +233,7 @@ test('BASE-AGENT-010: company policy events stay within the Business that adopte
     await adopt(first.policy)
     const original = await list(credentials)
     assert.deepEqual(original.events.map(event => [event.type, event.seq]), [['policy.adopted', 1]])
+    assert.equal(original.events[0].decision.document_sha256, createHash('sha256').update(canonical(first.payload.document)).digest('hex'))
     const { signer } = credentials
     await adopt(await signJws(signer.privateKey, signer.kid, 'rer-agent-policy+jwt', { ...first.payload, iat: first.payload.iat + 1, exp: first.payload.exp + 1 }))
     assert.deepEqual(await list(credentials), original, 'renewing freshness creates no additional event')

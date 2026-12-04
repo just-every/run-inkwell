@@ -17,6 +17,8 @@ const rows = async (r: any) => (await r.db.prepare('SELECT * FROM test_records O
 test('policy adoption closes the door until answered and preserves the last valid envelope', async () => {
  const r = await runtime()
  try {
+  assert.equal((await r.mcp('tools/list')).status, 401, 'a signed token needs an adopted Business binding')
+  assert.equal((await r.adopt(null)).status, 200)
   const listed = await r.mcp('tools/list'); assert.deepEqual(listed.result.tools, [])
   const refused = await r.tool('records.write', args()); assert.equal(code(refused), 'policy_unset'); assert.equal(decision(refused).disposition, 'unset'); assert.deepEqual(await rows(r), [])
   const setup = refused.result._meta['com.runeditrun/error'].setup_url; assert.equal(new URL(setup).origin, r.c.origin)
@@ -132,7 +134,7 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
   await r.adopt()
   for (const method of ['GET','DELETE']) assert.equal((await r.fetch('/mcp',{method})).status,405)
   assert.equal((await r.mcp('synthetic/unknown')).status,404)
-  const legacy=await r.post('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{}}}); assert.equal((await legacy.json()).result.protocolVersion,'2025-11-25')
+  const legacy=await r.post('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{}}},{Authorization:`Bearer ${await r.token()}`}); assert.equal((await legacy.json()).result.protocolVersion,'2025-11-25')
   const valid=await r.token(), payload=JSON.parse(Buffer.from(valid.split('.')[1],'base64url').toString())
   for (const bad of [await r.sign('at+jwt',payload,'synthetic-base-unknown'),await r.sign('other+jwt',payload),valid.slice(0,-8)+'AAAAAAAA']) assert.equal((await r.mcp('tools/list',{}, {token:bad})).status,401)
   for (const token of [null,await r.token({aud:'https://synthetic-base-3.invalid/mcp'}),await r.token({exp:Math.floor(r.c.now/1000)-1}),await r.token({exp:Math.floor(r.c.now/1000)+901}),await r.token({business:'synthetic-base-3'}),await r.sign('other+jwt',{}),await r.sign('at+jwt',{},'synthetic-base-unknown')]) assert.equal((await r.mcp('tools/list',{}, {token})).status,401)
@@ -176,6 +178,7 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
  } finally { await admission.close() }
  const rate=await runtime({limits:{requestsPerMinute:3}})
  try {
+  await rate.adopt()
   const capacity=(await rate.mcp('server/discover')).result._meta['com.runeditrun/limits'].requestsPerMinute
   for(let i=0;i<capacity;i++)assert.equal((await rate.mcp('tools/list')).status,200)
   const refused=await rate.mcp('tools/list');assert.equal(refused.status,429);assert.ok(Number(refused.headers.get('retry-after'))>0)
@@ -184,13 +187,13 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
  try {
   assert.equal((await local.adopt()).status,404)
   assert.equal((await local.person('/agents/api/pause',{paused:true})).body.paused.local,true)
-  assert.equal(code(await local.tool('records.list',{}, {token:'synthetic-base-local'})),'agents_paused')
+  assert.equal(code(await local.tool('records.list',{}, {token:local.localToken})),'agents_paused')
   await local.person('/agents/api/pause',{paused:false})
   assert.equal((await local.mcp('tools/list')).status,401)
   assert.equal((await local.person('/agents/api/policy',{document:autonomousPolicy()})).status,405)
   const incomplete=await local.fetch('/agents/api/policy',{method:'PUT',headers:{origin:local.c.origin,cookie:local.c.person.cookie,'content-type':'application/json'},body:JSON.stringify({document:{...autonomousPolicy(),rules:[],spend:undefined}})}); assert.equal(incomplete.status,409); assert.ok((await incomplete.json()).problems.some(p=>p.kind==='spend'))
   const saved=await local.fetch('/agents/api/policy',{method:'PUT',headers:{origin:local.c.origin,cookie:local.c.person.cookie,'content-type':'application/json'},body:JSON.stringify({document:autonomousPolicy()})}); assert.equal(saved.status,200)
-  assert.equal((await local.mcp('tools/list',{}, {token:'synthetic-base-local'})).status,200)
+  assert.equal((await local.mcp('tools/list',{}, {token:local.localToken})).status,200)
  } finally { await local.close() }
  const fresh=await runtime({resourceScope:'resources:read'})
  try {
