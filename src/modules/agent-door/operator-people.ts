@@ -11,14 +11,15 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
   }
   const owner = () => options.db.prepare(`SELECT o.id FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.claim_id=o.id
     WHERE o.role='owner' ORDER BY b.claim_id IS NULL,o.created_at,o.id LIMIT 1`).first<{ id: string }>()
-  const businessOwner = async () => (await options.db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1').first<{ owner_id: string | null }>())?.owner_id ?? null
+  const ownerId = async () => (await options.db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1').first<{ owner_id: string | null }>())?.owner_id ?? null
+  const stopped = async () => (await options.db.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{ stopped: number }>())?.stopped !== 0
   return {
     person: read,
-    // A missing settings row is a stopped Business (Base d2b8df88): only a present row with stopped=0 admits Business authority.
-    async businessStopped() { return (await options.db.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{ stopped: number }>())?.stopped !== 0 },
+    businessStopped: stopped,
+    // The subject mapping outlives a stop, so signed policy naming Business people is still adopted and Pause applies.
+    // The door, not this mapping, ends Business admission and Business refs (businessStopped).
     async sponsor({ sub }) {
-      // Keep subject mapping for signed policy adoption after the door stops admitting Business calls.
-      if (await businessOwner() === sub) {
+      if (await ownerId() === sub) {
         const installationOwner = await owner()
         return installationOwner ? read(installationOwner.id) : null
       }
@@ -26,7 +27,8 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
       return row?.operator_id ? read(row.operator_id) : null
     },
     async businessMember(person) {
-      const id = await businessOwner()
+      if (await stopped()) return null
+      const id = await ownerId()
       if (id && (await owner())?.id === person.id) return { id, role: 'owner' }
       const row = await options.db.prepare("SELECT business_id,business_role FROM bs_team WHERE operator_id=? AND state<>'conflict' AND business_id IS NOT NULL").bind(person.id).first<{ business_id: string; business_role: string }>()
       return row ? { id: row.business_id, role: row.business_role === 'admin' ? 'editor' : null } : null
@@ -38,4 +40,10 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
       return current?.active ? current : null
     },
   }
+}
+
+/** Native operator subjects only. The installation/Business owner follows the owner role. */
+export async function operatorPolicyRefs(db: D1Database, operatorId: string): Promise<string[]> {
+  const rows = (await db.prepare('SELECT business_id FROM bs_team WHERE operator_id=? AND business_id IS NOT NULL AND business_id NOT IN (SELECT owner_id FROM bs_settings WHERE singleton=1 AND owner_id IS NOT NULL)').bind(operatorId).all<{ business_id: string }>()).results
+  return [...new Set(['person:' + operatorId, ...rows.map(row => 'person:' + row.business_id)])]
 }

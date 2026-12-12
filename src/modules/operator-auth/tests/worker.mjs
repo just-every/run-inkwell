@@ -1,18 +1,36 @@
 // Test-only fixture transport and trusted-verifier probes. Never exported from
 // the module or deployed by an application.
 import { createOperatorAuth, createAuthHandler, AuthError, defaultRolePolicy } from '../index.mjs';
+import { createMailSender } from '../../mail/index.mjs';
 export default {
-  async fetch(envelope, env) {
+  async fetch(envelope, env, ctx) {
     const { url, ...init } = await envelope.json();
     const request = new Request(url, init);
     const config = JSON.parse(env.TEST_CONFIG);
     const options = JSON.parse(env.TEST_OPTIONS);
+    const capture = message => env.DB.prepare('INSERT INTO test_mail(message) VALUES(?)').bind(JSON.stringify(message)).run();
     const mailSender = options.noMail ? undefined : { async send(message) {
       if (options.mailThrows) throw new Error('fixture provider rejected secret');
-      await env.DB.prepare('INSERT INTO test_mail(message) VALUES(?)').bind(JSON.stringify(message)).run();
-      return { provider: 'fixture', status: options.mailStatus ?? 'accepted', providerMessageId: 'fixture' };
+      await capture(message);
+      return { provider: options.mailProofDeployment?.MAIL_PROVIDER ?? 'fixture', status: options.mailStatus ?? 'accepted', providerMessageId: 'fixture' };
     } };
-    const auth = createOperatorAuth({ db: env.DB, config, mailSender,
+    let mailProofSender;
+    if (options.mailProofDeployment?.MAIL_PROVIDER === 'cloudflare') {
+      mailProofSender = createMailSender({ provider: 'cloudflare', mode: 'production' }, { EMAIL: { async send(message) {
+        await capture(message);
+        return { messageId: 'fixture' };
+      } } });
+    } else if (options.mailProofDeployment?.MAIL_PROVIDER === 'rer') {
+      const relayUrl = options.mailProofDeployment.MAIL_RELAY_URL;
+      mailProofSender = createMailSender({ provider: 'rer', mode: 'production', relayUrl, apiKey: 'synthetic-relay-test-key' }, { async fetch(url, { body }) {
+        if (String(url) !== relayUrl) throw new Error('Unexpected relay address');
+        const { meta } = await capture(JSON.parse(body));
+        return meta.last_row_id === 1 ? Response.json({ messageId: '<fixture-relay@relay.example.test>' }, { status: 202 }) : new Response(null, { status: 403 });
+      } });
+    }
+    const auth = createOperatorAuth({ db: env.DB, config, mailSender, waitUntil: promise => ctx.waitUntil(promise),
+      mailProofDeployment: options.mailProofDeployment,
+      mailProofSender,
       clock: options.now === undefined ? undefined : () => options.now,
       clientIp: (request) => request.headers.get('X-Test-IP'),
       rolePolicy: options.denyInvites ? (input) => input.action !== 'operators:invite' && defaultRolePolicy(input) : undefined,

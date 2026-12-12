@@ -3,7 +3,7 @@
 This edition owns `.github/workflows/verify.yml` and
 `.github/workflows/verify-nightly.yml`. They merge Base's seed Verify
 lifecycle with Inkwell's four partitions, their assertions and a 15-minute
-shard deadline. Branch pushes trigger Verify. Manual dispatch is also
+shard deadline. Branch pushes and v* tags trigger Verify. Manual dispatch is also
 available. Do not dispatch or re-run Verify for a SHA that already has a run.
 
 A plan job checks reusable workflow permissions and shared artifact names with

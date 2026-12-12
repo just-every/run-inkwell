@@ -1,4 +1,5 @@
-import { createAgentDoor, operatorAuthPeople, type Capability, type Trust } from '../../modules/agent-door/index.ts'
+import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Capability, type Trust } from '../../modules/agent-door/index.ts'
+import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import { createBusinessSettings } from '../../modules/business-settings/index.ts'
 import { operatorAuth, type Bindings } from '../../auth.server'
 import { withAuditDatabase } from '../account-audit-db'
@@ -19,7 +20,7 @@ function trust(env: Bindings): Trust | null {
   const issuer = env.RER_OWNER_CLAIM_ISSUER, installationId = env.RER_OWNER_CLAIM_INSTALLATION_ID, publicKeys = env.RER_OWNER_CLAIM_PUBLIC_KEYS
   if (![issuer, installationId, publicKeys].some(Boolean)) return null
   if (!issuer || !installationId || !publicKeys) throw new Error('Incomplete agent door trust configuration')
-  return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: JSON.parse(publicKeys) as Trust['publicKeys'] }
+  return { issuer, installationId, appOrigin: env.RER_OWNER_CLAIM_APP_ORIGIN ?? env.AUTH_ORIGIN, publicKeys: JSON.parse(publicKeys) as Trust['publicKeys'] }
 }
 export function inkwellAgentDoor(env: Bindings) {
   return createAgentDoor({
@@ -44,6 +45,6 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
     const response = await settings.handle(request)
     if (response) return response
   }
-  if (path === '/mcp' || path === '/api/rer/agent-policy' || path === '/api/rer/agent-decisions' || path === '/agents' || path.startsWith('/agents/') || path.startsWith('/.well-known/oauth-protected-resource')) return inkwellAgentDoor(env).handle(request)
+  if (path === '/mcp' || path === '/api/rer/agent-policy' || path === '/api/rer/agent-decisions' || path === ACCESS_REVOCATION_PATH || path === INSTALLER_GRANT_PATH || path === '/agents' || path.startsWith('/agents/') || path.startsWith('/.well-known/oauth-protected-resource')) return inkwellAgentDoor(env).handle(request)
   return null
 }
