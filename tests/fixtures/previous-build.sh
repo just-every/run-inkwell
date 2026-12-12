@@ -1,16 +1,20 @@
 set -euo pipefail
-source_dir=$(mktemp -d)
-trap 'rm -rf -- "$source_dir"' EXIT
-output=$PWD/tests/fixtures/$1.json.gz
-git -C "$source_dir" init -q
-git -C "$source_dir" fetch --quiet --depth=1 https://github.com/just-every/run-inkwell.git "$2"
-git -C "$source_dir" checkout --quiet --detach FETCH_HEAD
-test "$(git -C "$source_dir" rev-parse HEAD)" = "$2"
-cp tests/fixtures/export-previous.mjs "$source_dir/export-previous.mjs"
-cd "$source_dir"
-pnpm install --frozen-lockfile
-pnpm run deps
+test "$GITHUB_REF" = refs/heads/sd/12230-inkwell
+previous=$(mktemp -d)
+trap 'rm -rf -- "$previous"' EXIT
+if test "$1" = hubspot; then
+  revision=229b661d2de983a42f05238d2d37c917577e906a
+else
+  revision=c33549fddd2353192ef1ef2968d7e87d896e8bc9
+fi
+git -C "$previous" init -q
+git -C "$previous" fetch --quiet --depth=1 https://github.com/just-every/run-inkwell.git "$revision"
+git -C "$previous" checkout --quiet --detach FETCH_HEAD
+test "$(git -C "$previous" rev-parse HEAD)" = "$revision"
+(cd "$previous" && pnpm install --frozen-lockfile && pnpm run deps)
 pnpm run build
-node export-previous.mjs "$output"
-cd - >/dev/null
-node tests/fixtures/restore-previous.mjs "$1" "$source_dir"
+pnpm exec playwright install chromium
+status=0
+node tests/fixtures/upgrade-worker.mjs "$1" "$previous" || status=$?
+node tests/fixtures/restore-previous.mjs "$1" "$previous"
+exit "$status"

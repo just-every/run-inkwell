@@ -16,7 +16,7 @@ const run = (cwd, args, status = 0) => {
   const result = spawnSync('pnpm', args, { cwd, encoding:'utf8', timeout: 120_000 })
   const report = result.stdout + result.stderr
   console.log(args.join(' '), result.status, report.match(/schema_mismatch[:\w.]+|target_not_empty[:\w.]*/g))
-  if (result.status !== status) console.log('Failure class', result.error?.code, report.match(/(?:[a-z_]+_failed|[a-z_]+_refused|[a-z_]+_missing|ERR_\w+|Error: [^\n]{1,150})/g))
+  if (result.status !== status) console.log('Failure class', result.error?.code, report.match(/[a-z_]+_(?:failed|refused|missing|refusal)|ERR_\w+|private file|incompatible|permissions|legacy_archive_unverifiable|migration_ledger[:\w.]*/g))
   assert.equal(result.status,status)
   return report
 }
@@ -52,22 +52,19 @@ async function worker(archive, status) {
   } finally {await app.close()}
 }
 try {
-  await writeFile(input,archive.ndjson)
+  await writeFile(input,archive.ndjson,{mode:0o600})
   await worker(archive, gap ? 409 : 200)
   const args = ['exec','rer','import','--input',input,'--yes','--json']
-  // A disposable destination, independent of the Worker and the test checkout.
-  const root = join(dir,'target')
-  await cp(process.cwd(),root,{recursive:true,filter:file=>!['.git','.wrangler','node_modules','dist','.rer','.cache','.tanstack','.output'].includes(file.split('/').at(-1))})
-  run(root,['install','--frozen-lockfile'])
-  run(root,['run','deps'])
+  const root = process.cwd()
   const result = run(root,args,gap?4:0)
   const ledger = await inspect(root,gap)
   if (gap) {
     assert.match(result,/migration_history:0090_bulk_preview_revision.sql/)
-    run(previous,args)
+    await writeFile(join(previous,'source.rer'),archive.ndjson,{mode:0o600})
+    run(previous,['exec','rer','import','--input','source.rer','--yes','--json'])
     const before = await inspect(previous,false)
     const upgrade=join(dir,'upgrade')
-    await cp(root,upgrade,{recursive:true,filter:file=>!['.wrangler','node_modules','.rer'].includes(file.split('/').at(-1))})
+    await cp(root,upgrade,{recursive:true,filter:file=>!['.git','.wrangler','node_modules','.rer','dist','.output','.tanstack'].includes(file.split('/').at(-1))})
     await cp(join(previous,'.wrangler/state'),join(upgrade,'.wrangler/state'),{recursive:true})
     run(upgrade,['install','--frozen-lockfile'])
     run(upgrade,['run','deps'])
@@ -76,6 +73,9 @@ try {
     const after=await inspect(upgrade,false)
     assert.deepEqual(after.slice(0,before.length),before)
     assert.deepEqual(after.slice().sort(),ledger.slice().sort())
+    const exported=JSON.parse((await readFile(updated,'utf8')).split('\n',1)[0])
+    console.log('Upgraded history',exported.migrations.length,exported.migrationLedger?.origin)
+    assert.deepEqual(exported.migrations,after)
     await worker({format:'inkwell-archive',ndjson:await readFile(updated,'utf8')},200)
     run(root,['exec','rer','import','--input',updated,'--yes','--json'])
     await inspect(root,false)
