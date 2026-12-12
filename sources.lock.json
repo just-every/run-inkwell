@@ -194,11 +194,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "f8f0021a0b4681b6618cf62a4c9449d0d0f4b1750ec2120e3186b58df3cbfd2b",
+      "sha256": "a0cf1be1584431d18fb9f1a827263db211f2332bc3787b57dd4b44fb270f0bfa",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c0c6d2abc7047342765a1e0e3f7ff1b12752fda1e6f79b4c039866050416113a",
+      "sha256": "3f080e5e4e9da1dd69da62c5e1073e394124a218babdcc284287a94215dccd7c",
       "executable": false
     },
     "composition.lock.json": {
@@ -1050,7 +1050,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c359765e7bf6b320b724aad8f35956baae82bbec3b578e040bf11fa81344703d",
+      "sha256": "bb4e6f326e36186d884e3f2ca28e2142bec8ea85a4acbabddec3b1893c2e603a",
       "executable": false
     },
     "rer-project.json": {
@@ -3030,7 +3030,7 @@
       "executable": false
     },
     "src/modules/agent-door/adoption/penny/penny-map.ts": {
-      "sha256": "7c6c045b3b624301eb3e5ea94d31640d11aa3753bfb3ea0776a0cf57917b9fa0",
+      "sha256": "56ce10f8d5de52884627741f36fd3a8675de62ab2417eae1e06aa9594a6bfade",
       "executable": false
     },
     "src/modules/agent-door/adoption/penny/README.md": {
@@ -6234,7 +6234,7 @@
       "executable": false
     },
     "tests/agent-events.test.mjs": {
-      "sha256": "6047edc128d5620de0927cbb700b6b1c5b135b832b1c1369dbbb64493172421d",
+      "sha256": "6520639fcf258eccbbf26bd4f84d201503449fbb7d49b5ea5729ec9b536add6a",
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {

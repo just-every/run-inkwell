@@ -1,5 +1,6 @@
 {
   "version": "0.1.4",
+  "date": "2026-12-12",
   "previousVersion": "0.1.3",
   "publicReleaseNotes": "Business can verify the active installation owner and revoke individual agent access tokens. Installer grant issuance stays disabled. Inkwell adds corrected HubSpot invitation resends, signing brands, Word templates, staged approvals and onboarding handoffs.",
   "migrations": [

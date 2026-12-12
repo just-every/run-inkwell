@@ -85,13 +85,14 @@ test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in orde
     await app.post('/api/rer/agent-policy', { policy: policy.policy }, '')
     const token = await accessToken(credentials)
     const wrongCompany = await accessToken(credentials, { business: 'another-company' })
-    const list = async (args, credential = token) => {
+    const listResult = async (args, credential = token) => {
       const response = await mcp(app, credential, 'tools/call', { name: eventsTool, arguments: args })
       assert.equal(response.status, 200)
       const reply = await response.json()
       assert.ok(reply.result?.structuredContent)
-      return reply.result.structuredContent
+      return reply
     }
+    const list = async (...args) => (await listResult(...args)).result.structuredContent
     const read = async uri => (await mcp(app, token, 'resources/read', { uri })).json()
     const denied = await mcp(app, wrongCompany, 'tools/call', { name: eventsTool, arguments: {} })
     assert.equal(denied.status, 401)
@@ -107,13 +108,39 @@ test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in orde
       signers: [{ name: 'Private Recipient', email: 'private-recipient@client.example' }],
       fields: [{ id: 'signature', label: 'Signature', type: 'signature', signer: 0, page: 0, x: .1, y: .7, width: .4, height: .07 }],
     })).result.id
-    const first = await prepare('Private first agreement'), second = await prepare('Private second agreement')
+    const titles = ['Private first agreement', 'Private second agreement']
+    const first = await prepare(titles[0]), second = await prepare(titles[1])
     const uris = [first, second].map(id => 'inkwell://agreement/' + id)
-    assert.deepEqual(await list({}), { events: [], cursor: null })
-    for (const id of [first, second]) await app.command('envelope.share', { id, email: person.email, access: 'view' })
+    const { results: created } = await app.db.prepare('SELECT id FROM agent_door_events WHERE uri IN (?, ?)').bind(...uris).all()
+    assert.equal(created.length, 2)
+    const createdIds = created.map(event => event.id)
+    const assertNoDisclosure = (result, ids) => {
+      const body = JSON.stringify(result)
+      assert.ok([...ids, ...titles, 'Private Recipient', 'private-recipient@client.example', 'private-agreement.pdf'].every(value => !body.includes(value)), 'the MCP result omits hidden agreement and event data')
+    }
+    const hidden = await listResult({})
+    const { cursor: checkpoint } = hidden.result.structuredContent
+    assert.deepEqual(hidden.result.structuredContent, { events: [], cursor: checkpoint })
+    assert.ok(typeof checkpoint === 'string' && checkpoint.length > 0, 'replay advances past hidden agreements')
+    assertNoDisclosure(hidden, [first, second, ...createdIds])
+    const exhausted = await listResult({ after: checkpoint })
+    assert.deepEqual(exhausted.result.structuredContent, { events: [], cursor: checkpoint })
+    assertNoDisclosure(exhausted, [first, second, ...createdIds])
+
+    await app.command('envelope.share', { id: first, email: person.email, access: 'view' })
+    const continued = await listResult({ after: checkpoint })
+    assertNoDisclosure(continued, [second, ...createdIds])
+    await app.command('envelope.share', { id: second, email: person.email, access: 'view' })
     const baseline = await list({})
     assert.deepEqual(baseline.events.map(event => event.type), ['agreement.created', 'agreement.created', 'agreement.updated', 'agreement.updated'])
-    assert.deepEqual(await list({}, await accessToken(credentials, { scope: 'events:read' })), { events: [], cursor: null })
+    assert.deepEqual(continued.result.structuredContent.events, baseline.events.slice(2, 3))
+    assert.equal(continued.result.structuredContent.cursor, baseline.events[2].id)
+    assert.notEqual(continued.result.structuredContent.cursor, checkpoint)
+    const eventsOnly = await listResult({}, await accessToken(credentials, { scope: 'events:read' }))
+    const { cursor: scopedCursor } = eventsOnly.result.structuredContent
+    assert.deepEqual(eventsOnly.result.structuredContent, { events: [], cursor: scopedCursor })
+    assert.ok(typeof scopedCursor === 'string' && scopedCursor.length > 0, 'replay advances without agreement scope')
+    assertNoDisclosure(eventsOnly, [first, second, ...baseline.events.map(event => event.id)])
     const readOnly = await subscribe(app, await accessToken(credentials, { scope: 'agreements:read' }), uris)
     try { assert.deepEqual((await readOnly.next()).params.notifications, {}) } finally { await readOnly.close() }
 
