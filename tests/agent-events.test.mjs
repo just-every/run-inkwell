@@ -193,11 +193,30 @@ test('BASE-AGENT-010: agreement changes reach MCP subscribers and replay in orde
     await app.post('/api/inkwell/erase', { id: first, confirmation: 'ERASE' })
     assert.deepEqual(await list({ after: notifications[0] }), filtered, 'an erased event remains usable as an opaque cursor')
 
+    // Revoke one real Business credential while another can still read.
+    const { signer, business } = credentials
+    const jti = crypto.randomUUID(), iat = Math.floor(Date.now() / 1000), exp = iat + 300
+    const retiring = await accessToken(credentials, { jti, exp })
+    await list({}, retiring)
+    const deny = async installation_id => ({ revocation: await signJws(signer.privateKey, signer.kid, 'rer-agent-access-revocation+jwt', {
+      iss: signer.issuer, aud: app.origin, business, installation_id, token_id: jti, token_exp: exp, iat, exp,
+    }) })
+    await app.post('/api/rer/agent-access/revoke', await deny('different-installation'), '', 403)
+    await list({}, retiring)
+    await app.post('/api/rer/agent-access/revoke', await deny(signer.installationId), '')
+    const refused = await mcp(app, retiring, 'tools/call', { name: eventsTool, arguments: {} })
+    assert.equal(refused.status, 401)
+    await refused.body.cancel()
+    await list({})
+    const denial = db => db.prepare('SELECT * FROM agent_door_access_revocations WHERE token_id=?').bind(jti).first()
+    const revoked = await denial(app.db)
+    assert.equal(revoked.token_exp, exp)
     const archive = (await app.send('/api/inkwell/archive', undefined, app.owner)).value
     assert.ok(!archive.ndjson.includes(eventId(visible)), 'the feed cursor stays with the source installation')
     const restored = await harness({ bindings: fixture.bindings })
     try {
       await restored.post('/api/inkwell/archive/restore', { archive })
+      assert.deepEqual(await denial(restored.db), revoked)
       await restored.db.prepare('INSERT INTO bs_settings (singleton,owner_id) VALUES (1,?)').bind('business-owner').run()
       const restoredCredentials = fixture.credentials(restored, { email: owner.email, sub: 'business-owner' })
       await restored.post('/api/rer/agent-policy', { policy: (await policyEnvelope(restoredCredentials, autonomousPolicy())).policy }, '')
@@ -270,6 +289,12 @@ test('a preparation-only client keeps its scope and human approval under the eve
     const call = async (args, requestState) => (await (await mcp(app, local.token, 'tools/call', { name, arguments: args, requestState })).json()).result
     const adopt = async (document, options) => app.post('/api/rer/agent-policy', { policy: (await policyEnvelope(credentials, document, options)).policy }, '')
     const effects = async () => (await app.send('/api/inkwell/envelopes', undefined, app.owner)).value.envelopes
+    // A paired Business must supply its signed policy even for a local credential.
+    const { idempotency_key: commandId, ...preparation } = input
+    const unanswered = await app.send('/api/inkwell/agent/prepare', { ...preparation, commandId }, '', { authorization: 'Bearer ' + local.token })
+    assert.equal(unanswered.status, 403)
+    assert.equal(unanswered.value.code, 'policy_unset')
+    assert.deepEqual(await effects(), [])
     await adopt(autonomousPolicy())
     const completed = await call(input)
     const decision = 'com.runeditrun/decision'

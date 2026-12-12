@@ -5,7 +5,7 @@
 - Business can verify the active owner after setup and revoke one agent token without interrupting other agents. Installer grants remain disabled.
 - Replay now advances across private agreements without exposing their events. Pass each returned cursor back unchanged until an empty page repeats it. Native agreement permissions still apply.
 - Review a linked HubSpot contact’s corrected address and resend a bounced invitation. Inkwell also adds signing brands, Word templates, staged approvals, onboarding handoffs and account security controls.
-- This release uses rer 0.2.241. Back up first and rehearse all 18 pending migrations from 0.1.3 on a restored copy. Preserve settings and the migration ledger. Keep agent access paused during recovery until every unexpired denial is restored.
+- This release uses rer 0.2.243. Back up first and rehearse all 18 pending migrations from 0.1.3 on a restored copy. Preserve settings and the migration ledger. Keep agent access paused during recovery until every unexpired denial is restored.
 
 ## 0.1.3 — 2026-12-02
 

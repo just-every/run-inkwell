@@ -143,6 +143,20 @@ jobs:
             if [ "$(free_kib)" -ge "$((20 * 1024 * 1024))" ]; then break; fi
             sudo rm -rf -- "$unused_tools"
           done
+      - name: Export a synthetic agreement with the last signed Worker and check both restore paths
+        if: matrix.name == 'partition-2'
+        run: bash tests/fixtures/previous-build.sh pre-two-factor c33549fddd2353192ef1ef2968d7e87d896e8bc9
+      - name: Rehearse recovery from the intermediate HubSpot Worker
+        if: matrix.name == 'partition-3'
+        run: bash tests/fixtures/previous-build.sh hubspot 229b661d2de983a42f05238d2d37c917577e906a
+      - name: Preserve the unmodified synthetic Worker export
+        if: always() && (matrix.name == 'partition-2' || matrix.name == 'partition-3')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: historical-${{ matrix.name }}
+          path: tests/fixtures/*.json.gz
+          if-no-files-found: error
+          retention-days: 1
       - name: Run this shard
         env:
           SHARD: ${{ matrix.name }}

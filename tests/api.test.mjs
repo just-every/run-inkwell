@@ -172,14 +172,33 @@ test('PREP-010: copying a completed envelope makes an unsigned draft that names 
 test('agent credentials can prepare but cannot approve, sign or retain authority after revocation',async()=>{
  const issued=(await h.command('agent.issue')).result
  const headers={authorization:'Bearer '+issued.token}
- const unanswered=await h.send('/api/inkwell/agent/prepare',{...preparation(),commandId:crypto.randomUUID()},'',headers)
- assert.equal(unanswered.status,403);assert.equal(unanswered.value.code,'policy_unset')
- const policy=await h.mf.dispatchFetch(h.origin+'/agents/api/policy',{method:'PUT',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/json'},body:JSON.stringify({document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'owner-choice',class:'*',do:'autonomous'}],spend:{none:true}}})})
- assert.equal(policy.status,200,'the owner explicitly authorizes agent preparation')
+ // On an unpaired installation Base permits scoped preparation by default.
+ const {value:initial}=await h.send('/agents/api/policy',undefined,h.owner)
+ assert.equal(initial.revision,0)
+ assert.equal(initial.complete,true)
+ const draft=await h.post('/api/inkwell/agent/prepare',{...preparation(),commandId:crypto.randomUUID()},'',200,headers)
+ const prepared=await stored(draft.value.result.id)
+ assert.equal(prepared.status,'prepared')
+ assert.ok(prepared.signers.every(signer=>!signer.signedAt))
+ await h.command('envelope.void',{id:prepared.id,reason:'Owner declined the local draft'})
+ const setPolicy=async disposition=>{
+  const document={schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'owner-choice',class:'*',do:disposition}],spend:{none:true}}
+  const response=await h.mf.dispatchFetch(h.origin+'/agents/api/policy',{method:'PUT',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/json'},body:JSON.stringify({document})})
+  assert.equal(response.status,200)
+  assert.equal((await response.json()).complete,true)
+ }
+ await setPolicy('blocked')
+ const blocked=await h.send('/api/inkwell/agent/prepare',{...preparation(),commandId:crypto.randomUUID()},'',headers)
+ assert.equal(blocked.status,403)
+ assert.equal(blocked.value.code,'policy_blocked')
+ await setPolicy('autonomous')
  const created=await h.post('/api/inkwell/agent/prepare',{...preparation(),commandId:crypto.randomUUID()},'',200,headers)
  const id=created.value.result.id
- const attempt=await h.send('/api/inkwell/commands',{command:'envelope.approve',commandId:crypto.randomUUID(),input:{id,eligible:true}},'',headers)
- assert.equal(attempt.status,403)
+ for(const command of ['envelope.approve','envelope.open_signing']){
+  const attempt=await h.send('/api/inkwell/commands',{command,commandId:crypto.randomUUID(),input:{id,eligible:true}},'',headers)
+  assert.equal(attempt.status,403)
+ }
+ assert.equal((await stored(id)).status,'prepared')
  await h.command('agent.revoke',{id:issued.id})
  await h.post('/api/inkwell/agent/prepare',{...preparation(),commandId:crypto.randomUUID()},'',401,headers)
  await h.command('envelope.void',{id,reason:'Agent proposal declined by owner'})

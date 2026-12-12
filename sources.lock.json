@@ -162,7 +162,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "0f31ac697517592bffdb40f55728cd972510d4b8aef1be7c69c893cd816443b6",
+      "sha256": "558ff6af3c9c8eb6dce1f2d952ddd98a69ff867068f6409e12246cc1f410b6e6",
       "executable": false
     },
     ".gitignore": {
@@ -194,11 +194,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "a0cf1be1584431d18fb9f1a827263db211f2332bc3787b57dd4b44fb270f0bfa",
+      "sha256": "d093be263185a7d94cf76ecab7faf735040e460a105e7a40919202841481a870",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3f080e5e4e9da1dd69da62c5e1073e394124a218babdcc284287a94215dccd7c",
+      "sha256": "538e52a2ea182e51ce0dfa77e9283d8e055122db1dfd863c6e65ef49d173a860",
       "executable": false
     },
     "composition.lock.json": {
@@ -439,6 +439,10 @@
     },
     "management/integration/deployment-spec.json": {
       "sha256": "1f93c94ed8683225ebebcb71ba684c16d54d3cd24b1db183b7e4be19d6019591",
+      "executable": false
+    },
+    "migrations/base-copies.json": {
+      "sha256": "cb02ee207abb101442f64d59a687b4c650564cfb4cb08711fb5a8a15a1f78960",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -882,7 +886,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1eb9d910c016a0b8259752529945b040a45d12a1fd16107adf2694ba04917702",
+      "sha256": "f237dba05fe01170e03eaad575baa68594301acb209c5266394c284aa46aae73",
       "executable": false
     },
     "packaging.json": {
@@ -890,7 +894,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "7b91ca7ce5859ed1e806d29649dcb444a21c30b02fcef2973bb85feb78c6c420",
+      "sha256": "4aee05fac0d201c7c22b24bec7b9ac492d4161d77824b268fc4a230f0d0a7134",
       "executable": false
     },
     "public/app/controls.css": {
@@ -6234,7 +6238,7 @@
       "executable": false
     },
     "tests/agent-events.test.mjs": {
-      "sha256": "6520639fcf258eccbbf26bd4f84d201503449fbb7d49b5ea5729ec9b536add6a",
+      "sha256": "6110eedd05e0effd623663dc562d70817856301f983a0e9ff835e1ca253b1a43",
       "executable": false
     },
     "tests/agent-workflows.test.mjs": {
@@ -6254,7 +6258,7 @@
       "executable": false
     },
     "tests/api.test.mjs": {
-      "sha256": "a9e87e087b2c3f6ee8cc6a5fcdf2c6ca64d4615680019c3ce2d4f2ab4ff4834f",
+      "sha256": "0c86bdcee35b1bc4690a8a39a82cf37debf37e876d16415a48f55097e3971e5a",
       "executable": false
     },
     "tests/approved-revision.test.mjs": {
@@ -6325,6 +6329,10 @@
       "sha256": "8e7fa2a6eed2beeeb4741b1b711fad5d5ec94e5225725d551ede16e2904e03f8",
       "executable": false
     },
+    "tests/fixtures/export-previous.mjs": {
+      "sha256": "83241a8d81e885cc4cdf368eb2177e42a8fb0cc55e6587a09b5f601e4dc83312",
+      "executable": false
+    },
     "tests/fixtures/forms.mjs": {
       "sha256": "14acca1635f7a9e2a08203300fff7113f0364180ee5d813d5254067a9146743b",
       "executable": false
@@ -6345,8 +6353,16 @@
       "sha256": "47f5d1b3f45e8b11b533ff60b62a86342f6e2d2df90cb3e5ac57dcd9d577eb9a",
       "executable": false
     },
+    "tests/fixtures/previous-build.sh": {
+      "sha256": "ee1e713178b0a8581287592fc973c66034452ede40d64b20119e6076233318c8",
+      "executable": false
+    },
     "tests/fixtures/remote-import.mjs": {
       "sha256": "a09b8ee8209d4c47e0548b85d44eee6eb2eb9a37ced168352b90fbb83e1349ef",
+      "executable": false
+    },
+    "tests/fixtures/restore-previous.mjs": {
+      "sha256": "03116e42e86903eba343dc4f39fd546ee6772d9df3d826609f034af7a6382c63",
       "executable": false
     },
     "tests/fixtures/signature.jpg": {
@@ -6378,7 +6394,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "c462c99e2e87b167dcc054429dc84ad248017f7a9cb8e0a29f4f2c5952833f2d",
+      "sha256": "0434949794d24af580c4868a936538045a453672e37756fec51edc242777468e",
       "executable": false
     },
     "tests/hubspot-edge.mjs": {
@@ -6630,7 +6646,7 @@
       "executable": false
     },
     "tests/own-signing.test.mjs": {
-      "sha256": "e7b896c75cd3661525d3d4f8daef198c957cc333f792d16d9bef0e07e6f0cd7f",
+      "sha256": "eccda1b8ad384bc2a1bc20a60aa81b0c754ded1b8385b36e82405e511fdcfc4f",
       "executable": false
     },
     "tests/pandadoc-csv.test.mjs": {

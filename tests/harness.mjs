@@ -63,7 +63,7 @@ const migrationEvidence = {
   }))
  },
 }
-export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration, firstInvitationSent = true, migrationLedger = false, migrationThrough } = {}) {
+export async function harness({ mailProvider = 'resend', bindings = {}, networkEdge, now, beforeMigration, firstInvitationSent = true, migrationLedger = false } = {}) {
  const bundle = await (workerBundle ??= build({plugins:[migrationEvidence],entryPoints:['tests/api-worker.ts'],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],conditions:['workerd','worker','browser'],external:['node:*','cloudflare:*'],target:'es2023'}))
  const { port, origin, release } = await reserveWorkerPort()
  const directory = await mkdtemp(join(tmpdir(),'inkwell-test-'))
@@ -78,13 +78,11 @@ export async function harness({ mailProvider = 'resend', bindings = {}, networkE
    await db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT UNIQUE, applied_at TEXT DEFAULT CURRENT_TIMESTAMP)').run()
   }
   for (const file of (await readdir('./migrations/core')).filter(f => f.endsWith('.sql')).sort()) {
-   if (migrationThrough && file > migrationThrough) break
    await beforeMigration?.(db,file)
    const statements = unstable_splitSqlQuery(await readFile('./migrations/core/'+file,'utf8')).map(sql => db.prepare(sql))
    if (migrationLedger) statements.push(db.prepare('INSERT INTO d1_migrations(name) VALUES(?)').bind(file))
    await db.batch(statements)
   }
-  if (migrationThrough) return {db, async close(){await mf.dispose();await release();await rm(directory,{recursive:true,force:true})}}
   const send = async (path,body,cookie='',headers={}) => {
    const form = body instanceof URLSearchParams
    const response = await mf.dispatchFetch(origin+path,{method:body===undefined?'GET':'POST',headers:{host:new URL(origin).host,origin,'content-type':form?'application/x-www-form-urlencoded':'application/json',cookie,...(now===undefined?{}:{'x-inkwell-test-time':String(now)}),...headers},...(body===undefined?{}:{body:form?body:JSON.stringify(body)}),redirect:'manual'})
