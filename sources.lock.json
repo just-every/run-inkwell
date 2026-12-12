@@ -162,7 +162,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "0f31ac697517592bffdb40f55728cd972510d4b8aef1be7c69c893cd816443b6",
+      "sha256": "53ed080e582540098b27153947a15e67fde5231fa3896d80ac50b5a15bd7b59d",
       "executable": false
     },
     ".gitignore": {
@@ -194,11 +194,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3a6c5c905082317022b76f34adedc97c6c1976628ebc5f4f76b8985b5ee773cd",
+      "sha256": "ea7a36c2062b85c8a4c37e3da01f9bf3cc8680ab476ae664f8c504774ae20c16",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4bfdbf81bdabeb70a7e1b495caaa85e95e7b91de943427d96145b6aa617123f4",
+      "sha256": "46bae2e75ac1a3668ddbb4a451b9ce15b8b77ea9d355c76f200168e7914714ba",
       "executable": false
     },
     "composition.lock.json": {
@@ -886,7 +886,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "f237dba05fe01170e03eaad575baa68594301acb209c5266394c284aa46aae73",
+      "sha256": "86a2b320fa6384143d1c6cd86181fa3edb4bb950126bf16799b4dd392549c9d4",
       "executable": false
     },
     "packaging.json": {
@@ -894,7 +894,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "4aee05fac0d201c7c22b24bec7b9ac492d4161d77824b268fc4a230f0d0a7134",
+      "sha256": "a510fdf516e7c0b5a0d1b227ecb297f832bd5b0b49793a2cc52d96feca73c6ce",
       "executable": false
     },
     "public/app/controls.css": {
@@ -1054,7 +1054,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "5ada968d897d856a53c481f42d97c71071837efd39bd610837ad2982e8fe1900",
+      "sha256": "bac397ea0f988e8ba29c0cf7edfe3163033cbc55d488572d67a5e0dbccd3f913",
       "executable": false
     },
     "rer-project.json": {
@@ -5106,7 +5106,7 @@
       "executable": false
     },
     "src/modules/operator-auth/dev-gate-script.mjs": {
-      "sha256": "2cefa49df99a8cce920ce1b585c6c6ff50c3ebd83019d4def131aea888a79e7a",
+      "sha256": "9bc63203567a420e3d3754cfc043aa0f9d7976e6acbb52ef27084980a7ddf247",
       "executable": false
     },
     "src/modules/operator-auth/dev-gate.mjs": {
@@ -6305,6 +6305,10 @@
       "sha256": "6d86bc413bbac38425511b75548527b9207ae2dc9c1cb25ad5ed6a1ce41cdf4e",
       "executable": false
     },
+    "tests/fixtures/child.mjs": {
+      "sha256": "762febb4976e542fc5ec63d656718cbb98bbae81d609b47fac80ebc904e9eceb",
+      "executable": false
+    },
     "tests/fixtures/docuseal/archive.json": {
       "sha256": "f66e2fe0799aebd4f4e2892be51d457ed86139a18435496e4554604aa8530fb5",
       "executable": false
@@ -6341,8 +6345,16 @@
       "sha256": "29dc780d3d96e7072289126ce9d35c2506b99ec32b17ab641f7751ea5cc715c2",
       "executable": false
     },
+    "tests/fixtures/hubspot.json.gz": {
+      "sha256": "e28e575ee36e8769efd27b78a00df5a4f7144f4eea061ded0098995c20bf6029",
+      "executable": false
+    },
     "tests/fixtures/mail-subjects.mjs": {
       "sha256": "61acd908ee18eeada716b588deaadb20863168f4e6de94fff3344fcb82f121f1",
+      "executable": false
+    },
+    "tests/fixtures/open.mjs": {
+      "sha256": "1eac7436e8be46380b497952367b6bcc21b841b57b2d86aaf74f6c0279beb9b9",
       "executable": false
     },
     "tests/fixtures/pandadoc/document-analytics.csv": {
@@ -6353,12 +6365,24 @@
       "sha256": "f692a9ffb8c6d13d0934a4f3d84019d8f6bfa639dcf7c47338076048de840f45",
       "executable": false
     },
+    "tests/fixtures/previous-build.sh": {
+      "sha256": "c008251e66347599942c385e59bdee5b709f8b2884ca058f89691053e25ec321",
+      "executable": false
+    },
     "tests/fixtures/remote-import.mjs": {
       "sha256": "a09b8ee8209d4c47e0548b85d44eee6eb2eb9a37ced168352b90fbb83e1349ef",
       "executable": false
     },
+    "tests/fixtures/restore-previous.mjs": {
+      "sha256": "0237fb221c8f699089b499198c372ab8834a127669a9efbfd269ec7074d930a7",
+      "executable": false
+    },
     "tests/fixtures/signature.jpg": {
       "sha256": "d00d32e53b20fa0aa7fe33cda40ad3958ac620fd2f9262c42cc79def8c25982d",
+      "executable": false
+    },
+    "tests/fixtures/upgrade-worker.mjs": {
+      "sha256": "26a74c15212706c80fa8075febc77c5bf15217b70efc48aa963234ceff23c772",
       "executable": false
     },
     "tests/freeform-fields.test.mjs": {
@@ -6614,7 +6638,7 @@
       "executable": false
     },
     "tests/journeys/worker.mjs": {
-      "sha256": "abc88659db2dd93aba7a8f3621470b932da7ae780fd2a589af1d143451367d18",
+      "sha256": "943affb018d09c3297d0915da0d4b5b8aa7b247ec045c0f1b9166e1e04edde57",
       "executable": false
     },
     "tests/mail-readiness.test.mjs": {
