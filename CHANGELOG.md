@@ -6,6 +6,7 @@
 - Replay now advances across private agreements without exposing their events. Pass each returned cursor back unchanged until an empty page repeats it. Native agreement permissions still apply.
 - Review a linked HubSpot contact’s corrected address and resend a bounced invitation. Inkwell also adds signing brands, Word templates, staged approvals, onboarding handoffs and account security controls.
 - This release uses rer 0.2.243. Back up first and rehearse all 18 pending migrations from 0.1.3 on a restored copy. Preserve settings and the migration ledger. Keep agent access paused during recovery until every unexpired denial is restored.
+- Restore a 0.1.3 archive directly into a fresh installation. For a backup made by the intermediate HubSpot build (229b661d), keep the original archive and any later erasure journal. Restore it in an empty, isolated checkout of that build, upgrade the copy with its migration history intact, then use `rer export` to make a new archive. Restore that archive into a fresh installation and verify the original PDFs before resuming use. Never edit the migration ledger.
 
 ## 0.1.3 — 2026-12-02
 

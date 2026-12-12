@@ -24,5 +24,5 @@
     "0093_owner_mail_authority.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Save a backup and apply all pending migrations before switching Workers. Preserve settings, the migration ledger and active token denials. Keep revocation enforcement in service until the last denied token expires, including during recovery."
+  "agentUpdateInstructions": "Save a backup and apply all pending migrations before switching Workers. Preserve settings, the migration ledger and active token denials. Keep revocation enforcement in service until the last denied token expires, including during recovery. For backups from intermediate build 229b661d, follow the staged restore in CHANGELOG.md and verify PDF fingerprints before reopening access."
 }

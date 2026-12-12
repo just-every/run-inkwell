@@ -162,7 +162,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "c70086de7e32a903f8479d52a6cfc785dbf69fbcbd0a3ef3ac7e407ce6e14f88",
+      "sha256": "0f31ac697517592bffdb40f55728cd972510d4b8aef1be7c69c893cd816443b6",
       "executable": false
     },
     ".gitignore": {
@@ -194,11 +194,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "16106b7263bad17021c8b98b29356daf8a01704b9f2266c829dde2b4b7ab4b14",
+      "sha256": "3a6c5c905082317022b76f34adedc97c6c1976628ebc5f4f76b8985b5ee773cd",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "538e52a2ea182e51ce0dfa77e9283d8e055122db1dfd863c6e65ef49d173a860",
+      "sha256": "4bfdbf81bdabeb70a7e1b495caaa85e95e7b91de943427d96145b6aa617123f4",
       "executable": false
     },
     "composition.lock.json": {
@@ -1054,7 +1054,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "bb4e6f326e36186d884e3f2ca28e2142bec8ea85a4acbabddec3b1893c2e603a",
+      "sha256": "5ada968d897d856a53c481f42d97c71071837efd39bd610837ad2982e8fe1900",
       "executable": false
     },
     "rer-project.json": {
@@ -6341,16 +6341,8 @@
       "sha256": "29dc780d3d96e7072289126ce9d35c2506b99ec32b17ab641f7751ea5cc715c2",
       "executable": false
     },
-    "tests/fixtures/hubspot.json.gz": {
-      "sha256": "e28e575ee36e8769efd27b78a00df5a4f7144f4eea061ded0098995c20bf6029",
-      "executable": false
-    },
     "tests/fixtures/mail-subjects.mjs": {
       "sha256": "61acd908ee18eeada716b588deaadb20863168f4e6de94fff3344fcb82f121f1",
-      "executable": false
-    },
-    "tests/fixtures/open.mjs": {
-      "sha256": "75c72c9cdba84e093560d9e88a7d47d5b515b3441330e90509e44cd59ec8244f",
       "executable": false
     },
     "tests/fixtures/pandadoc/document-analytics.csv": {
@@ -6361,24 +6353,12 @@
       "sha256": "f692a9ffb8c6d13d0934a4f3d84019d8f6bfa639dcf7c47338076048de840f45",
       "executable": false
     },
-    "tests/fixtures/previous-build.sh": {
-      "sha256": "d1589d437c927c5c98c88aa2e2d55c086f4e01d05baecfad01cba7d8331eabb8",
-      "executable": false
-    },
     "tests/fixtures/remote-import.mjs": {
       "sha256": "a09b8ee8209d4c47e0548b85d44eee6eb2eb9a37ced168352b90fbb83e1349ef",
       "executable": false
     },
-    "tests/fixtures/restore-previous.mjs": {
-      "sha256": "ebcc2afa17bdc1d209b8691afd31de519c28395478ad183bd939027030643d1f",
-      "executable": false
-    },
     "tests/fixtures/signature.jpg": {
       "sha256": "d00d32e53b20fa0aa7fe33cda40ad3958ac620fd2f9262c42cc79def8c25982d",
-      "executable": false
-    },
-    "tests/fixtures/upgrade-worker.mjs": {
-      "sha256": "26a74c15212706c80fa8075febc77c5bf15217b70efc48aa963234ceff23c772",
       "executable": false
     },
     "tests/freeform-fields.test.mjs": {
@@ -6634,7 +6614,7 @@
       "executable": false
     },
     "tests/journeys/worker.mjs": {
-      "sha256": "943affb018d09c3297d0915da0d4b5b8aa7b247ec045c0f1b9166e1e04edde57",
+      "sha256": "abc88659db2dd93aba7a8f3621470b932da7ae780fd2a589af1d143451367d18",
       "executable": false
     },
     "tests/mail-readiness.test.mjs": {
@@ -6658,7 +6638,7 @@
       "executable": false
     },
     "tests/own-signing.test.mjs": {
-      "sha256": "eccda1b8ad384bc2a1bc20a60aa81b0c754ded1b8385b36e82405e511fdcfc4f",
+      "sha256": "73f4f9519cb478e454af47b2cb36818899c70a0bd76d6ae8c8c9503f092f0820",
       "executable": false
     },
     "tests/pandadoc-csv.test.mjs": {

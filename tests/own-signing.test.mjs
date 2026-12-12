@@ -37,8 +37,9 @@ test('The owner signs their own turn from the app with and without mail configur
 })
 
 test('PORT-001: a backup made before two-factor sign-in restores untouched document custody', async () => {
-  // The previous Worker generated the PDF record and exported its own plain
-  // Wrangler ledger. Do not construct old rows with the current export policy.
+  // The v0.1.3 Worker (c33549fd) prepared this synthetic agreement with mail
+  // off after Wrangler applied its migrations. The fixture pairs the original
+  // PDF with the untouched /api/inkwell/archive response from that Worker.
   const fixture = new URL('./fixtures/pre-two-factor.json.gz', import.meta.url)
   const { id, original, archive } = JSON.parse(gunzipSync(await readFile(fixture)))
   const source = await harness({ mailProvider: null })
@@ -49,6 +50,7 @@ test('PORT-001: a backup made before two-factor sign-in restores untouched docum
       const restore = status => destination.post('/api/inkwell/archive/restore', { archive }, destination.owner, status)
       await restore(200)
       await restore(409)
+      assert.equal((await destination.send('/auth/session', undefined, source.owner)).status, 401)
       const restored = await destination.send('/api/inkwell/envelopes/' + id + '/artifacts/original', undefined, destination.owner)
       assert.equal(restored.status, 200)
       assert.deepEqual(Buffer.from(restored.bytes), Buffer.from(original, 'base64'))
