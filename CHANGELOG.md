@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 — 2026-12-13
+
+- You can fill in fields while the PDF loads. Sign document stays disabled until the server responds successfully to the request for the current PDF. This keeps the first view update from conflicting with your signature. If the server rejects the PDF request, the viewer shows an error and signing stays disabled.
+- Version 0.1.4 was tagged but never published. Upgrading from 0.1.3 includes the changes below, including corrected HubSpot resends, signing brands, Word templates, staged approvals and onboarding handoffs. Native owner links open the workspace after setup in preview and demo. Business can verify the owner and revoke individual agent tokens. Installer grants remain disabled.
+- Back up first and rehearse all 18 migrations from 0.1.3 on a restored copy. Preserve consent, pending approvals, settings and the migration ledger. Restore every unexpired token denial before resuming agent access.
+- Restore a 0.1.3 archive into a fresh installation. For intermediate build 229b661d only, keep the original archive and any later erasure journal. Restore with rer 0.2.163 in an empty, isolated copy of that build. Stop the runtime, upgrade with the native migration history intact, then export with rer 0.2.245. Restore that export into a fresh installation and compare the original PDFs before resuming use.
+
 ## 0.1.4 — 2026-12-12
 
 - Business can verify the active owner after setup and revoke one agent token without interrupting other agents. Installer grants remain disabled.

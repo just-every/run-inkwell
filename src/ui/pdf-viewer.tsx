@@ -34,7 +34,7 @@ export async function preloadPdf() {
 export type PdfPassage = { page: number; text: string; heading?: string }
 export type PdfTextReader = { source: string | Uint8Array; read: () => Promise<PdfPassage[]> }
 export const pdfPageAnchor = (page: number) => `iw-document-page-${page + 1}`
-type Props = { language?: SigningLanguage; source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; onTextReader?: (reader: PdfTextReader | null) => void; toolbar?: ReactNode }
+type Props = { language?: SigningLanguage; source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; onDocumentOpen?: (source: string | null) => void; onTextReader?: (reader: PdfTextReader | null) => void; toolbar?: ReactNode }
 function Page({ language, page, index, fields, values, activeField, onPlace, editing, anchor }: { page: PDFPageProxy; index: number; anchor?: string } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
   const t = localized(language)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -70,7 +70,7 @@ function Page({ language, page, index, fields, values, activeField, onPlace, edi
 }
 export function PdfViewer(props: Props) {
   const t = localized(props.language)
-  const { source, onTextReader } = props
+  const { source, onDocumentOpen, onTextReader } = props
   const destroying = useRef<Promise<void>>(Promise.resolve())
   const [pages, setPages] = useState<PDFPageProxy[]>([])
   const [error, setError] = useState('')
@@ -82,6 +82,7 @@ export function PdfViewer(props: Props) {
       // Inkwell's PDF endpoints return complete files. Start that request while the renderer initializes.
       const bytes = typeof source === 'string' ? fetch(source, { credentials: 'include', signal: controller.signal }).then(response => {
         if (!response.ok) throw new Error(`PDF request failed (${response.status})`)
+        if (!controller.signal.aborted) onDocumentOpen?.(source)
         return response.arrayBuffer()
       }).then(buffer => new Uint8Array(buffer)) : source.slice()
       // A source replacement must finish releasing the shared worker before reusing its port.
@@ -97,8 +98,8 @@ export function PdfViewer(props: Props) {
       props.onPages?.(document.numPages)
       for (let index = 1; index <= document.numPages; index++) { const page = await document.getPage(index); if (controller.signal.aborted) return; setPages(current => [...current, page]) }
     })().catch(() => { if (!controller.signal.aborted) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
-    return () => { controller.abort(); onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
-  }, [source, onTextReader])
+    return () => { controller.abort(); onDocumentOpen?.(null); onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
+  }, [source, onDocumentOpen, onTextReader])
   return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
 

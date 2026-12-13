@@ -198,7 +198,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "46bae2e75ac1a3668ddbb4a451b9ce15b8b77ea9d355c76f200168e7914714ba",
+      "sha256": "4ba2e0e51a46a96070e498128eefb79abc93e7fbd88171789b9961ea28917d14",
       "executable": false
     },
     "composition.lock.json": {
@@ -886,7 +886,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "86a2b320fa6384143d1c6cd86181fa3edb4bb950126bf16799b4dd392549c9d4",
+      "sha256": "83dd8d70849c3f697ab1fa77b254c80de7931669d3e8b137b4aa9e61a8fc584e",
       "executable": false
     },
     "packaging.json": {
@@ -1054,7 +1054,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "bac397ea0f988e8ba29c0cf7edfe3163033cbc55d488572d67a5e0dbccd3f913",
+      "sha256": "b685ef02f6eb3dd5578c4761760ef394e62b2fa293dd6990b65278114609e5ef",
       "executable": false
     },
     "rer-project.json": {
@@ -1858,7 +1858,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "a1f4165588ff82902d0bb48a1d6893674b7644a14f2452547f630c0d1e075aae",
+      "sha256": "5469d207149384d33915b2437a608a0be484467e126bb58d1bc46382442457fb",
       "executable": false
     },
     "services/pdf-seal/requirements.txt": {
@@ -5970,7 +5970,7 @@
       "executable": false
     },
     "src/ui/freeform-editor.tsx": {
-      "sha256": "5bccc1f840fce3bf4a6dea1e4d67ed27b46c3bd75d968eba918cf6755c88c120",
+      "sha256": "20924870908e271c9733078c58438740d5ecf66fcf85d96e5562736034d604ae",
       "executable": false
     },
     "src/ui/freeform-settings.tsx": {
@@ -6058,7 +6058,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "7d5a9ab06f47a348d5c080c78d4ed644cc349140c4d0237609470cb91e2792c7",
+      "sha256": "924c15a5b2c12825bf67611257da41aeaf98d6790ef84c32b022b96e6b15cea1",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -6126,7 +6126,7 @@
       "executable": false
     },
     "src/ui/signer-app.tsx": {
-      "sha256": "83afe70de4f74c41d970d86fee962edb438d99f740a1130daf2a2747131202b7",
+      "sha256": "ea730e23ef97a0f77c4d2c5cf2f4082d059699c88c3d7768fba22a249e65b205",
       "executable": false
     },
     "src/ui/signer-assistant-answer.ts": {
