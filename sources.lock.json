@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "cff8799694e7f910e548629e94a14af12f2cdf4eeb2a94e6d946d28c5a0c4137"
+    "sha256": "b546ef04830f935ee2493a5bc08ef43a0f7d5905aeb8549fb75670c19890af99"
   },
   "components": [
     {
@@ -198,7 +198,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4ba2e0e51a46a96070e498128eefb79abc93e7fbd88171789b9961ea28917d14",
+      "sha256": "197e91291bd5bfcc42a969a6f9036f0bd3def3bb6b62c6f9176d80d03f1d5f28",
       "executable": false
     },
     "composition.lock.json": {
@@ -886,7 +886,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "83dd8d70849c3f697ab1fa77b254c80de7931669d3e8b137b4aa9e61a8fc584e",
+      "sha256": "396a40bcc8175c7ee9a01f41f539eb0ba3e47728bd32050be25b9020f749d6de",
       "executable": false
     },
     "packaging.json": {
@@ -1054,7 +1054,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b685ef02f6eb3dd5578c4761760ef394e62b2fa293dd6990b65278114609e5ef",
+      "sha256": "78cdcf6bb6ca24f4bb2769935997b22126abf981edb3b1b6ec3ae1b74bfc8578",
       "executable": false
     },
     "rer-project.json": {
@@ -1858,7 +1858,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "5469d207149384d33915b2437a608a0be484467e126bb58d1bc46382442457fb",
+      "sha256": "f9dc3d3ee5d5b97f9b2bec91f6337046a65609712d5397a744237eace8f404d5",
       "executable": false
     },
     "services/pdf-seal/requirements.txt": {
