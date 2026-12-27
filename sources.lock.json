@@ -6062,7 +6062,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "eb6bd7f76e743f1e38410a79aa919539531ddaa5fe6785bc09db6ff48c7c6fab",
+      "sha256": "9551b6fba443baf9f85427b3830ac62108a97da02d0750d4674daeaa124d2f90",
       "executable": false
     },
     "src/ui/people.tsx": {

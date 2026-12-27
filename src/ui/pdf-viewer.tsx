@@ -71,6 +71,71 @@ function Page({ language, page, index, fields, values, activeField, onPlace, edi
     {fields?.filter(field => field.page === index).map(field => editing ? <EditableField key={field.id} field={field} editing={editing} pageWidth={width} pageHeight={width * aspect.height / aspect.width} /> : <div key={field.id} data-field-id={field.id} className={`iw-field${field.id === activeField ? ' iw-field-active' : ''}`} style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.width * 100}%`, height: `${field.height * 100}%` }}><span>{values?.[field.id] ? field.type === 'checkbox' ? values[field.id] === 'true' ? '☑' : '☐' : field.type === 'number' ? `$${values[field.id]}` : displayFieldValue(field, values[field.id]) : `${field.signer + 1}: ${field.label}`} </span></div>)}
   </div><ErrorNotice error={error && t(error, 'No se pudo mostrar esta página del PDF.')} /></div>
 }
+// In the read-only preview, keep the visible label or the point being read on a blank sheet.
+function keepPreviewPosition(viewer: HTMLDivElement | null) {
+  if (!viewer?.closest('.iw-editor-preview')) return
+  let width = viewer.clientWidth, viewport = window.innerWidth, lastScroll = window.scrollY
+  let anchor: { element: Element; screenY: number; pageY?: number } | undefined
+  const resized = () => width !== viewer.clientWidth || viewport !== window.innerWidth
+  const remember = () => {
+    // Narrowing can clamp the scroll position before the resize notification.
+    if (lastScroll === window.scrollY || resized()) return
+    lastScroll = window.scrollY
+    anchor = undefined
+    if (!lastScroll) return
+    const height = window.innerHeight, middle = height / 2
+    let pageDistance = Infinity, labelDistance = Infinity
+    for (const sheet of viewer.querySelectorAll('.iw-pdf-page')) {
+      const box = sheet.getBoundingClientRect()
+      if (box.top >= height) break
+      if (!box.height || box.bottom <= 0) continue
+      // A short sheet in the middle can show less paper than either neighbour.
+      const y = Math.max(box.top, Math.min(middle, box.bottom))
+      if (labelDistance === Infinity && Math.abs(y - middle) < pageDistance) {
+        pageDistance = Math.abs(y - middle)
+        anchor = { element: sheet, screenY: y / height, pageY: (y - box.top) / box.height }
+      }
+      for (const label of sheet.querySelectorAll('.iw-field')) {
+        const rect = label.getBoundingClientRect()
+        const centre = rect.top + rect.height / 2
+        const distance = Math.abs(centre - middle)
+        if (!rect.height || distance > middle || distance >= labelDistance) continue
+        labelDistance = distance
+        // Keep the same share of the space above and below a growing label.
+        const room = height - rect.height
+        anchor = { element: label, screenY: room > 0 ? rect.top / room : .5 }
+      }
+    }
+  }
+  const restore = () => {
+    if (!resized()) return
+    width = viewer.clientWidth
+    viewport = window.innerWidth
+    if (!anchor || !viewer.contains(anchor.element)) return
+    const box = anchor.element.getBoundingClientRect()
+    let delta
+    if (anchor.pageY !== undefined) {
+      delta = box.top + anchor.pageY * box.height - anchor.screenY * window.innerHeight
+    } else {
+      const room = window.innerHeight - box.height
+      // Round inwards so the whole label fits, including its far border.
+      delta = room <= 0 ? box.top - room / 2
+        : Math.max(Math.ceil(box.top - room), Math.min(Math.floor(box.top), box.top - room * anchor.screenY))
+    }
+    window.scrollBy({ top: delta, behavior: 'instant' })
+    lastScroll = window.scrollY
+  }
+  const observer = new ResizeObserver(restore)
+  observer.observe(viewer)
+  window.addEventListener('resize', restore)
+  window.addEventListener('scroll', remember, { passive: true })
+  return () => {
+    observer.disconnect()
+    window.removeEventListener('resize', restore)
+    window.removeEventListener('scroll', remember)
+  }
+}
+
 export function PdfViewer(props: Props) {
   const t = localized(props.language)
   const { source, onDocumentOpen, onTextReader } = props
@@ -103,7 +168,7 @@ export function PdfViewer(props: Props) {
     })().catch(() => { if (!controller.signal.aborted) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
     return () => { controller.abort(); onDocumentOpen?.(null); onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
   }, [source, onDocumentOpen, onTextReader])
-  return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails keyboardPosition={keyboardPosition(props.editing)} pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
+  return <div className="iw-pdf-viewer" ref={keepPreviewPosition}><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails keyboardPosition={keyboardPosition(props.editing)} pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
 
 const sectionHeading = /^(?:\d+(?:\.\d+)*[.)]?\s+)?\p{Lu}[\p{L}\p{M}-]*(?:\s+[\p{L}\p{M}-]+){0,3}[.:]?$/u
