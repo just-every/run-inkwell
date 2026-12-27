@@ -4,8 +4,9 @@ import { useId, useState, type Dispatch, type PointerEvent, type SetStateAction 
 import type { Field } from './types'
 import { PdfViewer } from './pdf-viewer'
 import { pageAt, type FieldEditing } from './editable-field'
-import { align, colorClass, duplicate, duplicateToEveryPage, fit, nudge, type Alignment } from './field-layout'
+import { align, colorClass, duplicate, duplicateToEveryPage, fit, nudge, plainField, type Alignment } from './field-layout'
 import { FieldInspector } from './field-inspector'
+import { FieldPercent } from './field-percent'
 
 export type EditorRecipient = { name: string; locked: boolean }
 
@@ -18,8 +19,10 @@ export type EditorRecipient = { name: string; locked: boolean }
 export function FieldEditor({ pdf, fields, setFields, signer, setSigner, recipients, asTemplate, busy, readOnly = false }: { pdf: Uint8Array; fields: Field[]; setFields: Dispatch<SetStateAction<Field[]>>; signer: number; setSigner: (index: number) => void; recipients: EditorRecipient[]; asTemplate?: boolean; busy: boolean; readOnly?: boolean }) {
   const [type, setType] = useState<Field['type']>('signature')
   const [label, setLabel] = useState('Signature')
-  const [width, setWidth] = useState(.26)
-  const [height, setHeight] = useState(.055)
+  const [chosenWidth, setWidth] = useState(.26)
+  const [chosenHeight, setHeight] = useState(.055)
+  const width = plainField(type) ? chosenWidth : Math.max(.1, chosenWidth)
+  const height = plainField(type) ? chosenHeight : Math.max(.03, chosenHeight)
   const [chosen, setChosen] = useState<string[]>([])
   const [pages, setPages] = useState(0)
   const [ghost, setGhost] = useState<{ x: number; y: number }>()
@@ -35,6 +38,7 @@ export function FieldEditor({ pdf, fields, setFields, signer, setSigner, recipie
   }
   const replace = (changed: Field[]) => setFields(current => current.map(field => changed.find(next => next.id === field.id) ?? field))
   const editing: FieldEditing = {
+    keyboardPosition: plainField(type) ? [(1 - width) / 2, (1 - height) / 2] : undefined,
     selected, hint, recipient: recipientName, locked: field => locked(field.signer),
     select: (id, additive) => setChosen(current => additive ? (current.includes(id) ? current.filter(item => item !== id) : [...current, id]) : [id]),
     change: field => replace([field]),
@@ -65,8 +69,11 @@ export function FieldEditor({ pdf, fields, setFields, signer, setSigner, recipie
     <ul className="iw-who-legend" aria-label={`${who} colors`}>{recipients.map((recipient, index) => recipient.locked ? null : <li key={index}><span className={`iw-who-swatch ${colorClass(index)}`} aria-hidden="true" />{index + 1}. {recipient.name || who}</li>)}</ul>
     <label>Field type<select value={type} onChange={event => { const value = event.target.value as Field['type']; setType(value); setLabel(fieldTypes.find(([type]) => type === value)?.[1] ?? 'Text') }}>{fieldTypes.map(([type, name]) => <option key={type} value={type}>{name}</option>)}</select></label>
     <label>Field label<input value={label} maxLength={80} onChange={event => setLabel(event.target.value)} /></label>
-    <div className="iw-two"><label>Width (%)<input type="number" min={10} max={80} value={Math.round(width * 100)} onChange={event => setWidth(Math.min(.8, Math.max(.1, Number(event.target.value) / 100)))} /></label><label>Height (%)<input type="number" min={3} max={20} value={Math.round(height * 100)} onChange={event => setHeight(Math.min(.2, Math.max(.03, Number(event.target.value) / 100)))} /></label></div>
-    <p className="iw-muted" id={hint}>Click a page or its thumbnail to place the field, or drag the chip above the pages onto either. Keyboard: focus a page and press Enter to place at its center; on a field’s selection checkbox, arrow keys move it, Shift with arrow keys resizes it, Enter selects it (Shift+Enter adds it to the selection) and Delete removes it.</p>
+    {plainField(type) ? <div className="iw-two">
+      <FieldPercent name="Width" value={width} min={3} max={80} change={setWidth} />
+      <FieldPercent name="Height" value={height} min={2} max={20} change={setHeight} />
+    </div> : <div className="iw-two"><label>Width (%)<input type="number" min={10} max={80} value={Math.round(width * 100)} onChange={event => setWidth(Math.min(.8, Math.max(.1, Number(event.target.value) / 100)))} /></label><label>Height (%)<input type="number" min={3} max={20} value={Math.round(height * 100)} onChange={event => setHeight(Math.min(.2, Math.max(.03, Number(event.target.value) / 100)))} /></label></div>}
+    <p className="iw-muted" id={hint}>Click a page or thumbnail at the field’s top left corner, or drag the chip to center it there. The solid outline shows the exact text box or checkbox. Select a field to change its page, position or size. Press Enter on a page to center a field. On a field’s selection checkbox, arrows move it, Shift+arrows resize it, Enter or Space toggles selection and Delete removes it.</p>
     {selection.length > 0 && <FieldInspector selection={selection} recipients={recipients} who={who} pages={pages} fields={fields} actions={actions} />}
     <div className="iw-placed">{fields.map((field, index) => <div key={field.id} data-field-id={field.id}><label className="iw-check"><input type="checkbox" disabled={locked(field.signer)} checked={selected.includes(field.id)} aria-describedby={hint} onKeyDown={event => {
       if (locked(field.signer)) return
@@ -75,7 +82,7 @@ export function FieldEditor({ pdf, fields, setFields, signer, setSigner, recipie
       if (next) { event.preventDefault(); replace([next]) }
       if (event.key === 'Delete') { event.preventDefault(); setFields(current => current.filter(item => item.id !== field.id)) }
     }} onChange={() => editing.select(field.id, true)} aria-label={`Select field ${index + 1}: ${field.label}, ${recipientName(field.signer)}, page ${field.page + 1}`} /><span className={`iw-who-swatch ${colorClass(field.signer)}`} aria-hidden="true" /><span>{field.signer + 1}. {field.label} · p{field.page + 1}</span></label><TooltipButton tooltip="Remove field" type="button" aria-label={`Remove field ${index + 1}`} disabled={locked(field.signer)} onClick={() => setFields(current => current.filter(item => item.id !== field.id))}>×</TooltipButton></div>)}</div>
-  </aside>}<PdfViewer source={pdf} fields={fields} onPlace={readOnly ? undefined : place} editing={readOnly ? undefined : editing} onPages={setPages} toolbar={readOnly ? undefined : <div className={`iw-drag-chip ${colorClass(signer)}`} aria-hidden="true" onPointerDown={dragChip} onPointerMove={event => { if (ghost) setGhost({ x: event.clientX, y: event.clientY }) }} onPointerUp={dropChip} onPointerCancel={() => setGhost(undefined)}>Drag a {label.trim() || type} field onto a page</div>} />
+  </aside>}<PdfViewer source={pdf} fields={fields} onPlace={readOnly ? undefined : place} editing={readOnly ? undefined : editing} onPages={setPages} toolbar={readOnly ? undefined : <div className={`iw-drag-chip ${colorClass(signer)}`} aria-hidden="true" onPointerDown={dragChip} onPointerMove={event => { if (ghost) setGhost({ x: event.clientX, y: event.clientY }) }} onPointerUp={dropChip} onPointerCancel={() => setGhost(undefined)} onLostPointerCapture={() => setGhost(undefined)}>Drag a {label.trim() || type} field onto a page</div>} />
     {ghost && <div className={`iw-drag-ghost ${colorClass(signer)}`} aria-hidden="true" style={{ left: ghost.x, top: ghost.y }}>{label.trim() || type}</div>}
   </div>
 }

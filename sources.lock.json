@@ -906,7 +906,7 @@
       "executable": false
     },
     "public/app/editor.css": {
-      "sha256": "b4cf56891e48a641634556adad9fe9b304cad71bbe17b59f8afea482296799fa",
+      "sha256": "42edad244a883713e3a51f3e9d7df403545f2f8b7b17633d9da2dc34f1e8c2e4",
       "executable": false
     },
     "public/app/envelopes.css": {
@@ -5890,7 +5890,7 @@
       "executable": false
     },
     "src/ui/editable-field.tsx": {
-      "sha256": "e22f529b4852a52f1f41165c28fc781d02aa463dc0d6f7d7d35fa8b304464bec",
+      "sha256": "db7bf8673117a19b2b30fab0005e849dbf1056c9bfaea2c04e89129624a3d027",
       "executable": false
     },
     "src/ui/embed-client.ts": {
@@ -5938,15 +5938,19 @@
       "executable": false
     },
     "src/ui/field-editor.tsx": {
-      "sha256": "dcdbbd34407cc1c9e9589d7167f91fb321bec756faafa3c5dc0c882cc2910279",
+      "sha256": "cc45d8eb97adbfe46824e76bcade3efb143093a6286ccb925056ad558cba0599",
       "executable": false
     },
     "src/ui/field-inspector.tsx": {
-      "sha256": "28d4d25fe6dde33c232fd45486ba0d642f1f53e5247b33d735652c8e70e5630f",
+      "sha256": "7b25f876ac6821d0fed68115b9fbdabbeda0e60b055bb53e78f79c14001fbb07",
       "executable": false
     },
     "src/ui/field-layout.ts": {
-      "sha256": "09a637990b24335f6ba93efaff02db9bbe169c7f6507219baf7f0a288ad7d8db",
+      "sha256": "72022c54e4ba530e6a4853aa7fa3640add587d9b4c7d5122395ba606aaf62347",
+      "executable": false
+    },
+    "src/ui/field-percent.tsx": {
+      "sha256": "0fe55f6cb0584b4fce8d578b0a5cc3f80f83181b72e16bfedf6d538441abcdb6",
       "executable": false
     },
     "src/ui/field-prefill-editor.tsx": {
@@ -6038,7 +6042,7 @@
       "executable": false
     },
     "src/ui/page-thumbnails.tsx": {
-      "sha256": "cc50d7991d61ee77dd26586fa49d762b40a21a6a330f344ddd3c78d411316fb4",
+      "sha256": "acf4ee03e256d73abbff5bb8f08706e480a5f5dd0a9b6bfa1a219fc478dc11fd",
       "executable": false
     },
     "src/ui/pandadoc-move-in.tsx": {
@@ -6058,7 +6062,7 @@
       "executable": false
     },
     "src/ui/pdf-viewer.tsx": {
-      "sha256": "924c15a5b2c12825bf67611257da41aeaf98d6790ef84c32b022b96e6b15cea1",
+      "sha256": "eb6bd7f76e743f1e38410a79aa919539531ddaa5fe6785bc09db6ff48c7c6fab",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -6466,7 +6470,7 @@
       "executable": false
     },
     "tests/journeys/field-placement.mjs": {
-      "sha256": "2178180b1c6023effd2eb0883b6cc24b1b03ebd479bc35b8d1fabbfef472f61e",
+      "sha256": "14a49be36c5ae1b5e4c6591c52433de190e520b1fc8271256b417931959b52a9",
       "executable": false
     },
     "tests/journeys/filing.mjs": {

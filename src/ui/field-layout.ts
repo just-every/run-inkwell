@@ -6,12 +6,30 @@ import type { Field } from './types'
 export const step = .01
 const minWidth = .03, minHeight = .02
 const round = (value: number) => Math.round(value * 10_000) / 10_000
+// A legacy size can have more than four decimal places. Round the last legal position inward.
+const position = (value: number, size: number) => Math.min(round(Math.max(0, value)), Math.floor((1 - size + Number.EPSILON) * 10_000) / 10_000)
+export const plainField = (type: Field['type']) => type === 'text' || type === 'checkbox'
+
+/** Reopened drafts can carry a document-local page as well as the preview page. Once moved, use the
+ * preview page alone, just like a new placement. The old document would otherwise win on reload. */
+export function onPage(field: Field, page: number): Field {
+  if (page === field.page) return field
+  if (!plainField(field.type)) return { ...field, page }
+  const { document: _document, documentPage: _documentPage, ...placement } = field
+  return { ...placement, page }
+}
 
 /** The field with `patch` applied, resized to fit and moved back onto its page. */
-export function fit(field: Field, patch: Partial<Field> = {}): Field {
-  const next = { ...field, ...patch }
-  const width = round(Math.min(1, Math.max(minWidth, next.width))), height = round(Math.min(1, Math.max(minHeight, next.height)))
-  return { ...next, width, height, x: round(Math.min(1 - width, Math.max(0, next.x))), y: round(Math.min(1 - height, Math.max(0, next.y))) }
+export function fit(field: Field, patch?: Partial<Field>): Field {
+  const next = { ...onPage(field, patch?.page ?? field.page), ...patch }
+  // Older boxes can be smaller than the editor minimum. Moving or copying one isn't a resize.
+  function extent(key: 'width' | 'height', minimum: number) {
+    const value = next[key]
+    if (patch && plainField(field.type) && value === field[key] && value > 0 && value < minimum) return value
+    return round(Math.min(1, Math.max(minimum, value)))
+  }
+  const width = extent('width', minWidth), height = extent('height', minHeight)
+  return { ...next, width, height, x: position(next.x, width), y: position(next.y, height) }
 }
 
 /** Arrow keys: move by one step, or with Shift resize (Right and Down grow, Left and Up shrink). */
@@ -21,10 +39,15 @@ export function nudge(field: Field, key: string, resize: boolean): Field | undef
   return resize ? fit(field, { width: field.width + delta[0], height: field.height + delta[1] }) : fit(field, { x: field.x + delta[0], y: field.y + delta[1] })
 }
 
-/** A copy just below the original on its page, or on every other page at the same place. */
-export function duplicate(field: Field): Field { return fit(field, { id: crypto.randomUUID(), y: field.y + field.height + step }) }
+/** Prefer just below the original. At the foot of the page use the space above instead of hiding the copy. */
+export function duplicate(field: Field): Field {
+  const distance = round(field.height + step), roomBelow = round(1 - field.y - field.height)
+  const above = plainField(field.type) && roomBelow < distance && field.y > roomBelow
+  const y = field.y + (above ? -distance : distance)
+  return fit(field, { id: crypto.randomUUID(), y })
+}
 export function duplicateToEveryPage(field: Field, pages: number): Field[] {
-  return Array.from({ length: pages }, (_, page) => page).filter(page => page !== field.page).map(page => ({ ...field, id: crypto.randomUUID(), page }))
+  return Array.from({ length: pages }, (_, page) => page).filter(page => page !== field.page).map(page => ({ ...onPage(field, page), id: crypto.randomUUID() }))
 }
 
 export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'

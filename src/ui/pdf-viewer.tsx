@@ -6,7 +6,7 @@ import pdfModuleUrl from 'pdfjs-dist/build/pdf.min.mjs?url'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { Field } from './types'
 import { ErrorNotice } from './feedback'
-import { EditableField, type FieldEditing } from './editable-field'
+import { EditableField, placementPoint, type FieldEditing } from './editable-field'
 import { PageThumbnails } from './page-thumbnails'
 
 let pdfjsReady: Promise<typeof import('pdfjs-dist')> | undefined
@@ -34,6 +34,7 @@ export async function preloadPdf() {
 export type PdfPassage = { page: number; text: string; heading?: string }
 export type PdfTextReader = { source: string | Uint8Array; read: () => Promise<PdfPassage[]> }
 export const pdfPageAnchor = (page: number) => `iw-document-page-${page + 1}`
+const keyboardPosition = (editing?: FieldEditing): [number, number] => editing?.keyboardPosition ?? [.38, .45]
 type Props = { language?: SigningLanguage; source: string | Uint8Array; fields?: Field[]; values?: Record<string, string>; activeField?: string; onPlace?: (page: number, x: number, y: number) => void; editing?: FieldEditing; onPages?: (count: number) => void; onDocumentOpen?: (source: string | null) => void; onTextReader?: (reader: PdfTextReader | null) => void; toolbar?: ReactNode }
 function Page({ language, page, index, fields, values, activeField, onPlace, editing, anchor }: { page: PDFPageProxy; index: number; anchor?: string } & Omit<Props, 'source' | 'onPages' | 'onTextReader' | 'toolbar'>) {
   const t = localized(language)
@@ -64,8 +65,10 @@ function Page({ language, page, index, fields, values, activeField, onPlace, edi
   // The page itself is the "Place field" button; placed fields sit beside it, above the drawing, so each can take focus.
   return <div className="iw-page-wrap" id={anchor} tabIndex={anchor ? -1 : undefined}><p className="iw-caption">{t('Page', 'Página')} {index + 1}</p><div ref={container} className="iw-pdf-page" role={onPlace ? undefined : 'group'} data-rendered={rendered || undefined} style={{ aspectRatio: `${aspect.width} / ${aspect.height}` }} aria-label={onPlace ? undefined : t(`Document page ${index + 1}`, `Página ${index + 1} del documento`)}>
     <canvas ref={canvas} />
-    {onPlace && <div className="iw-page-hit iw-placeable" data-place-page={index} role="button" tabIndex={0} aria-label={`Place field on page ${index + 1}; press Enter to place at center`} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPlace(index, .38, .45) } }} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); onPlace(index, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height) }} />}
-    {fields?.filter(field => field.page === index).map(field => editing ? <EditableField key={field.id} field={field} editing={editing} /> : <div key={field.id} data-field-id={field.id} className={`iw-field${field.id === activeField ? ' iw-field-active' : ''}`} style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.width * 100}%`, height: `${field.height * 100}%` }}><span>{values?.[field.id] ? field.type === 'checkbox' ? values[field.id] === 'true' ? '☑' : '☐' : field.type === 'number' ? `$${values[field.id]}` : displayFieldValue(field, values[field.id]) : `${field.signer + 1}: ${field.label}`} </span></div>)}
+    {onPlace && <div className="iw-page-hit iw-placeable" data-place-page={index} role="button" tabIndex={0} aria-label={`Place field on page ${index + 1}; press Enter to place at center`}
+      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPlace(index, ...keyboardPosition(editing)) } }}
+      onClick={event => onPlace(index, ...placementPoint(event, keyboardPosition(editing)))} />}
+    {fields?.filter(field => field.page === index).map(field => editing ? <EditableField key={field.id} field={field} editing={editing} pageWidth={width} pageHeight={width * aspect.height / aspect.width} /> : <div key={field.id} data-field-id={field.id} className={`iw-field${field.id === activeField ? ' iw-field-active' : ''}`} style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.width * 100}%`, height: `${field.height * 100}%` }}><span>{values?.[field.id] ? field.type === 'checkbox' ? values[field.id] === 'true' ? '☑' : '☐' : field.type === 'number' ? `$${values[field.id]}` : displayFieldValue(field, values[field.id]) : `${field.signer + 1}: ${field.label}`} </span></div>)}
   </div><ErrorNotice error={error && t(error, 'No se pudo mostrar esta página del PDF.')} /></div>
 }
 export function PdfViewer(props: Props) {
@@ -100,7 +103,7 @@ export function PdfViewer(props: Props) {
     })().catch(() => { if (!controller.signal.aborted) setError('Could not load this PDF. Check that it is a readable, unencrypted PDF.') })
     return () => { controller.abort(); onDocumentOpen?.(null); onTextReader?.(null); if (loadingTask) destroying.current = loadingTask.destroy().catch(() => {}) }
   }, [source, onDocumentOpen, onTextReader])
-  return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
+  return <div className="iw-pdf-viewer"><ErrorNotice error={error && t(error, 'No se pudo cargar el PDF. Compruebe que sea legible y que no esté cifrado.')} />{!pages.length && !error && <p role="status">{t('Loading PDF…', 'Cargando PDF…')}</p>}{props.onPlace && pages.length > 0 && <PageThumbnails keyboardPosition={keyboardPosition(props.editing)} pages={pages} fields={props.fields ?? []} onPlace={props.onPlace}>{props.toolbar}</PageThumbnails>}{pages.map((page, index) => <Page language={props.language} key={index} page={page} index={index} anchor={onTextReader ? pdfPageAnchor(index) : undefined} fields={props.fields} values={props.values} activeField={props.activeField} onPlace={props.onPlace} editing={props.editing} />)}</div>
 }
 
 const sectionHeading = /^(?:\d+(?:\.\d+)*[.)]?\s+)?\p{Lu}[\p{L}\p{M}-]*(?:\s+[\p{L}\p{M}-]+){0,3}[.:]?$/u

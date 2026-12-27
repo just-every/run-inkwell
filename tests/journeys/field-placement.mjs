@@ -57,6 +57,53 @@ async function dragTo(page, from, to, { dx = 0, dy = 0, at } = {}) {
   await page.mouse.move(b ? b.x + b.width / 2 + dx : start.x + dx, b ? b.y + b.height / 2 + dy : start.y + dy, { steps: 8 }); await page.mouse.up()
 }
 
+// Exercise ordinary annotations in the open preview and leave the existing placements intact.
+async function checkPlainFields(page, before, label) {
+  const type = page.getByRole('combobox', { name: 'Field type', exact: true })
+  const size = name => page.getByRole('spinbutton', { name: name + ' (%)', exact: true })
+  const row = n => page.getByRole('checkbox', { name: new RegExp(`^Select field ${before.length + n}:`) })
+  const inspector = name => page.getByRole('spinbutton', { name: name + ' (%) of the selected field' })
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await type.selectOption('text')
+  await size('Width').fill('31.62')
+  await size('Height').fill('6.14')
+  await page.getByRole('button', { name: /^Place field on page 1/ }).press('Enter')
+  const text = (await shown(page)).at(-1)
+  near(text.x + text.width / 2, .5, label + ': text centered horizontally')
+  near(text.y + text.height / 2, .5, label + ': text centered vertically')
+  await row(1).press('Space')
+  assert.equal(await inspector('Left').inputValue(), '34.19')
+  assert.ok(await inspector('Top').evaluate(input => input.validity.valid), label + ': precise placement is valid')
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Page of the selected field' }).selectOption({ label: '2' })
+  await inspector('Top').fill('46.93')
+  await row(2).press('ArrowRight')
+  await row(2).press('ArrowLeft')
+  const copy = (await shown(page)).at(-1)
+  assert.deepEqual([copy.page, copy.x, copy.y, copy.width, copy.height], [1, text.x, text.y, text.width, text.height], label + ': corrected copy on page 2')
+  await row(2).press('Delete')
+  await row(1).press('Delete')
+  await type.selectOption('checkbox')
+  await size('Width').fill('3')
+  await size('Height').fill('2')
+  await page.getByRole('button', { name: /^Page 2 thumbnail/ }).press('Enter')
+  const check = (await shown(page)).at(-1)
+  assert.deepEqual([check.page, check.x, check.y, check.width, check.height], [1, .485, .49, .03, .02], label + ': small checkbox centered from thumbnail')
+  await row(1).press('Space')
+  await inspector('Left').fill('97')
+  await inspector('Top').fill('98')
+  const edge = await field(page, check.id).evaluate(el => {
+    const sheet = el.closest('.iw-pdf-page').getBoundingClientRect(), target = el.getBoundingClientRect()
+    const outline = (el.querySelector('.iw-field-bounds') ?? el).getBoundingClientRect()
+    return { width: Math.min(sheet.right, target.right) - target.left, height: Math.min(sheet.bottom, target.bottom) - target.top,
+      left: outline.left - sheet.left - sheet.width * .97, top: outline.top - sheet.top - sheet.height * .98 }
+  })
+  assert.ok(edge.width >= 23.95 && edge.height >= 23.95, label + ': whole 24px target stays on the sheet')
+  assert.ok(Math.abs(edge.left) < .05 && Math.abs(edge.top) < .05, label + ': outline stays on the printed coordinates')
+  await row(1).press('Delete')
+  assert.deepEqual(await shown(page), before, label + ': original layout preserved')
+}
+
 try {
   let minor = 0
   for (const [width, height] of [[1440, 900], [390, 844]]) {
@@ -119,6 +166,7 @@ try {
     assert.deepEqual([a.signer, b.signer], [1, 1], `${label}: both reassigned to the second recipient`)
     assert.notEqual(a.color, fields.find(f => f.signer === 0).color, `${label}: reassigned fields take the second recipient's color`)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label}: no sideways scrolling`)
+    await checkPlainFields(page, fields, label)
     await saveAndCompare(page, title, fields)
     await context.close()
   }
