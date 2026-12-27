@@ -198,7 +198,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "197e91291bd5bfcc42a969a6f9036f0bd3def3bb6b62c6f9176d80d03f1d5f28",
+      "sha256": "6041cb3f591eee6c4860d96dde921c46fe780520ecd44d4dcc2368b5d62d1464",
       "executable": false
     },
     "composition.lock.json": {
@@ -886,7 +886,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "396a40bcc8175c7ee9a01f41f539eb0ba3e47728bd32050be25b9020f749d6de",
+      "sha256": "90a421120cf77015cfe294dff2f9ef60998d31869f4b063f6cba56abe80b7c7a",
       "executable": false
     },
     "packaging.json": {
@@ -1054,7 +1054,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "78cdcf6bb6ca24f4bb2769935997b22126abf981edb3b1b6ec3ae1b74bfc8578",
+      "sha256": "4a4b5d361cdb794f7dd1e8612efab2e1fdd6438da027e6025b9e3bd4f0c0dd26",
       "executable": false
     },
     "rer-project.json": {
@@ -1858,7 +1858,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f9dc3d3ee5d5b97f9b2bec91f6337046a65609712d5397a744237eace8f404d5",
+      "sha256": "4a03d70cfd6e05c621250fed42f391bc4f9e5707b2b02d9025a09ba03b8aca90",
       "executable": false
     },
     "services/pdf-seal/requirements.txt": {

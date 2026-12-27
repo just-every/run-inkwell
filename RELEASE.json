@@ -1,11 +1,11 @@
 {
-  "version": "0.1.6",
-  "previousVersion": "0.1.5",
+  "version": "0.1.7",
+  "previousVersion": "0.1.6",
   "date": "2026-12-27",
-  "publicReleaseNotes": "Copied and moved fields keep their page and exact placement after reopening a layout. Interrupted drags preserve the previous position, while percentage edits and compact handles keep small fields precise.",
+  "publicReleaseNotes": "Field outlines in the read-only page view now match the field's saved position and size, including small checkboxes and short fields at the edge of a page. Before, that view drew small fields larger than they are. A label that does not fit its field is hidden on the page but still read by screen readers. The field editor, signing, saved placements and signed documents do not change.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Retain a recoverable v0.1.5 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. Duplicate a small checkbox across two different-size pages, correct one position and reopen the layout. Check the page, position and dimensions against the intended document. Reverting source cannot recover fields already stored on the wrong page. To go back, serve v0.1.5 again on the same data and settings. Layouts, envelopes and signed documents keep the same fields, pages and positions on both versions."
+  "agentUpdateInstructions": "Keep a recoverable v0.1.6 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. There is no migration or setting to change. If an installation has its own styles for .iw-editor or .iw-field, check them against public/app/editor.css. After the upgrade, reload open pages and open a Word template or a free-form request with a small field, and check its outline against the page. Do not move fields only because they looked too large in the v0.1.6 read-only view. To go back, serve v0.1.6 again on the same data and settings. Saved placements stay the same. The read-only view in v0.1.6 draws small fields too large again, so compare them with the field editor before moving anything."
 }

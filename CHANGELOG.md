@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 — 2026-12-27
+
+Field outlines in the read-only page view now match the field's saved position and size, including small checkboxes and short fields at the edge of a page. Before, that view drew small fields larger than they are. A label that does not fit its field is hidden on the page but still read by screen readers. The field editor, signing, saved placements and signed documents do not change.
+
+Keep rer 0.2.245 and existing installation settings. No new migrations.
+
+To go back, serve v0.1.6 again on the same data and settings. Saved placements stay the same. The read-only view in v0.1.6 draws small fields too large again, so compare them with the field editor before moving anything.
+
 ## 0.1.6 — 2026-12-27
 
 Copied and moved fields keep their page and exact placement after reopening a layout. Interrupted drags preserve the previous position, while percentage edits and compact handles keep small fields precise.
