@@ -906,7 +906,7 @@
       "executable": false
     },
     "public/app/editor.css": {
-      "sha256": "42edad244a883713e3a51f3e9d7df403545f2f8b7b17633d9da2dc34f1e8c2e4",
+      "sha256": "1d78d7b67e37b008ddd58021ee54c77e3072af0eaa57869cd5ca9cc13c9546c6",
       "executable": false
     },
     "public/app/envelopes.css": {
@@ -5938,7 +5938,7 @@
       "executable": false
     },
     "src/ui/field-editor.tsx": {
-      "sha256": "cc45d8eb97adbfe46824e76bcade3efb143093a6286ccb925056ad558cba0599",
+      "sha256": "5804659f9e58b3cafd48153c47e7a0af631c72bc083e1555db3607e455d2a8d8",
       "executable": false
     },
     "src/ui/field-inspector.tsx": {
@@ -6333,6 +6333,10 @@
       "sha256": "8e7fa2a6eed2beeeb4741b1b711fad5d5ec94e5225725d551ede16e2904e03f8",
       "executable": false
     },
+    "tests/fixtures/field-preview.mjs": {
+      "sha256": "6ba7258052607b1f4ad1301787995ec0da7d5273b94fd03340ce0c8c6c1386c7",
+      "executable": false
+    },
     "tests/fixtures/forms.mjs": {
       "sha256": "14acca1635f7a9e2a08203300fff7113f0364180ee5d813d5254067a9146743b",
       "executable": false
@@ -6470,7 +6474,7 @@
       "executable": false
     },
     "tests/journeys/field-placement.mjs": {
-      "sha256": "14a49be36c5ae1b5e4c6591c52433de190e520b1fc8271256b417931959b52a9",
+      "sha256": "381f578b03d76c9d7d73dc30eea43683be74e75c8baf3cb1b512f52f1ed273d9",
       "executable": false
     },
     "tests/journeys/filing.mjs": {

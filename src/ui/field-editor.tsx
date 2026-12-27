@@ -64,7 +64,7 @@ export function FieldEditor({ pdf, fields, setFields, signer, setSigner, recipie
     const target = pageAt(event.clientX, event.clientY)
     if (target) place(target.page, target.x - width / 2, target.y - height / 2)
   }
-  return <div className="iw-editor" style={readOnly ? { display: 'block' } : undefined}>{!readOnly && <aside className="iw-field-tools iw-stack"><h3>Place fields</h3>
+  return <div className={readOnly ? 'iw-editor iw-editor-preview' : 'iw-editor'}>{!readOnly && <aside className="iw-field-tools iw-stack"><h3>Place fields</h3>
     <label>{who}<select value={signer} onChange={event => setSigner(Number(event.target.value))}>{recipients.map((recipient, index) => recipient.locked ? null : <option key={index} value={index}>{index + 1}. {recipient.name || who}</option>)}</select></label>
     <ul className="iw-who-legend" aria-label={`${who} colors`}>{recipients.map((recipient, index) => recipient.locked ? null : <li key={index}><span className={`iw-who-swatch ${colorClass(index)}`} aria-hidden="true" />{index + 1}. {recipient.name || who}</li>)}</ul>
     <label>Field type<select value={type} onChange={event => { const value = event.target.value as Field['type']; setType(value); setLabel(fieldTypes.find(([type]) => type === value)?.[1] ?? 'Text') }}>{fieldTypes.map(([type, name]) => <option key={type} value={type}>{name}</option>)}</select></label>

@@ -11,6 +11,7 @@
 //    visible focus on every control reached.
 import assert from 'node:assert/strict'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { previewOutlines } from '../fixtures/field-preview.mjs'
 import { screenshots, startInkwell } from './worker.mjs'
 import { axe, tabTo } from './a11y.mjs'
 
@@ -96,10 +97,24 @@ async function checkPlainFields(page, before, label) {
     const sheet = el.closest('.iw-pdf-page').getBoundingClientRect(), target = el.getBoundingClientRect()
     const outline = (el.querySelector('.iw-field-bounds') ?? el).getBoundingClientRect()
     return { width: Math.min(sheet.right, target.right) - target.left, height: Math.min(sheet.bottom, target.bottom) - target.top,
-      left: outline.left - sheet.left - sheet.width * .97, top: outline.top - sheet.top - sheet.height * .98 }
+      left: outline.left - sheet.left - sheet.width * .97, top: outline.top - sheet.top - sheet.height * .98,
+      corners: [(outline.left - sheet.left) / sheet.width, (outline.top - sheet.top) / sheet.height,
+        (outline.right - sheet.left) / sheet.width, (outline.bottom - sheet.top) / sheet.height] }
   })
   assert.ok(edge.width >= 23.95 && edge.height >= 23.95, label + ': whole 24px target stays on the sheet')
   assert.ok(Math.abs(edge.left) < .05 && Math.abs(edge.top) < .05, label + ': outline stays on the printed coordinates')
+  const preview = await previewOutlines(page.context().browser(), page.viewportSize())
+  // Independent left, top, right and bottom fractions, including the same corner as the editor.
+  const expected = [
+    [[0, 0, .4, .08], [.97, .98, 1, 1]],
+    [[0, .98, .4, 1], [.97, 0, 1, .02], [0, 0, .1, .12]],
+  ]
+  const matches = (box, reference) => reference.every((value, i) => Math.abs(box[i] - value) < .0002)
+  assert.deepEqual(preview.map(sheet => sheet.length), expected.map(sheet => sheet.length), label + ': boxes on each sheet')
+  for (const [p, sheet] of preview.entries()) for (const [i, box] of sheet.entries()) {
+    assert.ok(matches(box, expected[p][i]), `${label}: page ${p + 1} preview box ${i + 1} at ${box}`)
+  }
+  assert.ok(matches(preview[0][1], edge.corners), label + ': preview matches the solid editor outline')
   await row(1).press('Delete')
   assert.deepEqual(await shown(page), before, label + ': original layout preserved')
 }
