@@ -1,28 +1,11 @@
 {
-  "version": "0.1.5",
-  "date": "2026-12-13",
-  "previousVersion": "0.1.3",
-  "publicReleaseNotes": "Signers can fill in fields while the PDF loads. Sign document stays disabled until the server responds successfully to the request for the current PDF, so signing cannot race the initial view update. After setup, native owner links open the workspace directly in preview and demo. Business can verify the active installation owner and revoke individual agent access tokens. Installer grant issuance stays disabled. Inkwell adds corrected HubSpot invitation resends, signing brands, Word templates, staged approvals and onboarding handoffs.",
-  "migrations": [
-    "0090_bulk_preview_revision.sql",
-    "0090_chest_filing.sql",
-    "0090_hubspot_contact_observed.sql",
-    "0090_mail_readiness.sql",
-    "0090_oauth.sql",
-    "0090_onboarding_tasks.sql",
-    "0090_sender_permission_audit.sql",
-    "0090_signing_brands.sql",
-    "0090_template_ownership_audit.sql",
-    "0090_template_stages.sql",
-    "0090_two_factor.sql",
-    "0090_word_templates.sql",
-    "0090_word_upload_expiry.sql",
-    "0091_onboarding_receipt_assignee.sql",
-    "0091_pending_invitations.sql",
-    "0091_template_stage_archive_compatibility.sql",
-    "0092_agent_door_upgrade.sql",
-    "0093_owner_mail_authority.sql"
-  ],
+  "version": "0.1.6",
+  "previousVersion": "0.1.5",
+  "date": "2026-12-27",
+  "publicReleaseNotes": "Copied and moved fields keep their page and exact placement after reopening a layout. Interrupted drags preserve the previous position, while percentage edits and compact handles keep small fields precise.",
+  "contractChanges": {},
+  "extensionPointChanges": [],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Save a backup and apply all pending migrations before switching Workers. Preserve settings, the migration ledger and active token denials. Keep revocation enforcement in service until the last denied token expires, including during recovery. For backups from intermediate build 229b661d, follow the staged restore in CHANGELOG.md and verify PDF fingerprints before reopening access."
+  "agentUpdateInstructions": "Retain a recoverable v0.1.5 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. Duplicate a small checkbox across two different-size pages, correct one position and reopen the layout. Check the page, position and dimensions against the intended document. Reverting source cannot recover fields already stored on the wrong page. To go back, serve v0.1.5 again on the same data and settings. Layouts, envelopes and signed documents keep the same fields, pages and positions on both versions."
 }

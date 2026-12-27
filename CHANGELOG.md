@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 — 2026-12-27
+
+Copied and moved fields keep their page and exact placement after reopening a layout. Interrupted drags preserve the previous position, while percentage edits and compact handles keep small fields precise.
+
+Keep rer 0.2.245 and existing installation settings. No new migrations.
+
+To go back, serve v0.1.5 again on the same data and settings. Layouts, envelopes and signed documents keep the same fields, pages and positions on both versions.
+
 ## 0.1.5 — 2026-12-13
 
 - You can fill in fields while the PDF loads. Sign document stays disabled until the server responds successfully to the request for the current PDF. This keeps the first view update from conflicting with your signature. If the server rejects the PDF request, the viewer shows an error and signing stays disabled.
